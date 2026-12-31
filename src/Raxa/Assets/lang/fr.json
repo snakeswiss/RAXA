@@ -802,7 +802,7 @@
  "Wind": "Vent",
  "Opacity": "Opacité",
  "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "Le module programme de ce stage de base ({0}) ne sait pas bouger les images. Prenez un stage avec n06kai comme base.",
- "It starts at the highest surface, so nothing falls under a roof. Snow is proven in the game; rain works the same way but nobody has tried it yet.": "Cela part de la surface la plus haute, rien ne tombe donc sous un toit. La neige est prouvée dans le jeu ; la pluie marche de la même façon mais personne ne l'a encore essayée.",
+ "It starts at the highest surface, so nothing falls under a roof.": "Elle part de la surface la plus haute, donc rien ne tombe sous un toit.",
  "Dust in the air": "Dust dans l'air",
  "Dust drifts past the camera": "La dust passe devant la caméra",
  "The haze of the game's own stages": "Le voile des stages d'origine du jeu",
@@ -1049,9 +1049,8 @@
  "Dies from this depth": "Meurt à partir de cette profondeur",
  "Show the surface": "Montrer la surface",
  "The top of the box is the surface. Who falls in makes the splash and the rings of the game.": "Le haut de la boîte est la surface. Qui tombe dedans fait les éclaboussures et les ronds du jeu.",
- "Add a barrel": "Ajouter un baril",
- "The base stage of this map has no barrels.": "Le stage de base de cette map n'a pas de barils.",
  "Deadly falls need RAVINE, which is a map of MPO+.": "Les chutes mortelles ont besoin de RAVINE, qui est une map de MPO+.",
  "Take {0} ({1}) as the base": "Prendre {0} ({1}) comme base",
- "Script, sounds and program come from {0} then. Your map stays as it is.": "Le script, les sons et le programme viennent alors de {0}. Votre map reste telle quelle."
+ "Script, sounds and program come from {0} then. Your map stays as it is.": "Le script, les sons et le programme viennent alors de {0}. Votre map reste telle quelle.",
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Les choses cassables et les barils explosifs ne marchent pas en ligne : le jeu du deuxième joueur s'arrête quand il rejoint. À n'utiliser que dans les missions."
 }

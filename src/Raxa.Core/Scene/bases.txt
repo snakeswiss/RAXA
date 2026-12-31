@@ -1,9 +1,9 @@
-plus bossrush01pt rail boss:Python
+plus bossrush01pt rail boss:Python scroll
 plus bossrush02nl ladder rail boss:Null truck
 plus bossrush03mg boss:MetalGear barrel
 plus bossrush04nl ladder boss:Null truck
 plus bossrush05cn rail boss:Cunningham
-plus bossrush06gn boss:Gene
+plus bossrush06gn boss:Gene scroll
 plus train03 ladder rail men2 truck
 plus train05 rail men2 truck barrel
 plus train18 ladder rail men2 truck
@@ -29,15 +29,15 @@ plus trneko0500 rail men3 kinds guncamera claymore truck barrel
 plus trneko0501 rail men3 kinds truck barrel
 plus trneko0502 rail men3 kinds truck barrel
 plus trneko0503 rail men2 kinds truck barrel
-plus trneko0600 ladder rail men3 kinds truck barrel
-plus trneko0601 ladder rail men3 kinds truck barrel
-plus trneko0602 ladder rail men3 kinds truck barrel
-plus trneko0603 ladder rail kinds guncamera claymore truck barrel
-plus trneko0604 ladder rail men1 kinds truck barrel
-plus trneko0700 men4 kinds guncamera claymore barrel
-plus trneko0701 men3 kinds dog guncamera claymore barrel
-plus trneko0702 men4 kinds guncamera claymore barrel
-plus trneko0703 men2 kinds barrel
+plus trneko0600 ladder rail men3 kinds truck barrel scroll
+plus trneko0601 ladder rail men3 kinds truck barrel scroll
+plus trneko0602 ladder rail men3 kinds truck barrel scroll
+plus trneko0603 ladder rail kinds guncamera claymore truck barrel scroll
+plus trneko0604 ladder rail men1 kinds truck barrel scroll
+plus trneko0700 men4 kinds guncamera claymore barrel scroll
+plus trneko0701 men3 kinds dog guncamera claymore barrel scroll
+plus trneko0702 men4 kinds guncamera claymore barrel scroll
+plus trneko0703 men2 kinds barrel scroll
 plus trneko0800 men3 kinds truck barrel
 plus trneko0801 men3 kinds truck barrel
 plus trneko0802 men3 kinds truck barrel
@@ -63,11 +63,11 @@ plus trneko1300 ladder rail men3 kinds barrel
 plus trneko1301 ladder rail men3 kinds barrel
 plus trneko1302 ladder rail men3 kinds barrel
 plus trneko1304 ladder rail men1 kinds barrel
-plus trneko1400 ladder rail men2 kinds truck barrel
-plus trneko1401 ladder rail men2 kinds truck barrel
-plus trneko1402 ladder rail men2 kinds truck barrel
-plus trneko1403 ladder rail kinds guncamera claymore truck barrel
-plus trneko1404 ladder rail men1 kinds truck barrel
+plus trneko1400 ladder rail men2 kinds truck barrel scroll
+plus trneko1401 ladder rail men2 kinds truck barrel scroll
+plus trneko1402 ladder rail men2 kinds truck barrel scroll
+plus trneko1403 ladder rail kinds guncamera claymore truck barrel scroll
+plus trneko1404 ladder rail men1 kinds truck barrel scroll
 plus trneko1500 rail men2 kinds truck
 plus trneko1501 rail men2 kinds truck
 plus trneko1502 rail men2 kinds truck
@@ -90,13 +90,13 @@ plus trneko1900 ladder rail men2 kinds guncamera claymore
 plus trneko1901 ladder rail men2 kinds guncamera claymore
 plus trneko1902 ladder rail men2 kinds guncamera claymore
 plus trneko1903 ladder rail men2 kinds
-plus trneko2000 kinds
-plus trneko2001 men1 kinds
-plus trneko2002 men1 kinds
-plus trneko2003 men1 kinds
-plus trneko2004 men3 kinds
+plus trneko2000 kinds scroll
+plus trneko2001 men1 kinds scroll
+plus trneko2002 men1 kinds scroll
+plus trneko2003 men1 kinds scroll
+plus trneko2004 men3 kinds scroll
 ops st01 ladder rail men4 truck barrel
-ops st0100 
+ops st0100
 ops st01t1 ladder rail men4 truck barrel
 ops st01t2 ladder rail men4 truck barrel
 ops st02 ladder rail men4 truck barrel
@@ -115,15 +115,15 @@ ops st0503 rail men3 truck barrel
 ops st0504 rail men2 truck barrel
 ops st0505 rail men3 truck barrel
 ops st0506 rail men2 truck barrel
-ops st06 ladder rail men3 mine barrel
-ops st0601 ladder rail men3 mine truck barrel
-ops st0602 ladder rail men2 mine truck barrel
-ops st0604 ladder rail men2 mine truck barrel
-ops st0605 ladder rail men3 mine truck barrel
-ops st07m1 men7 truck barrel
-ops st07m2 men4 truck barrel
-ops st07tn men7 barrel
-ops st07ts men7 barrel
+ops st06 ladder rail men3 mine barrel scroll
+ops st0601 ladder rail men3 mine truck barrel scroll
+ops st0602 ladder rail men2 mine truck barrel scroll
+ops st0604 ladder rail men2 mine truck barrel scroll
+ops st0605 ladder rail men3 mine truck barrel scroll
+ops st07m1 men7 truck barrel scroll
+ops st07m2 men4 truck barrel scroll
+ops st07tn men7 barrel scroll
+ops st07ts men7 barrel scroll
 ops st08 men4 camera truck barrel
 ops st0801 men4 camera truck barrel
 ops st0802 men4 camera truck barrel
@@ -133,7 +133,7 @@ ops st0903 ladder men3 camera truck barrel
 ops st10 ladder men6
 ops st10_boss boss:MetalGear barrel
 ops st10m1 ladder men6
-ops st11_boss rail boss:Python
+ops st11_boss rail boss:Python scroll
 ops st11t0 ladder rail men3 truck barrel
 ops st11t1 ladder rail men3 camera truck barrel
 ops st12tn ladder men4 barrel
@@ -142,12 +142,12 @@ ops st12ts ladder men4 barrel
 ops st12tsf ladder men4 barrel
 ops st13t0 ladder rail men3 barrel
 ops st13t1 ladder rail men3 barrel
-ops st14 ladder rail men2 truck barrel
-ops st1401 ladder rail men1 truck barrel
-ops st1402 ladder rail men2 truck barrel
-ops st1403 ladder rail men1 truck barrel
-ops st1404 ladder rail men1 truck barrel
-ops st1405 ladder rail men1 truck barrel
+ops st14 ladder rail men2 truck barrel scroll
+ops st1401 ladder rail men1 truck barrel scroll
+ops st1402 ladder rail men2 truck barrel scroll
+ops st1403 ladder rail men1 truck barrel scroll
+ops st1404 ladder rail men1 truck barrel scroll
+ops st1405 ladder rail men1 truck barrel scroll
 ops st15 rail men2 truck barrel
 ops st1501 rail men2 truck barrel
 ops st1502 rail men2 truck barrel
@@ -170,5 +170,7 @@ ops st1807 ladder rail men3 truck
 ops st18_boss ladder rail boss:Null truck
 ops st19 ladder rail men3 guncamera
 ops st19_boss rail boss:Cunningham
-ops st19_boss_demo 
-ops st20 boss:Gene
+ops st19_boss_demo
+ops st20 boss:Gene scroll
+plus n06 scroll
+plus n06kai scroll

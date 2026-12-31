@@ -802,7 +802,7 @@
  "Wind": "Wind",
  "Opacity": "Deckkraft",
  "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "Das Programmmodul dieses Basis-Stages ({0}) kann keine Bilder bewegen. Nimm einen Stage mit n06kai als Basis.",
- "It starts at the highest surface, so nothing falls under a roof. Snow is proven in the game; rain works the same way but nobody has tried it yet.": "Es beginnt an der höchsten Fläche, darum fällt nichts unter ein Dach. Schnee ist im Spiel bewiesen; Regen arbeitet genauso, aber noch niemand hat ihn ausprobiert.",
+ "It starts at the highest surface, so nothing falls under a roof.": "Es beginnt an der höchsten Fläche, darum fällt nichts unter ein Dach.",
  "Dust in the air": "Staub in der Luft",
  "Dust drifts past the camera": "Staub zieht an der Kamera vorbei",
  "The haze of the game's own stages": "Der Dunst der Original-Stages",
@@ -1049,9 +1049,8 @@
  "Dies from this depth": "Stirbt ab dieser Tiefe",
  "Show the surface": "Oberfläche zeigen",
  "The top of the box is the surface. Who falls in makes the splash and the rings of the game.": "Die Oberseite der Box ist die Wasseroberfläche. Wer hineinfällt, macht das Platschen und die Ringe des Spiels.",
- "Add a barrel": "Fass hinzufügen",
- "The base stage of this map has no barrels.": "Der Basis-Stage dieser Map hat keine Fässer.",
  "Deadly falls need RAVINE, which is a map of MPO+.": "Tödliche Stürze brauchen RAVINE, eine Map von MPO+.",
  "Take {0} ({1}) as the base": "{0} ({1}) als Basis nehmen",
- "Script, sounds and program come from {0} then. Your map stays as it is.": "Skript, Sounds und Programm kommen dann von {0}. Deine Map bleibt, wie sie ist."
+ "Script, sounds and program come from {0} then. Your map stays as it is.": "Skript, Sounds und Programm kommen dann von {0}. Deine Map bleibt, wie sie ist.",
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Zerbrechliche Dinge und explosive Fässer funktionieren online nicht: das Spiel des zweiten Spielers bleibt stehen, wenn er beitritt. Nur in Missionen benutzen."
 }

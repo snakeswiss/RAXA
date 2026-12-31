@@ -43,7 +43,7 @@ public static class Effects
     static Tok N(double v) => Tok.Int((int)Math.Round(v));
 
     /// <summary>The module of the stage can move pictures.</summary>
-    public static bool CanScroll(Stage s) => s.Files.Any(f => (f.Key.Contains(".rlc") || f.Key.EndsWith(".prx") || f.Key.EndsWith(".rel")) && Holds(f.Value, Scroll));
+    public static bool CanScroll(Stage s) => s.Module is { } m && Bases.Has(Memory.GameOf(s), m, "scroll") || s.Files.Any(f => (f.Key.EndsWith(".prx") || f.Key.EndsWith(".rel")) && Holds(f.Value, Scroll));
     static bool Holds(byte[] b, uint h) { var p = new[] { (byte)h, (byte)(h >> 8), (byte)(h >> 16), (byte)0 }; return b.AsSpan().IndexOf(p) >= 0; }
 
     /// <summary>Puts commands behind the one that sets the level model up.</summary>
@@ -53,8 +53,21 @@ public static class Effects
         throw new MapError("this script has no level command to put new ones behind");
     }
 
+    static readonly System.Text.RegularExpressions.Regex Keeps = new(@"^proc (\d+) \{\s+\$stage_\w+_int = \$1\s+\}", System.Text.RegularExpressions.RegexOptions.Multiline);
+
+    /// <summary>Things that take part in a versus match: into the routine that the game calls after the players are set up. Made earlier they take the number of a player, and whoever joins stops.</summary>
+    public static void AfterPlayers(Gcx g, List<Tok> l)
+    {
+        var all = Gcl.Write(g); foreach (System.Text.RegularExpressions.Match k in Keeps.Matches(all))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(all, $@"(?m)^\s+proc_{k.Groups[1].Value} @(\d+)\s*$"); if (!m.Success || g.Body.Find(b => g.ProcOf(b).ToString() == m.Groups[1].Value) is not { } to) continue;
+            int at = to.Args.Count; while (at > 0 && to.Args[at - 1].Kind == 0) at--; to.Args.InsertRange(at, l); return;
+        }
+        AfterLevel(g, l);
+    }
+
     /// <summary>Lines in the text form of the scripts, put into every region.</summary>
-    public static void AddText(Gcx g, string text) { var l = Lines(text); if (l.Count > 0) AfterLevel(g, l); }
+    public static void AddText(Gcx g, string text) { var l = Lines(text); var late = l.FindAll(t => t.Kind == 0x60 && t.Cmd == GclRun.Chara); if (l.Count > late.Count) AfterLevel(g, l.FindAll(t => !late.Contains(t))); if (late.Count > 0) AfterPlayers(g, late); }
     /// <summary>Own commands in the language of the script window, or in the short form with braces.</summary>
     public static List<Tok> Lines(string text) => System.Text.RegularExpressions.Regex.IsMatch(text, @"(?m)^\s*[0-9a-f]{6}\{") ? Gcx.ParseLines(text) : [.. Gcl.Parse(text).Where(t => t.Kind != 0)];
 

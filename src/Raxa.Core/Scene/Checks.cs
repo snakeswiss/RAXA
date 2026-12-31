@@ -51,6 +51,7 @@ public static class Checks
         if (sc != null)
         {
             if (!sc.CanCatch && d.All<CatchObj>().Any()) Add(Grade.Error, Tr.T("The script of this stage has no railing routine: the railings and ledges cannot be saved. Use a stage of the n01kai kind as the base.")); if (!sc.CanLadder && lad.Count > 0) Add(Grade.Error, Tr.T("The script of this stage has no ladder routine."));
+            if (d.Mission == null && !Mission.IsSolo(sc.G) && d.Fx.Commands.Contains(Mission.CrateClass.ToString("x6"), StringComparison.OrdinalIgnoreCase)) Add(Grade.Error, Tr.T("Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only."));
             if (!Water.CanKill(sc) && d.All<ZoneObj>().FirstOrDefault(Water.IsDeadly) is { } deadly) Add(Grade.Warning, Tr.T("{0}: nobody dies in it with this base stage. Take RAVINE (n13kai) as the base.", deadly.Name), deadly.Id, deadly.Position);
         }
         stop.ThrowIfCancellationRequested();

@@ -802,7 +802,7 @@
  "Wind": "Viento",
  "Opacity": "Opacidad",
  "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "El módulo de programa de este stage base ({0}) no puede mover imágenes. Usa como base un stage con n06kai.",
- "It starts at the highest surface, so nothing falls under a roof. Snow is proven in the game; rain works the same way but nobody has tried it yet.": "Empieza en la superficie más alta, así que nada cae bajo un tejado. La nieve está probada en el juego; la lluvia funciona igual, pero nadie la ha probado aún.",
+ "It starts at the highest surface, so nothing falls under a roof.": "Empieza en la superficie más alta, así que nada cae bajo un tejado.",
  "Dust in the air": "Polvo en el aire",
  "Dust drifts past the camera": "Pasa polvo ante la cámara",
  "The haze of the game's own stages": "La bruma de los stages originales",
@@ -1049,9 +1049,8 @@
  "Dies from this depth": "Muere a partir de esta profundidad",
  "Show the surface": "Mostrar la superficie",
  "The top of the box is the surface. Who falls in makes the splash and the rings of the game.": "La parte de arriba de la caja es la superficie. Quien cae dentro hace la salpicadura y los anillos del juego.",
- "Add a barrel": "Añadir un barril",
- "The base stage of this map has no barrels.": "El stage base de este mapa no tiene barriles.",
  "Deadly falls need RAVINE, which is a map of MPO+.": "Las caídas mortales necesitan RAVINE, que es un mapa de MPO+.",
  "Take {0} ({1}) as the base": "Usar {0} ({1}) como base",
- "Script, sounds and program come from {0} then. Your map stays as it is.": "El script, los sonidos y el programa vienen entonces de {0}. Tu mapa queda como está."
+ "Script, sounds and program come from {0} then. Your map stays as it is.": "El script, los sonidos y el programa vienen entonces de {0}. Tu mapa queda como está.",
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Las cosas que se rompen y los barriles explosivos no funcionan en línea: el juego del segundo jugador se para cuando se une. Úsalos solo en misiones."
 }
