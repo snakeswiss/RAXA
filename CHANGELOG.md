@@ -3,6 +3,7 @@
 ## 7.2.0
 
 - Explosive barrels in versus maps on the base stages `n02kai` and `n02`: shots, damage and the broken barrel are the same for every player
+- Barrels of a versus map are seen in the view and in the list of the zones
 - Snow and rain are new: they fall around the player in front of the camera, in the first person view too, cover the whole screen, stop under a roof and work on every base stage
 - Fences made with RAXA were seen from one side only in the game; "Seen from both sides" does what it says now
 - Breath in the cold was missing in parts of new maps

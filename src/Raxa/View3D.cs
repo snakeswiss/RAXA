@@ -41,7 +41,7 @@ sealed partial class App
 
     int PickItem(Vector2 mouse)
     {
-        var (o, d) = Cam.Ray(mouse); var v = View; float near = float.MaxValue; int id = 0; var wall = Hit(mouse, false); float lim = wall is { } w ? Vector3.Distance(o, w.p.F) + 300 : float.MaxValue; bool Shown(Item i) => i switch { ZoneObj => v.Zones, CornerObj => v.Corners, CatchObj or LadderObj => v.Moves, PlaceObj => v.Places, GuardObj or ThingObj => v.Places || Step == Step.Spawns, LightObj => v.Lights, _ => false };
+        var (o, d) = Cam.Ray(mouse); var v = View; float near = float.MaxValue; int id = 0; var wall = Hit(mouse, false); float lim = wall is { } w ? Vector3.Distance(o, w.p.F) + 300 : float.MaxValue; bool Shown(Item i) => i switch { ZoneObj => v.Zones, CornerObj => v.Corners, CatchObj or LadderObj => v.Moves, PlaceObj => v.Places, GuardObj or ThingObj => v.Places || Step == Step.Spawns || Doc!.Mission == null, LightObj => v.Lights, _ => false };
         foreach (var i in Doc!.Items)
         {
             if (i.Hidden || !Shown(i)) continue; float t = float.MaxValue; if (i is LightObj { L.Kind: not LightKind.Shade } l) { if (Cam.Screen(l.L.At.F) is { } s && Vector2.Distance(s, mouse) < 12) t = Vector3.Distance(o, l.L.At.F); }
@@ -228,7 +228,7 @@ sealed partial class App
     {
         if (!View.Labels) return; int n = 0; ImGui.PushFont(Theme.Small); var used = new List<Vector2>(); foreach (var i in Doc!.Items)
         {
-            if (i.Hidden) continue; bool on = Sel.Has(i.Id); bool show = i switch { PlaceObj q0 => View.Places && (!Solo || q0.P.Name == Doc.Mission?.Start), GuardObj or ThingObj { Kind: ThingKind.Truck or ThingKind.Start or >= ThingKind.Goal } => View.Places, ZoneObj => View.Zones, LadderObj => View.Moves, _ => false } || on && i is not (MeshObj or ColObj or LightObj); if (!show) continue; var p = (_shown.TryGetValue(i.Id, out var sh) ? sh.at : i.Position) + new V3(0, i is PlaceObj or GuardObj or ThingObj { Kind: ThingKind.Start or ThingKind.Boss } ? 2000 : i is ZoneObj z ? z.Z.Half.Y : 0, 0); if (Cam.Screen(p.F) is not { } s || s.X < 0 || s.Y < 0 || s.X > _vs.X || s.Y > _vs.Y) continue; if (!on && (Vector3.Distance(Cam.Eye, p.F) > 60000 || used.Exists(q => Math.Abs(q.X - s.X) < 60 && Math.Abs(q.Y - s.Y) < 15)) || ++n > 160) continue; used.Add(s);
+            if (i.Hidden) continue; bool on = Sel.Has(i.Id); bool show = i switch { PlaceObj q0 => View.Places && (!Solo || q0.P.Name == Doc.Mission?.Start), GuardObj or ThingObj { Kind: ThingKind.Truck or ThingKind.Start or >= ThingKind.Goal } => View.Places || Doc.Mission == null, ZoneObj => View.Zones, LadderObj => View.Moves, _ => false } || on && i is not (MeshObj or ColObj or LightObj); if (!show) continue; var p = (_shown.TryGetValue(i.Id, out var sh) ? sh.at : i.Position) + new V3(0, i is PlaceObj or GuardObj or ThingObj { Kind: ThingKind.Start or ThingKind.Boss } ? 2000 : i is ZoneObj z ? z.Z.Half.Y : 0, 0); if (Cam.Screen(p.F) is not { } s || s.X < 0 || s.Y < 0 || s.X > _vs.X || s.Y > _vs.Y) continue; if (!on && (Vector3.Distance(Cam.Eye, p.F) > 60000 || used.Exists(q => Math.Abs(q.X - s.X) < 60 && Math.Abs(q.Y - s.Y) < 15)) || ++n > 160) continue; used.Add(s);
             var t = Loc.Show(i is PlaceObj q2 ? PlaceTitle(q2) : i.Name); var ts = ImGui.CalcTextSize(t); var at = _vp + s - new Vector2(ts.X / 2, ts.Y); dl.AddRectFilled(at - new Vector2(5, 2), at + ts + new Vector2(5, 2), on ? Theme.U(Theme.Accent, .92f) : 0xB0101410); dl.AddText(at, on ? 0xFFFFFFFF : 0xFFDCE6EC, t);
         }
         StopLabels(dl); ImGui.PopFont();

@@ -44,7 +44,7 @@ sealed partial class App
     /// <summary>Stands everybody on his place for this frame.</summary>
     void PlayCast(float dt)
     {
-        Scene.Actors.Clear(); Scene3D.Real.Clear(); _shown.Clear(); if (Doc is not { } d || TheCast() is not { } cast || !View.Places && Step != Step.Spawns && !Walking) return; if (View.Play) _round += dt;
+        Scene.Actors.Clear(); Scene3D.Real.Clear(); _shown.Clear(); if (Doc is not { } d || TheCast() is not { } cast || d.Mission != null && !View.Places && Step != Step.Spawns && !Walking) return; if (View.Play) _round += dt;
         var routes = d.All<RouteObj>().GroupBy(r => r.R.Name).ToDictionary(g => g.Key, g => g.First()); float sec = (float)Now;
         foreach (var i in d.Items)
         {
