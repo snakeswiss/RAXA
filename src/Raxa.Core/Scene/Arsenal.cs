@@ -113,6 +113,16 @@ public static class Arsenal
     }
 
     const uint Loader = 0x44C809, LoaderName = 0xB38176;
+    /// <summary>Names the bodies to the game: each one has a simple model for far away, and a soldier far off without it stops the game.</summary>
+    public static void Enrol(Gcx g, int game, IEnumerable<int> units)
+    {
+        bool Is(Tok t) => t.Class == BodyCmd && t.Args.Count > 2; if (g.Blocks().FirstOrDefault(b => b.Exists(Is)) is not { } home) return; var have = g.Blocks().SelectMany(b => b).Where(Is).Select(t => t.Args[1].Hash).ToHashSet();
+        foreach (var n in units.Select(u => Troops.Model(game, u)).Where(n => n.Length > 0).Distinct()) if (have.Add(Hash.Str24(n + "_def"))) home.InsertRange(home.FindLastIndex(Is) + 1, Gcl.Parse($"command h{BodyCmd:x6} h{Hash.Str24(n + "_def"):x6} h{Hash.Str24(n + "_lod"):x6} h000030 7000 12000").Where(t => t.Kind != 0));
+    }
+    /// <summary>Hashes of the bodies that the script names.</summary>
+    public static IEnumerable<uint> Enrolled(Gcx g) => g.Blocks().SelectMany(b => b).Where(t => t.Class == BodyCmd && t.Args.Count > 2).Select(t => t.Args[1].Hash).ToList();
+    const uint BodyCmd = 0xC8C4F3;
+
     /// <summary>The stage loads the weapons that the player brings and those of the boxes; the ones of the soldiers have to be named.</summary>
     public static void Load(Gcx g, IEnumerable<int> numbers)
     {

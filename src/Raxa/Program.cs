@@ -33,8 +33,16 @@ static class Program
 
     static MapDoc Load(string p, List<string> notes) => p.EndsWith(".raxa") ? ProjectFile.Open(p) : StageIo.Open(p, notes);
 
+    /// <summary>Bodies, weapons and motions that a mission takes from other stages come from the discs that RAXA knows, or from the one on the command line.</summary>
+    static void Donors(string[] a)
+    {
+        var paths = a.Where(x => x.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || x.EndsWith(".cso", StringComparison.OrdinalIgnoreCase)).Concat(Settings.Load().Discs).Where(File.Exists).Distinct().ToList(); var had = new Dictionary<(string, string), Stage?>();
+        Arsenal.Source = (game, region, stage) => { foreach (var p in paths) { if (had.TryGetValue((p, stage), out var o)) { if (o != null) return o; continue; } using var d = new Core.Formats.Disc(p); if (d.Game != game || region != "" && d.Region != region) continue; had[(p, stage)] = o = d.Open(stage) is { } s ? Arsenal.Part(s) : null; if (o != null) return o; } return null; };
+    }
+
     static int Tool(string[] a)
     {
+        Donors(a);
         if (OperatingSystem.IsWindows()) { AttachConsole(-1); Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true }); } var notes = new List<string>(); void Out() { foreach (var n in notes) Console.WriteLine(n); notes.Clear(); }
         try
         {

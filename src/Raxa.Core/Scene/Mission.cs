@@ -171,7 +171,7 @@ public static partial class Mission
                 }
             run.Store(); var dead = new HashSet<Tok>(); foreach (var key in m.Gone) if (at.TryGetValue(key, out int i)) dead.Add(Root(run.All[i])); if (dead.Count > 0) foreach (var b in g.Blocks().ToList()) b.RemoveAll(dead.Contains);
         }
-        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); if (Soldiers(g, men, notes) is { } home) WriteGear(g, d, home, notes); Arsenal.Load(g, men.Select(o => o.Weapon));
+        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); if (Soldiers(g, men, notes) is { } home) WriteGear(g, d, home, notes); Arsenal.Load(g, men.Select(o => o.Weapon)); if (Memory.GameOf(d.Base) is var game and > 0) Arsenal.Enrol(g, game, men.Select(o => o.Unit));
     }
 
     /// <summary>Keeps soldiers on their routes after a change: whoever was moved in this step leads.</summary>
@@ -217,11 +217,13 @@ public static partial class Mission
 
     static Tok? Soldiers(Gcx g, List<GuardObj> l, List<string> notes)
     {
+        // the type stands for the voices too: only the ones of the base stage are there
+        var voices = Arsenal.Enrolled(g).Select(Troops.TypeOf).Where(t => t >= 0).ToHashSet();
         var (note, make) = l.Count > 0 ? Routines(g) : (0, 0); Tok? home = null; var run = new GclRun(g); var units = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).Select(a => a.Opt('u')![0].N).Distinct().ToList(); if (units.Count == 0) throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
         for (int i = 0; i < units.Count; i++)
         {
             var body = g.Body.Find(b => g.ProcOf(b) == units[i])!; body.Args.Clear(); home ??= body;
-            if (i == 0) foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(o.Type), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); }
+            if (i == 0) foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(voices.Count == 0 || voices.Contains(o.Type) ? o.Type : voices.Min()), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); }
             body.Args.Add(Tok.End);
         }
         notes.Add(Tr.T("{0} soldiers", l.Count)); return home;
