@@ -9,9 +9,10 @@ public sealed class ColFace
     public uint Mat;
     public uint Hash = Geom.DefaultHash;
     public V3? Normal;
+    /// <summary>Grid cells that hold it in the file it came from; null = found from its place.</summary>
     public HashSet<int>? Cells;
     public V3 N => V3.Newell(V).Unit;
-    public ColFace Clone() => new() { V = [.. V], Mat = Mat, Hash = Hash };
+    public ColFace With(uint mat) => new() { V = V, Mat = mat, Hash = Hash, Normal = Normal, Cells = Cells };
 }
 
 /// <summary>Box volume with a name: crawl space, kill zone, fence grab, ladder foot ...</summary>
@@ -37,6 +38,7 @@ public sealed class ColCorner
     public int Yaw;
     public byte[]? Raw;
     public HashSet<int>? Cells;
+    public ColCorner Clone() => (ColCorner)MemberwiseClone();
 }
 
 /// <summary>Line a soldier can hang from: pairs of points of a curve.</summary>

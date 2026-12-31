@@ -11,7 +11,7 @@ public sealed partial class Geom
         public List<string> Log = [];
     }
 
-    readonly record struct FaceIn(V3[] V, V3 N, uint Mat, uint Hash, V3 Lo, V3 Hi);
+    readonly record struct FaceIn(V3[] V, V3 N, uint Mat, uint Hash, V3 Lo, V3 Hi, HashSet<int>? Cells);
     readonly record struct Rec(short X, short Y, short Z, short W);
     sealed record Desc(byte Type, int Count, byte[] Bytes, int Tail, uint Sig);
 
@@ -26,12 +26,12 @@ public sealed partial class Geom
         if (sounds.Count > 15 || sounds.Contains(0u)) throw new GeomException("up to 15 surface names");
         foreach (var g in corners.GroupBy(c => c.Id).Where(g => g.Count() > 1).Take(4)) opt.Log.Add($"corner number {g.Key:x} is used {g.Count()} times");
         var F = Clean(faces, opt); if (F.Count == 0) throw new GeomException("the map has no collision");
-        V3 bas; int[] step, n;
-        if (opt.Grid is { } gr && Fits(F, gr)) (bas, step, n) = (gr.Base, gr.Step, gr.N); else (bas, step, n) = Plan(F, corners, opt.Cell);
+        V3 bas; int[] step, n; bool own = opt.Grid is { } g0 && g0.Base == Cells.Base && g0.Step.SequenceEqual(Cells.Step) && g0.N.SequenceEqual(Cells.N);
+        if (opt.Grid is { } gr && Fits(F, gr)) (bas, step, n) = (gr.Base, gr.Step, gr.N); else { (bas, step, n) = Plan(F, corners, opt.Cell); own = false; }
         int c1 = 0; byte[] grid = [];
         for (int pass = 0; pass < 2; pass++)
         {
-            grid = GridBytes(Encode(F, zones, corners, bas, step, n, c1, opt), bas, step, n, sounds);
+            grid = GridBytes(Encode(F, zones, corners, bas, step, n, c1, opt, own), bas, step, n, sounds);
             if (_objects.Count == 0 || c1 == 0x70 + grid.Length) break;
             c1 = 0x70 + grid.Length;
         }
@@ -49,6 +49,18 @@ public sealed partial class Geom
         if (F.Count > 2500) opt.Log.Add($"{F.Count - 2500} faces over the 2500 the game opens at load: they work, only slower");
         if (w.Length > opt.MaxSize) throw new GeomException($"the collision file is {w.Length} bytes, the limit is {opt.MaxSize}: use fewer faces");
         return w.ToArray();
+    }
+
+    /// <summary>A file with nothing but named places, as a start without a stock stage.</summary>
+    public static Geom Blank(IEnumerable<ColPlace> places)
+    {
+        var l = places.ToList(); var w = new Buf(); w.U32(Magic).I32(0).I32(2).U16(0).U16(0).I32(0).I32(0x70).U16(6).U16(0).I32(0).I32(0); w.Zero(0x70 - w.Length);
+        // one empty cell
+        w.Vec(new(-3500, -3500, -3500)).I32(0xB0).U16(7000).U16(7000).I32(7000).U16(1).U16(1).I32(1).I32(1).U16(8).U16(6).I32(0xA0).I32(0xB0).U16(0x7FFF).U32(uint.MaxValue).Zero(10).Zero(64); int at = w.Length;
+        // the root and its children in a row, each: next, child, name, layout, place, angles
+        w.I32(0).I32(l.Count > 0 ? at + 16 : 0).U32(0x7D42B6).U32(0);
+        for (int i = 0; i < l.Count; i++) { int o = w.Length; bool y = l[i].Yaw != null; w.I32(i + 1 < l.Count ? o + (y ? 48 : 32) : 0).I32(0).U32(l[i].Name).U32(y ? 2u | 4u << 10 : 2u).Vec(l[i].Pos).I32(0); if (y) w.U16(0).U16(l[i].Yaw!.Value).U16(0).U16(0x1E26).Zero(8); }
+        w.Set32(16, at - 0x70); w.Set32(28, w.Length - at); w.Set32(32, at); w.Set32(4, w.Length); return new Geom(w.ToArray());
     }
 
     /// <summary>The same file with some named places moved, nothing else changed.</summary>
@@ -113,8 +125,8 @@ public sealed partial class Geom
                 var (w, nr) = x; var bx = Box.Empty; foreach (var p in w) bx.Add(p); var e = bx.Size;
                 if (e.MaxPart > opt.MaxExtent) { foreach (var t in Halve(w, e.X == e.MaxPart ? 0 : e.Y == e.MaxPart ? 1 : 2)) if (t.Length >= 3) stack.Push((t, nr)); halved++; continue; }
                 var n = nr ?? V3.Zero; if (nr == null) { var a = V3.Newell(w); if (a.Length < 1) { flat++; continue; } n = a.Unit; }
-                var key = string.Join(',', w.Select(p => $"{p.X:0},{p.Y:0},{p.Z:0}")) + $"/{f.Mat}/{f.Hash}"; if (!seen.Add(key)) { twice++; continue; }
-                o.Add(new(w, n, f.Mat, f.Hash, bx.Lo, bx.Hi));
+                var key = string.Join(',', w.Select(p => $"{p.X:0},{p.Y:0},{p.Z:0}")) + $"/{f.Mat}/{f.Hash}"; if (!seen.Add(key) && f.Cells == null) { twice++; continue; }
+                o.Add(new(w, n, f.Mat, f.Hash, bx.Lo, bx.Hi, w == f.V ? f.Cells : null));
             }
         }
         if (bent > 0) opt.Log.Add($"{bent} bent faces cut into triangles"); if (halved > 0) opt.Log.Add($"{halved} long faces halved"); if (flat > 0) opt.Log.Add($"{flat} faces without area left out"); if (twice > 0) opt.Log.Add($"{twice} double faces left out");
@@ -149,14 +161,14 @@ public sealed partial class Geom
 
     sealed record Item(int I, Rec[] Loc, Rec Nrm, V3 Org);
 
-    List<(int, List<Desc>)> Encode(List<FaceIn> F, IReadOnlyList<ColZone> zones, IReadOnlyList<ColCorner> corners, V3 bas, int[] st, int[] n, int c1, BuildOptions opt)
+    List<(int, List<Desc>)> Encode(List<FaceIn> F, IReadOnlyList<ColZone> zones, IReadOnlyList<ColCorner> corners, V3 bas, int[] st, int[] n, int c1, BuildOptions opt, bool own)
     {
         var per = new SortedDictionary<int, (List<int> f, List<int> z, List<int> c, List<int> o)>();
         (List<int> f, List<int> z, List<int> c, List<int> o) P(int k) { if (!per.TryGetValue(k, out var v)) per[k] = v = ([], [], [], []); return v; }
-        for (int i = 0; i < F.Count; i++) { var cs = FaceCells(F[i], bas, st, n); if (cs.Count == 0) throw new GeomException($"face {i} lies outside the grid"); foreach (var k in cs) P(k).f.Add(i); }
-        for (int i = 0; i < zones.Count; i++) { var (a, b) = ZoneBounds(zones[i]); foreach (var k in BoxCells(a, b, bas, st, n)) P(k).z.Add(i); }
-        for (int i = 0; i < corners.Count; i++) { var (a, b) = CornerBounds(corners[i]); foreach (var k in BoxCells(a, b, bas, st, n)) P(k).c.Add(i); }
-        for (int i = 0; i < _objects.Count; i++) { var (a, b) = ObjBounds(_objects[i]); foreach (var k in BoxCells(a, b, bas, st, n)) P(k).o.Add(i); }
+        for (int i = 0; i < F.Count; i++) { var cs = own && F[i].Cells is { } fc ? [.. fc.Order()] : FaceCells(F[i], bas, st, n); if (cs.Count == 0) throw new GeomException($"face {i} lies outside the grid"); foreach (var k in cs) P(k).f.Add(i); }
+        for (int i = 0; i < zones.Count; i++) { var (a, b) = ZoneBounds(zones[i]); foreach (var k in own && zones[i].Cells is { } zc ? [.. zc.Order()] : BoxCells(a, b, bas, st, n)) P(k).z.Add(i); }
+        for (int i = 0; i < corners.Count; i++) { var (a, b) = CornerBounds(corners[i]); foreach (var k in own && corners[i].Cells is { } cc ? [.. cc.Order()] : BoxCells(a, b, bas, st, n)) P(k).c.Add(i); }
+        for (int i = 0; i < _objects.Count; i++) { var (a, b) = ObjBounds(_objects[i]); foreach (var k in own ? [.. _objects[i].Cells.Order()] : BoxCells(a, b, bas, st, n)) P(k).o.Add(i); }
         var zn = zones.Select(ZoneNode).ToArray(); var cn = corners.Select(CornerNode).ToArray(); var on = _objects.Select(o => ObjNode(o, c1)).ToArray();
         var res = new List<(int, List<Desc>)>(); int total = n[0] * n[1] * n[2];
         foreach (var (k, (fs, zs, cs, os)) in per)
