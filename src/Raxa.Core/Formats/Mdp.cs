@@ -18,6 +18,7 @@ public sealed class Mdp
     public uint NameHash;
     public float Scale;
     public Soup Faces = new();
+    public HashSet<uint> Pictures => [.. Faces.Tex.Take(Faces.Count)];
     /// <summary>Mesh number of every triangle.</summary>
     public readonly List<int> MeshOf = [];
 

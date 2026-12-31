@@ -69,6 +69,7 @@ public static class Txp
     public static (int w, int h) Fit(int w, int h, int max = 128, int bpp = 4)
     {
         static int P2(int v) { int p = 1; while (p * 1.42 < v) p *= 2; return p; }
+        while ((max & (max - 1)) != 0) max += max & -max;
         return (Math.Clamp(P2(w), bpp == 4 ? 32 : 16, max), Math.Clamp(P2(h), 8, max));
     }
 

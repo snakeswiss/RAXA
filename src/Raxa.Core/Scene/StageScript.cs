@@ -14,14 +14,29 @@ public sealed class StageScript(byte[] data)
     static int[]? Nums(Tok? o, int n) { if (o == null) return null; var l = o.Args.Where(a => a.Num != null).Select(a => a.Num!.Value).ToArray(); return l.Length >= n ? l : null; }
     static Vector3? Vec(Tok? o) => Nums(o, 3) is { } v ? new(v[0], v[1], v[2]) : null;
 
-    public sealed record Placed(uint Model, bool Sky, Vector3 Pos, Vector3 Rot, Vector3 Scale, Vector3 Rotor, bool Shared);
+    public sealed record Placed(uint Model, bool Sky, Vector3 Pos, Vector3 Rot, Vector3 Scale, Vector3 Rotor, bool Shared) { /// <summary>False when the mission takes another branch of the script.</summary>
+        public bool Runs { get; init; } = true; }
     public sealed record MovingPicture(uint Model, Vector3 Pos, double U, double V);
+
+    /// <summary>Every name in the script: files, pictures, places, words.</summary>
+    public HashSet<uint> AllNames()
+    {
+        var s = new HashSet<uint>(); foreach (var b in G.Blocks()) foreach (var t in b) Walk(t); return s;
+        void Walk(Tok t) { for (int i = 0; i + 4 <= t.Raw.Length; i++) if (t.Raw[i] == 6) s.Add((uint)(t.Raw[i + 1] | t.Raw[i + 2] << 8 | t.Raw[i + 3] << 16)); foreach (var a in t.Args) Walk(a); foreach (var a in t.Opts) Walk(a); }
+    }
 
     public List<Placed> Props()
     {
-        var l = new List<Placed>();
-        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X') ?? t.Opt('E'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0; l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0)); }
+        var l = new List<Placed>(); var ran = new Dictionary<Tok, uint>(); foreach (var r in new GclRun(G).All) if (r.Class == Scenery) ran.TryAdd(r.Statement, (r.Opt('m') ?? r.Opt('X') ?? r.Opt('E'))?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0);
+        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X') ?? t.Opt('E'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? ran.GetValueOrDefault(t); if (h == 0 && m?.Args.FirstOrDefault() is { Raw.Length: 4 } v) h = Assigned(t, v.Raw); l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0) { Runs = ran.ContainsKey(t) }); }
         return l;
+    }
+
+    /// <summary>Name that the lines before t write into a variable, for branches that do not run.</summary>
+    uint Assigned(Tok t, byte[] variable)
+    {
+        foreach (var b in G.Blocks()) { int i = b.IndexOf(t); if (i < 0) continue; while (--i >= 0) { int at = b[i].Raw.AsSpan().IndexOf(variable); if (at >= 0 && b[i].Raw.AsSpan(at + 4) is { Length: >= 4 } r && r[0] == 6) return (uint)(r[1] | r[2] << 8 | r[3] << 16); } return 0; }
+        return 0;
     }
 
     static bool IsMoving(Tok t) => t.Kind == 0x60 && t.Cmd == Chara && t.Args.Count > 0 && t.Args[0].Kind == 6 && t.Args[0].Hash == Moving;
@@ -33,16 +48,16 @@ public sealed class StageScript(byte[] data)
         if (home == null) foreach (var b in G.Blocks()) { int i = b.FindIndex(t => t.Class == Scenery); if (i >= 0) { home = b; at = i; break; } } if (home == null) throw new MapError("this script has no scenery command to put a new one beside"); home.InsertRange(at, want.Select(w => Effects.ScrollCmd(w.Model, w.Pos, w.U, w.V)));
     }
 
-    /// <summary>want: record number (-1 = new) with its place; records that are missing are taken out.</summary>
-    public void SetProps(List<(int record, Placed p)> want, uint levelLight)
+    /// <summary>want: record number (-1 = new) with its place; records that are missing are taken out, except those named in unknown (their model is not in the stage).</summary>
+    public void SetProps(List<(int record, Placed p)> want, uint levelLight, IReadOnlySet<int>? unknown = null)
     {
-        var all = G.Commands(Scenery).ToList(); var keep = new HashSet<Tok>();
+        var all = G.Commands(Scenery).ToList(); var keep = new HashSet<Tok>(); if (unknown != null) foreach (int r in unknown) if (r < all.Count) keep.Add(all[r]);
         static int[] I(Vector3 v) => [(int)MathF.Round(v.X), (int)MathF.Round(v.Y), (int)MathF.Round(v.Z)];
         foreach (var (r, p) in want.Where(w => w.record >= 0 && w.record < all.Count))
         {
             var t = all[r]; keep.Add(t); var now = new Placed(0, false, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0);
             if (now.Rotor != p.Rotor) t.SetOpt('R', I(p.Rotor)); if (now.Shared != p.Shared) t.SetOpt('f', (Nums(t.Opt('f'), 1)?[0] ?? 0) & ~65536 | (p.Shared ? 65536 : 0));
-            if (now.Pos != p.Pos) t.SetOpt('p', I(p.Pos)); if (now.Rot != p.Rot) t.SetOpt('r', I(p.Rot)); if (now.Scale != p.Scale) t.SetOpt('s', I(p.Scale * 100));
+            if (now.Pos != p.Pos) t.SetOpt('p', I(p.Pos)); if (MathF.Abs(Quaternion.Dot(MeshObj.FromEuler(now.Rot), MeshObj.FromEuler(p.Rot))) < .999995f) t.SetOpt('r', I(p.Rot)); if (now.Scale != p.Scale) t.SetOpt('s', I(p.Scale * 100));
         }
         List<Tok>? home = null; int at = 0;
         foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Class == Scenery) { if (home == null || b == home) { home = b; at = i + 1; } if (!keep.Contains(b[i])) { b.RemoveAt(i--); if (b == home) at = i + 1; } }
@@ -82,7 +97,7 @@ public sealed class StageScript(byte[] data)
     public void SetCatches(IReadOnlyList<Hold> want)
     {
         var calls = CatchCalls().ToList(); if (calls.Count == 0) { if (want.Count > 0) throw new MapError("this script has no railing routine: use a stage of the n01kai kind as the base"); return; }
-        var proto = calls[^1].block[calls[^1].at]; var home = calls[^1].block; int at = calls[^1].at + 1; var left = want.ToDictionary(w => (w.Zone, w.Line)); var done = new HashSet<(uint, uint)>();
+        var proto = calls[^1].block[calls[^1].at]; var home = calls[^1].block; int at = calls[^1].at + 1; var left = want.DistinctBy(w => (w.Zone, w.Line)).ToDictionary(w => (w.Zone, w.Line)); var done = new HashSet<(uint, uint)>();
         Tok Make(Hold w) { var t = new Tok { Kind = 0x70, Raw = [.. proto.Raw] }; t.Args = [Tok.Int(w.Kind), Tok.Int(w.Yaw), Tok.Str(w.Zone), Tok.Str(w.Line), Tok.Int(w.Steps), .. proto.Args.Skip(5).Select(a => a.Clone())]; return t; }
         var dead = new List<Tok>();
         foreach (var (b, i) in calls)
@@ -137,5 +152,5 @@ public sealed class StageScript(byte[] data)
     /// <summary>Zones that a script command watches (kill volumes, dust off ...).</summary>
     public bool Names(uint zone) => G.Blocks().Any(b => b.Any(t => Has(t, zone)));
     /// <summary>The script names this file, model or place somewhere.</summary>
-    static bool Has(Tok t, uint h) => t.Kind == 6 && t.Hash == h || t.Args.Any(a => Has(a, h)) || t.Opts.Any(a => Has(a, h));
+    static bool Has(Tok t, uint h) => t.Kind == 6 && t.Hash == h || t.Raw.Length > 4 && t.Raw.AsSpan().IndexOf([(byte)6, (byte)h, (byte)(h >> 8), (byte)(h >> 16)]) >= 0 || t.Args.Any(a => Has(a, h)) || t.Opts.Any(a => Has(a, h));
 }

@@ -148,6 +148,7 @@ public static partial class Mission
     /// <summary>For a test: the Infinity stages open only the goals that lead to the next place of a running series; without one the first goal is opened.</summary>
     public static bool OpenGoal(Gcx g)
     {
+        if (Unmanned(g) && Gcl.Write(g) is var all && KindRead.IsMatch(all)) WriteRules(g, new MissionInfo { Kind = 7 });
         foreach (var b in g.Body) if (g.ProcOf(b) > 0 && b.Args.Count(t => t.Kind != 0) == 1 && WayProc.IsMatch(Gcl.Write(b.Args.Where(x => x.Kind != 0)))) { b.Args.Clear(); b.Args.AddRange(Gcl.Parse("if ($1 == 1) {\n    return ($game_018_int + 2)\n}\nreturn 0").Where(x => x.Kind != 0)); b.Args.Add(Tok.End); return true; }
         return false;
     }

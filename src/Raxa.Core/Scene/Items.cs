@@ -75,7 +75,12 @@ public sealed class MeshObj : Item
     }
 
     /// <summary>Degrees, turned round X, then Y, then Z.</summary>
+    /// <summary>Turns in degrees, written the plain way: 0 170 0, not 180 10 180.</summary>
     public static Vector3 Euler(Quaternion q)
+    {
+        var a = Raw(q); var b = new Vector3(a.X - 180, 180 - a.Y, a.Z - 180); static float W(float x) { x = MathF.Abs(x % 360); return MathF.Min(x, 360 - x); } if (W(a.X) + W(a.Z) <= W(b.X) + W(b.Z) + .01f) return a; static float N(float x) => x <= -180 ? x + 360 : x > 180 ? x - 360 : x; return new(N(b.X), N(b.Y), N(b.Z));
+    }
+    static Vector3 Raw(Quaternion q)
     {
         var m = Matrix4x4.CreateFromQuaternion(q); double sy = -m.M13; const double D = 180 / Math.PI;
         if (Math.Abs(sy) < .99999) return new((float)(Math.Atan2(m.M23, m.M33) * D), (float)(Math.Asin(sy) * D), (float)(Math.Atan2(m.M12, m.M11) * D));
@@ -137,7 +142,7 @@ public sealed class CatchObj : Item
     public uint Zone, Line;
     public int Steps = 3;
     // as in the file, as long as nobody changes it
-    public ColZone? OldZone; public ColLine? OldLine; public List<ColFace> Rim = [];
+    public ColZone? OldZone; public ColLine? OldLine; public List<ColFace> Rim = []; public (int Kind, int Yaw, int Steps)? OldCall;
     public V3 Out { get { var d = (B - A).Unit; return new(-d.Z, 0, d.X); } }
     public override Part Part => Part.Collision | Part.Script;
     public override V3 Position { get => (A + B) / 2; set => Move(value - Position); }

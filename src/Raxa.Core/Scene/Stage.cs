@@ -110,10 +110,39 @@ public sealed class Stage
         if (Files.Remove(name)) { _changed.Add(name); return; } if (Dar?.RemoveAll(m => m.Name == name) > 0) _changed.Add("cache.dar"); if (Qar?.RemoveAll(m => m.Name == name) > 0) _changed.Add("cache.qar");
     }
 
-    public string? LevelName => All().Where(f => f.name.EndsWith(".mdp") && f.data.Length > 0x50).OrderByDescending(f => (f.name.Contains("ground") ? 1 << 28 : 0) + f.data.Length).Select(f => f.name).FirstOrDefault();
+    byte[]? _of; List<(uint Model, V3 At)> _models = []; uint _light; string? _level;
+    /// <summary>Models of the level and its light file, as the script loads them.</summary>
+    void Look()
+    {
+        var n = Scripts.FirstOrDefault(); if (n == null) { _models = []; _light = 0; _of = null; return; } if (ReferenceEquals(_of, Files[n])) return; _of = Files[n]; _models = []; _light = 0; _level = null;
+        try
+        {
+            foreach (var a in new GclRun(new Gcx(_of)).All)
+            {
+                if (a.Class != 0x6E568B) continue; if (_light == 0) _light = a.Opt('l')?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0;
+                foreach (var (k, v) in a.Opts) if (k is 'X' or 'm' or 'E' && v.Count > 0 && v[0].Kind == Val.Kinds.Name) _models.Add((v[0].Name, v.Count > 3 ? new(v[1].N, v[2].N, v[3].N) : default));
+            }
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { }
+    }
+    /// <summary>Models that are loaded beside the level: a fallen beam, a second part of the ground.</summary>
+    public List<(string File, V3 At)> LevelParts { get { Look(); var level = LevelName; return [.. _models.Select(m => (All().FirstOrDefault(f => f.name.EndsWith(".mdp") && Hash.Str24(f.name[..^4]) == m.Model).name, m.At)).Where(x => x.name != null && x.name != level).DistinctBy(x => x.name)]; } }
+
+    /// <summary>The first model of the script's map line that covers at least half of the widest one.</summary>
+    public string? LevelName
+    {
+        get
+        {
+            Look(); if (_level != null && Has(_level)) return _level; if (_models.Count == 0) return GuessLevel;
+            var l = _models.Select(m => All().FirstOrDefault(f => f.name.EndsWith(".mdp") && Hash.Str24(f.name[..^4]) == m.Model)).Where(f => f.name != null && Mdp.Is(f.data)).Select(f => { var b = new Mdp(f.data).Faces.Bounds().Size; return (f.name, area: b.X * b.Z); }).ToList();
+            return l.Count == 0 ? GuessLevel : _level = l.First(f => 2 * f.area >= l.Max(x => x.area)).name;
+        }
+    }
+    string? GuessLevel => All().Where(f => f.name.EndsWith(".mdp") && f.data.Length > 0x50).OrderByDescending(f => (f.name.Contains("ground") ? 1 << 28 : 0) + f.data.Length).Select(f => f.name).FirstOrDefault();
     public string? GeomName => Files.Keys.Where(k => k.EndsWith(".geom")).OrderByDescending(k => Files[k].Length).FirstOrDefault();
-    /// <summary>The larger light file belongs to the level, the other to the sky.</summary>
-    public string? LightName => All().Where(f => f.name.EndsWith(".lt2")).OrderByDescending(f => f.name.Contains("sky") ? 0 : f.data.Length).Select(f => f.name).FirstOrDefault();
+    /// <summary>The light file that the script gives the level, else the larger one; the other belongs to the sky.</summary>
+    public string? LightName { get { Look(); return All().Where(f => f.name.EndsWith(".lt2") && Hash.Str24(f.name[..^4]) == _light).Select(f => f.name).FirstOrDefault() ?? GuessLight; } }
+    string? GuessLight => All().Where(f => f.name.EndsWith(".lt2")).OrderByDescending(f => f.name.Contains("sky") ? 0 : f.data.Length).Select(f => f.name).FirstOrDefault();
     public List<string> Scripts => Files.Keys.Where(k => k.Contains(".gcx")).OrderBy(k => k.EndsWith("_us") ? 0 : k.EndsWith("_eu") ? 1 : 2).ToList();
     /// <summary>The picture file that a model names.</summary>
     public string? TexturesOf(uint nameHash) => All().Where(f => f.name.EndsWith(".txp") && Hash.Str24(f.name[..^4]) == nameHash).Select(f => f.name).FirstOrDefault();

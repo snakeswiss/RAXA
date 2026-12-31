@@ -81,7 +81,7 @@ public static partial class Mission
     public static void Read(MapDoc d, StageScript sc, Geom g)
     {
         int k = 0; var routes = new Dictionary<uint, ColRoute>(); foreach (var r in g.Paths) { routes.TryAdd(r.Name, r); d.Load(new RouteObj { R = r.Clone(), Name = Tr.T("Route {0}", ++k) }); }
-        if (!IsSolo(sc.G)) return; var was = d.Mission; var sg = sc.G; int way = was?.Kind ?? (Unmanned(sg) && d.Base?.Module?.EndsWith("03") == true ? 7 : -1); if (way >= 0) { sg = new Gcx(sg.Write()); WriteRules(sg, new MissionInfo { Kind = way, Seconds = was?.Seconds ?? 0 }); } var run = new GclRun(sg, d.Cases); d.Mission = new MissionInfo { Cases = run.Cases.Where(c => c.Value.Count > 0 && GclRun.Saved(c.Key)).ToDictionary(c => c.Key, c => c.Value.ToArray()) }; var geomPlaces = g.Places.GroupBy(p => p.Name).ToDictionary(x => x.Key, x => x.First());
+        if (!IsSolo(sc.G)) return; var was = d.Mission; var sg = sc.G; int way = was?.Kind ?? (Unmanned(sg) && d.Base?.Module?.EndsWith("03") == true ? 7 : -1); if (way >= 0) { sg = new Gcx(sg.Write()); WriteRules(sg, new MissionInfo { Kind = way, StockKind = was?.StockKind ?? way, Seconds = was?.Seconds ?? 0 }); } var run = new GclRun(sg, d.Cases); d.Mission = new MissionInfo { Cases = run.Cases.Where(c => c.Value.Count > 0 && GclRun.Saved(c.Key)).ToDictionary(c => c.Key, c => c.Value.ToArray()) }; var geomPlaces = g.Places.GroupBy(p => p.Name).ToDictionary(x => x.Key, x => x.First());
         var seen = new HashSet<string>(); k = 0;
         foreach (var a in run.All.Where(a => a.Class == SoldierClass && a.Cmd == GclRun.Chara && a.Args.Count > 1))
         {
@@ -92,7 +92,7 @@ public static partial class Mission
         if (was != null) { d.Mission.Kits.AddRange(was.Kits.Except(d.Mission.Kits)); } else MoreKits(sg, run, d.Mission, geomPlaces, routes);
         // the player start: a named place or numbers
         var start = run.All.Where(a => a.Class == StartClass && a.Opt('p') is { Count: > 2 } p && p[0].Known).ToList(); if (start.Find(a => a.Opt('p')![0].Kind == Val.Kinds.Place) is { } sp) d.Mission.Start = sp.Opt('p')![0].Name; Things(d, run, geomPlaces, routes);
-        var (kinds, sec) = Rules(sc.G, n => d.Base?.Get(n) != null); if (was is { Kind: >= 0 }) kinds = was.Kinds; d.Mission = d.Mission with { Gears = [.. d.Mission.Gears, .. (was?.Gears ?? []).Where(x => !d.Mission.Gears.Exists(y => y.Kind == x.Kind))], Kinds = kinds, StockSeconds = was?.StockSeconds > 0 ? was.StockSeconds : sec, Kind = way, Seconds = was?.Seconds ?? 0 };
+        var (kinds, sec) = Rules(sc.G, n => d.Base?.Get(n) != null); if (was is { Kind: >= 0 }) kinds = was.Kinds; d.Mission = d.Mission with { Gears = [.. d.Mission.Gears, .. (was?.Gears ?? []).Where(x => !d.Mission.Gears.Exists(y => y.Kind == x.Kind))], Kinds = kinds, StockSeconds = was?.StockSeconds > 0 ? was.StockSeconds : sec, Kind = way, StockKind = was?.StockKind ?? way, Seconds = was?.Seconds ?? 0 };
         foreach (var p in d.Items.OfType<PlaceObj>()) if (PlaceNames.Find(p.P.Name, out _, out _)) p.Hidden = true;
         foreach (var p in d.Items.OfType<PlaceObj>()) if (p.P.Name == d.Mission.Start && p.P.Name != 0) { p.Hidden = false; p.Name = Tr.T("Player start"); } else if (run.Places.Contains(p.P.Name) && !PlaceNames.Find(p.P.Name, out _, out _)) { p.Hidden = false; p.Name = Tr.T("Script place {0}", Names.Show(p.P.Name)); }
         // zones the script listens to
@@ -155,7 +155,7 @@ public static partial class Mission
     /// <summary>Moves things and writes the list of soldiers into one script.</summary>
     public static void Write(MapDoc d, Gcx g, List<string> notes)
     {
-        if (d.Mission is not { } m) return; WriteRules(g, m); var moved = d.All<ThingObj>().Where(t => t.Seat == 0 && (t.Pos - t.From).Length > .5 || Math.Abs(Item.Wrap(t.Way - t.FromWay + 180) - 180) > .4).ToList();
+        if (d.Mission is not { } m) return; if (m.Own || m.Kind != m.StockKind || m.Seconds > 0) WriteRules(g, m); var moved = d.All<ThingObj>().Where(t => t.Seat == 0 && (t.Pos - t.From).Length > .5 || Math.Abs(Item.Wrap(t.Way - t.FromWay + 180) - 180) > .4).ToList();
         if (moved.Count > 0 || m.Gone.Count > 0)
         {
             var run = new GclRun(g, d.Cases); var at = Keys(run).Select((k, i) => (k, i)).ToDictionary(x => x.k, x => x.i); var done = new HashSet<(Tok, int)>();
@@ -242,7 +242,7 @@ public sealed record MissionInfo
     /// <summary>Cameras, mines and dogs that the base stage can make.</summary>
     public List<Gear> Gears { get; init; } = [];
     /// <summary>Kinds of mission the script knows, the chosen one (-1 = the saved game says it), the time in seconds (0 = as it was).</summary>
-    public List<int> Kinds { get; init; } = []; public int Kind { get; init; } = -1; public int Seconds { get; init; } public int StockSeconds { get; init; }
+    public List<int> Kinds { get; init; } = []; public int Kind { get; init; } = -1; public int StockKind { get; init; } = -1; public int Seconds { get; init; } public int StockSeconds { get; init; }
 }
 /// <summary>Soldier word, unit, body and weapon that belong together.</summary>
 public sealed record Kit(uint Word, int Unit, int Type, int Weapon);

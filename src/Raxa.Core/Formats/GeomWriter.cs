@@ -13,6 +13,8 @@ public sealed partial class Geom
         /// <summary>Soldier routes; null = as in the base file.</summary>
         public IReadOnlyList<ColRoute>? Paths;
         public List<string> Log = [];
+        /// <summary>For one map: grid and routes of it must not stay for the next one. The log is shared.</summary>
+        public BuildOptions Copy() => (BuildOptions)MemberwiseClone();
     }
 
     readonly record struct FaceIn(V3[] V, V3 N, uint Mat, uint Hash, V3 Lo, V3 Hi, HashSet<int>? Cells);
