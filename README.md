@@ -13,7 +13,7 @@ This map was made from nothing in RAXA. Below it runs in the real game:
 | --- | --- |
 | ![versus](docs/images/game_versus.gif) | ![mission](docs/images/game_mission.gif) |
 
-**The whole way in one video, from the empty window to the running game:** [raxa_tutorial.mp4](https://github.com/snakeswiss/raxa/releases/latest/download/raxa_tutorial.mp4)
+**The whole way in one video, from the empty window to the running game:** [raxa_tutorial.mp4](docs/raxa_tutorial.mp4)
 
 ## Contents
 

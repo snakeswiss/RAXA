@@ -13,7 +13,7 @@ RAXAは、対戦用と一人用の完全なステージを作るツールです�
 | --- | --- |
 | ![対戦](docs/images/game_versus.gif) | ![ミッション](docs/images/game_mission.gif) |
 
-**空のウィンドウからゲームで動くまでの全手順の動画：** [raxa_tutorial.mp4](https://github.com/snakeswiss/raxa/releases/latest/download/raxa_tutorial.mp4)
+**空のウィンドウからゲームで動くまでの全手順の動画：** [raxa_tutorial.mp4](docs/raxa_tutorial.mp4)
 
 ## 目次
 
