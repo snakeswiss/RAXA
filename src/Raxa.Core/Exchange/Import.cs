@@ -33,7 +33,7 @@ public sealed class Imported
     // ---------------------------------------------------------------- entry
     public static readonly string[] SceneEndings = [".fbx", ".glb", ".gltf", ".obj", ".dae", ".blend", ".3ds", ".ply", ".stl", ".x3d", ".ase", ".lwo", ".ac", ".x"];
     public static readonly string[] GameEndings = [".mdp", ".mdl", ".mdc", ".mdb", ".kms", ".kmd", ".rcm", ".mdn", ".geom", ".lt2", ".txp", ".tri", ".txn", ".dar", ".qar", ".dlz", ".dld"];
-    public static readonly string[] DiscEndings = [".bin", ".img", ".iso"];
+    public static readonly string[] DiscEndings = [".bin", ".img", ".iso", ".dat", ".dir"];
     static string Ext(string p) => Path.GetExtension(p).ToLowerInvariant();
     public static bool Known(string p) => SceneEndings.Contains(Ext(p)) || GameEndings.Contains(Ext(p)) || PictureFile.Is(p);
 
@@ -45,12 +45,15 @@ public sealed class Imported
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!; var near = Directory.EnumerateFiles(dir).Where(f => f != Path.GetFullPath(path) && (Ext(f) is ".txp" or ".tri" or ".txn" or ".dld" or ".dlz" or ".pcx" || Path.GetFileName(f) == "cache.qar")).Take(3000).ToList(); near.Insert(0, Path.GetFullPath(path)); o.Game(near, Path.GetFullPath(path)); return o;
     }
 
-    /// <summary>One stage of a disc image of Metal Gear Solid 1 or 2. Of the first game the map is what has collision beside it; people and things stay unticked.</summary>
+    /// <summary>One stage of a disc image of Metal Gear Solid 1 or 2, or of a stage file of the fourth game. Of the first game the map is what has collision beside it; people and things stay unticked.</summary>
     public static Imported OpenDisc(string path, string stage)
     {
-        using var d = OldDisc.Open(path) ?? throw new MapError("this file is damaged or of a kind that RAXA does not know"); var l = d.Files(stage); var o = new Imported { Source = stage }; o.Game(l.ConvertAll(m => (m.Name, m.Data, m.Name.EndsWith(".kmd") || m.Name.EndsWith(".kms"))));
-        o.Models.RemoveAll(m => m.Mesh.Count <= 2); var map = l.Where(m => m.Name.EndsWith(".hzm")).Select(m => m.Name[..^4]).ToHashSet(); if (o.Models.Exists(m => map.Contains(m.Name))) foreach (var m in o.Models) m.Take = map.Contains(m.Name); return o;
+        using var d = OldDisc.Open(path) ?? throw new MapError("this file is damaged or of a kind that RAXA does not know"); var l = d.Files(stage); var o = new Imported { Source = stage }; o.Game(l.ConvertAll(m => (m.Name, m.Data, m.Name[^4..] is ".kmd" or ".kms" or ".mdn")));
+        o.Models.RemoveAll(m => m.Mesh.Count <= 2); var map = l.Where(m => m.Name.EndsWith(".hzm")).Select(m => m.Name[..^4]).ToHashSet(); if (o.Models.Exists(m => map.Contains(m.Name))) foreach (var m in o.Models) m.Take = map.Contains(m.Name); if (d is Ps3Stages) foreach (var m in o.Models) m.Take = Wide(m.Mesh); return o;
     }
+
+    /// <summary>Part of a map: bigger than a thing or away from the middle, and no far sky.</summary>
+    static bool Wide(Soup s) { var a = new Vector3(1e9f); var b = -a; for (int i = 0; i < 3 * s.Count; i++) { a = Vector3.Min(a, s.P[i]); b = Vector3.Max(b, s.P[i]); } var z = b - a; float m = Math.Max(z.X, Math.Max(z.Y, z.Z)); return m < 1e6f && (m > 10000 || ((a + b) / 2).Length() > 5000); }
 
     /// <summary>Name word of a picture: exported ones carry it as x123456.</summary>
     public static uint CodeOf(string name) { int i = name.IndexOf('+'); if (i > 0) name = name[..i]; if (name.Length >= 7 && name[0] == 'x' && uint.TryParse(name.AsSpan(1, 6), System.Globalization.NumberStyles.HexNumber, null, out var v) && (name.Length == 7 || name[7] is '.' or '_')) return v; return Hash.Str24(name); }
@@ -83,7 +86,7 @@ public sealed class Imported
                     case ".tri": foreach (var (c, p) in Tri.Read(d)) AddPicture(c, p, c.ToString("x6")); break;
                     case ".pcx": { var nm = Path.GetFileNameWithoutExtension(n); var p = PictureFile.Read(d, nm); uint c = Hash.Str24(nm); AddPicture(c, p, nm); by16[Word16(nm)] = c; break; }
                     case ".dlz": if (Mgs4.IsSegs(d)) blobs.AddRange(Mgs4.Dld(Mgs4.Unpack(d), d[0] == 's')); else throw new MapError("still encrypted: decrypt the stage first"); break;
-                    case ".dld": blobs.AddRange(Mgs4.Dld(d, d.Length > 0x20 && new Bin(d, true).I32(16) is > 0 and < 1 << 27)); break;
+                    case ".dld": { var u = Mgs4.IsSegs(d) ? Mgs4.Unpack(d) : d; blobs.AddRange(Mgs4.Dld(u, u.Length > 0x20 && new Bin(u, true).I32(16) is > 0 and < 1 << 27)); break; }
                     case ".txn": lists.Add((n, d)); break;
                 }
             });

@@ -94,7 +94,8 @@ public static class StageIo
         var faces = d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces).ToList(); var zones = d.All<ZoneObj>().Select(z => z.Z).ToList(); var lines = d.Lines.ToList();
         foreach (var c in d.All<CatchObj>()) { var (z, l, rim) = Dress(c); zones.Add(z); lines.Add(l); faces.AddRange(rim); }
         foreach (var l in d.All<LadderObj>()) { var (f, t) = Dress(l); zones.Add(f); zones.Add(t); }
-        if (d.Fx.Breath != null && d.Fx.BreathNew) { zones.RemoveAll(z => (z.Id & 0xFFFFFF) == Effects.BreathZone); zones.AddRange(Effects.BreathZones(new Finder(d).Reach, opt.Grid ?? bas.PlanFor(faces, opt.Cell))); }
+        if (d.Fx.Breath != null && d.Fx.BreathNew) { zones.RemoveAll(z => (z.Id & 0xFFFFFF) == Effects.BreathZone); zones.AddRange(Effects.BreathZones(new Finder(d).Reach, bas.GridFor(faces, opt))); }
+        static bool Sky(ColZone z) => (z.Id & 0xFFFFFF) is var i && (i == Effects.FallZone || i == Effects.RoofZone); if (d.Fx.WeatherNew || on != d.Base && d.Fx.Weather != null && !zones.Exists(Sky)) { zones.RemoveAll(Sky); if (d.Fx.Weather != null) zones.AddRange(Effects.WeatherZones(new Finder(d).Reach, bas.GridFor(faces, opt), d.LevelSoup())); }
         if (d.All<RouteObj>().Any()) opt.Paths = d.All<RouteObj>().Select(r => r.R).ToList();
         return bas.Build(faces, zones, d.All<CornerObj>().Select(c => c.C).ToList(), lines, d.Sounds, d.All<PlaceObj>().Select(p => p.P).ToList(), opt);
     }
@@ -120,7 +121,7 @@ public static class StageIo
             }
         }
         if ((dirty & Part.Light) != 0) { string n = st.LightName ?? "level_d.lt2"; var b = d.Lights().Write(); st.Put(n, b); if (foreign) foreach (var other in st.All().Select(f => f.name).Where(f => f.EndsWith(".lt2") && f != n && !f.Contains("sky")).ToList()) st.Put(other, b); notes.Add(n + ": " + Tr.T("{0} lights, {1} bytes", d.All<LightObj>().Count(), b.Length)); }
-        if ((dirty & Part.Collision) != 0 || d.Fx.BreathNew) { string n = st.GeomName ?? "n01kai.geom"; var b = BuildGeom(d, opt.Collision, foreign ? target : d.Base); st.Put(n, b); notes.Add(n + ": " + opt.Collision.Log[^1]); }
+        if ((dirty & Part.Collision) != 0 || d.Fx.BreathNew || d.Fx.WeatherNew) { string n = st.GeomName ?? "n01kai.geom"; var b = BuildGeom(d, opt.Collision, foreign ? target : d.Base); st.Put(n, b); notes.Add(n + ": " + opt.Collision.Log[^1]); }
         else if ((dirty & Part.Places) != 0 && st.GeomName is { } g) { st.Put(g, new Geom(st.Files[g]).WithPlaces(d.All<PlaceObj>().Select(p => p.P).ToList(), d.All<RouteObj>().Any() ? d.All<RouteObj>().Select(r => r.R).ToList() : null)); notes.Add(g + ": " + Tr.T("places moved")); }
         // models that the scripts place
         var props = d.All<MeshObj>().Where(m => m.Role is Role.Prop or Role.Sky && m.Model != null).ToList();

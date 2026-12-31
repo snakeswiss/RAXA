@@ -4,16 +4,14 @@ using Raxa.Core.Formats;
 
 namespace Raxa.Core.Scene;
 
-public enum Fall { Snow, Rain, Dust }
+public enum Fall { Snow, Rain }
 
-/// <summary>Falling snow, rain or dust: folded ribbons over the map with a picture that moves down.</summary>
+/// <summary>Snow or rain around the player: it falls in front of the camera wherever the player goes, and stops under a roof.</summary>
 public sealed record Weather
 {
     public Fall Kind { get; init; } = Fall.Snow; public bool Night { get; init; } = true;
     /// <summary>1 = as thick as in MGS3.</summary>
     public double Amount { get; init; } = 1; public double Speed { get; init; } = 1; public double Wind { get; init; } = 1; public int Opacity { get; init; } = 150;
-    /// <summary>Height of the ribbons, and the height from which a surface counts as open sky.</summary>
-    public double Height { get; init; } = 14000; public double Roof { get; init; } = 11000;
 }
 
 /// <summary>White breath at the mouth of the player's own soldier.</summary>
@@ -99,51 +97,69 @@ public static class Effects
     // ---------------------------------------------------------------- snow, rain
     public static bool HasWeather(Stage s) => s.Has("snow_a.mdp");
 
+    /// <summary>The length of one round of the falling pictures; every sheet repeats a whole number of times in it.</summary>
+    const double Round = 3000;
+    static readonly (double r, double top, int repeat, double strength)[] Sheets = [(5500, 13000, 2, 1), (10000, 19000, 1, .9)];
+    static readonly byte[] VarS = Big(Var + 12), VarR = Big(Var + 16);
+
+    /// <summary>Narrow sheets with flakes stand around the player's own soldier, two round ones farther out. The script moves them with him and lets them sink; after a whole round they start again, which nobody sees.</summary>
     public static void SetWeather(Stage st, MapDoc d, Weather? w, List<(string name, Gcx g)> scripts)
     {
-        foreach (var n in FallNames) foreach (var e in new[] { ".mdp", ".mdpb", ".txp" }) st.Drop(n + e); foreach (var (_, g) in scripts) DropScroll(g, [.. FallNames.Select(H)]); if (w == null) return;
-        if (!CanScroll(st)) throw new MapError("the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water");
-        var sky = Solid.Of(d.LevelSoup()); var b = d.Bounds(); foreach (var o in d.All<ColObj>()) if (o.Faces.Count > 0 && o.From >= 0) { b = o.Bounds(); break; } var foot = new Finder(d).Reach; if (foot.Count > 100) { b = Box.Empty; foreach (var p in foot) b.Add(V3.From(p)); b.Lo -= new V3(6000, 0, 6000); b.Hi += new V3(6000, 0, 6000); }
-        var (rgb, tile, fall, wind) = w.Kind switch { Fall.Rain => (w.Night ? new Vector3(120, 130, 140) : new(190, 200, 210), 2600.0, 9000.0, 900.0), Fall.Dust => (w.Night ? new Vector3(110, 96, 74) : new(200, 176, 136), 5200.0, 260.0, 1900.0), _ => (w.Night ? new Vector3(150, 158, 160) : new(235, 240, 245), 3000.0, 1866.0, 726.0) };
-        for (int k = 0; k < 2; k++)
+        foreach (var n in FallNames) foreach (var e in new[] { ".mdp", ".mdpb", ".txp" }) st.Drop(n + e); var own = FallNames.Select(H).Append(FallZone).Append(RoofZone).ToHashSet(); static bool Mine(Tok t) => t.Kind == 0x30 && (t.Raw.AsSpan().StartsWith(VarS) || t.Raw.AsSpan().StartsWith(VarR));
+        foreach (var (_, g) in scripts) { DropScroll(g, [.. FallNames.Select(H)]); g.DropLastProc(t => t.Kind == 0x80 && t.Args.Count > 0 && Mine(t.Args[0])); foreach (var l in g.Blocks().ToList()) l.RemoveAll(t => Mine(t) || t.Kind == 0x60 && t.Args.Any(a => a.Kind == 6 && own.Contains(a.Hash))); } if (w == null) return;
+        bool rain = w.Kind == Fall.Rain; var rgb = rain ? w.Night ? new Vector3(120, 130, 140) : new(190, 200, 210) : w.Night ? new Vector3(150, 158, 160) : new(235, 240, 245); string name = FallNames[0];
+        // the zone calls 60 times a second
+        int steps = Math.Clamp((int)Math.Round(Round * 60 / ((rain ? 9000 : 1866) * Math.Max(.1, w.Speed))), 8, 2000), side = (int)Math.Round((rain ? 900 : 726) * w.Wind / 60 * 100), down = (int)Math.Round(Round * 100 / steps); double slant = side / (double)down;
+        // one piece: the game drops quarters of it when the camera stands in the middle
+        var r = MdpWriter.Write(Shell(w, rgb / 128, slant, H(name)), H(name), new MdpWriter.Options { Cell = double.PositiveInfinity }); st.Put(name + ".mdp", r.Mdp); st.Put(name + ".mdpb", r.Mdpb); st.Put(name + ".txp", Txp.Write([new Txp.Item(H(name), Flakes(w.Kind, w.Amount), 4)]));
+        foreach (var (_, g) in scripts)
         {
-            double ti = k == 0 ? tile : tile * 1.3, share = k == 0 ? 1 : .78, ws = k == 0 ? 1 : .3; var s = Ribbons(sky, b, new Random(101 + k), ti, 4000 / Math.Clamp(w.Amount, .25, 3), k * .5, w, rgb / 128, H(FallNames[0])); if (s.Count == 0) continue;
-            var r = MdpWriter.Write(s, H(FallNames[0]), new MdpWriter.Options { Cell = 12000, Reach = 16000, Few = 40 }); st.Put(FallNames[k] + ".mdp", r.Mdp); st.Put(FallNames[k] + ".mdpb", r.Mdpb);
-            double du = -Math.Round(wind * w.Wind * ws * Math.Cos(50 * Math.PI / 180) / 30 / ti * 4096), dv = -Math.Round(fall * w.Speed * share / 30 / ti * 4096); foreach (var (_, g) in scripts) AfterLevel(g, [ScrollCmd(H(FallNames[k]), default, du, dv)]);
+            int proc = g.AddProc(Block([X("S", "S", 1, "+", steps, "%", "="), Cmd(If, [X("R", 0, "=="), Block([Msg(name, 2, X("$1", "S", side, "*", 100, "/", "+"), X("$2", "S", -down, "*", 100, "/", "+"), X("$3"), 1), Msg(name, 1)])], Tok.Option('e', Block([X("R", "R", -1, "+", "="), Msg(name, 0)])))]));
+            var call = new Tok { Kind = 0x70, Raw = [(byte)proc, (byte)(proc >> 8)], Args = [X("$4"), X("$5"), X("$6"), Tok.End] };
+            AfterLevel(g, [X("S", 0, "="), X("R", 0, "="), Cmd(Chara, [Tok.Str(Actor), Tok.Str(H(name))], Tok.Option('m', Tok.Str(H(name))), Tok.Option('p', 0, -30000, 0), Tok.Option('r', 0, 0, 0), Tok.Option('s', 100, 100, 100)), Msg(name, 0), Inside(FallZone, call), Inside(RoofZone, X("R", 4, "="))]);
         }
-        st.Put(FallNames[0] + ".txp", Txp.Write([new Txp.Item(H(FallNames[0]), Flakes(w.Kind), 4)]));
     }
 
-    static Soup Ribbons(Solid sky, Box b, Random rnd, double tile, double gap, double off, Weather w, Vector3 color, uint tex)
+    /// <summary>Runs in every picture while the player's own soldier is in a zone.</summary>
+    static Tok Inside(uint zone, Tok what) => Cmd(Trap, [Tok.Str(zone), Tok.Str(0x28DCE6)], Tok.Option('m', Tok.Str(0x54A56B)), Tok.Option('e', Block([what])));
+
+    static Soup Shell(Weather w, Vector3 color, double slant, uint tex)
     {
-        var s = new Soup(); var col = new List<(float y, int tri)>(); const double step = 4800; double low = b.Lo.Y; double Top(double x, double z) { sky.Column((float)x, (float)z, col); foreach (var (y, _) in col) if (y < 40000) return y; return low; } double R(double a, double c) => a + rnd.NextDouble() * (c - a);
-        int n = Math.Max(1, (int)Math.Round((b.Hi.Z - b.Lo.Z) / gap));
-        for (int r = 0; r < n; r++)
+        var s = new Soup(); const double low = -500; Vector3 At(double x, double y, double z) => new((float)(x - y * slant), (float)y, (float)z);
+        void Quad((Vector3 p, Vector2 t, float a) A, (Vector3 p, Vector2 t, float a) B, (Vector3 p, Vector2 t, float a) D, (Vector3 p, Vector2 t, float a) E, int order)
         {
-            double zr = b.Lo.Z + (r + .25 + .5 * off) * (b.Hi.Z - b.Lo.Z) / n, x = b.Lo.X + R(0, step), side = 1, u = R(0, .95); var c = new List<(double x, double z)>(); while (x < b.Hi.X) { c.Add((x, zr + side * .5 * step * Math.Tan(R(38, 62) * Math.PI / 180) + R(-900, 900))); side = -side; x += step * R(.85, 1.15); }
-            for (int i = 0; i + 1 < c.Count; i++)
+            void T(params (Vector3 p, Vector2 t, float a)[] l) { int t = s.Add(tex, Draw.Late | Draw.Unlit | Draw.Cutout | Draw.BothSides, order); for (int z = 0; z < 3; z++) s.Corner(t, z, l[z].p, Vector3.UnitY, l[z].t, l[z].a, color); }
+            T(A, B, E); T(A, E, D);
+        }
+        // turned at random and fading to their sides: a closed ring would show its two edges
+        var rnd = new Random(5); const int near = 34; const double half = 700, nearTop = 8500, third = Round / 3;
+        for (int i = 0; i < near; i++)
+        {
+            double g = i * 137.508 * Math.PI / 180, r = 700 + 3000 * Math.Sqrt((i + .5) / near), turn = g + (rnd.NextDouble() - .5) * 1.4, cx = r * Math.Sin(g), cz = r * Math.Cos(g), u = rnd.NextDouble(), v = rnd.NextDouble();
+            foreach (var (y0, y1) in new[] { (low, 4000.0), (4000.0, nearTop) })
             {
-                var (p, q) = (c[i], c[i + 1]); double L = Math.Sqrt((q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z)); int m = Math.Max(2, (int)(L / 100)); var run = new List<(int a, int b, double h)>();
-                for (int k = 0; k < m; k++) { double t = (k + .5) / m, h = Top(p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t); if (run.Count > 0 && Math.Abs(h - run[^1].h) <= 1500) run[^1] = (run[^1].a, k + 1, Math.Max(h, run[^1].h)); else run.Add((k, k + 1, h)); }
-                for (int k = 0; run.Count > 1 && k < run.Count;) { if ((run[k].b - run[k].a) * L / m >= 900) { k++; continue; } int j = k == run.Count - 1 || k > 0 && run[k - 1].h >= run[k + 1].h ? k - 1 : k + 1; int lo = Math.Min(k, j), hi = Math.Max(k, j); run[lo] = (run[lo].a, run[hi].b, Math.Max(run[lo].h, run[hi].h)); run.RemoveAt(hi); k = 0; }
-                for (int k = 0; k < run.Count; k++)
-                {
-                    if (run[k].h > w.Roof + low) continue; double t0 = (double)run[k].a / m, t1 = (double)run[k].b / m; if (k + 1 < run.Count && run[k + 1].h > run[k].h) t1 -= 250 / L; if (k > 0 && run[k - 1].h > run[k].h) t0 += 250 / L; if (t1 <= t0) continue;
-                    double y0 = run[k].h - 150, y1 = Math.Max(y0 + 7000, low + w.Height), v0 = R(0, .95), dv = (y1 - y0) / tile, u0 = u % 1 + L * t0 / tile, u1 = u % 1 + L * t1 / tile; Vector3 P(double t, double y) => new((float)(p.x + (q.x - p.x) * t), (float)y, (float)(p.z + (q.z - p.z) * t)); var A = P(t0, y1); var B = P(t0, y0); var C = P(t1, y0); var D = P(t1, y1);
-                    void T((Vector3 p, double u, double v, float a) i0, (Vector3 p, double u, double v, float a) i1, (Vector3 p, double u, double v, float a) i2) { int t = s.Add(tex, Draw.Unlit | Draw.Cutout | Draw.BothSides, r); int z = 0; foreach (var e in new[] { i0, i1, i2 }) s.Corner(t, z++, e.p, Vector3.UnitY, new((float)e.u, (float)e.v), e.a, color); }
-                    T((A, u0, v0, 0), (B, u0, v0 + dv, w.Opacity), (C, u1, v0 + dv, w.Opacity)); T((A, u0, v0, 0), (C, u1, v0 + dv, w.Opacity), (D, u1, v0, 0));
-                }
-                u += L / tile;
+                (Vector3, Vector2, float) C(int side, double y) => (At(cx + side * half * Math.Cos(turn), y, cz - side * half * Math.Sin(turn)), new((float)(u + (side + 1) * half / third), (float)(v + Math.Floor(y1 / third) - y / third)), side == 0 && y < nearTop ? w.Opacity : 0);
+                for (int side = -1; side < 1; side++) Quad(C(side, y0), C(side + 1, y0), C(side, y1), C(side + 1, y1), 0);
+            }
+        }
+        for (int k = 0; k < Sheets.Length; k++)
+        {
+            const int sides = 14, bands = 6; var (r, top, repeat, strength) = Sheets[k]; double tile = Round / repeat, turn = Math.Max(1, Math.Round(2 * Math.PI * r / tile)); double a = Math.Min(255, w.Opacity * strength);
+            for (int i = 0; i < sides; i++) for (int j = 0; j < bands; j++)
+            {
+                double y0 = low + (top - low) * j / bands, y1 = low + (top - low) * (j + 1) / bands, v = Math.Floor(y1 / tile), u = Math.Floor(turn * i / sides);
+                (Vector3, Vector2, float) C(int q, double y) { double g = 2 * Math.PI * (q % sides) / sides; return (At(r * Math.Sin(g), y, r * Math.Cos(g)), new((float)(turn * q / sides - u + k * .37), (float)(v - y / tile)), (float)(y >= top - 1 ? 0 : a)); }
+                Quad(C(i, y0), C(i + 1, y0), C(i, y1), C(i + 1, y1), k + 1);
             }
         }
         return s;
     }
 
-    static Picture Flakes(Fall k)
+    static Picture Flakes(Fall k, double amount)
     {
-        const int n = 128; var a = new double[n * n]; var rnd = new Random(7); int count = k == Fall.Rain ? 60 : k == Fall.Dust ? 26 : 80; var pts = new List<(double x, double y)>(); double least = n / (1.6 * Math.Sqrt(count)); static double W(double d) => (d % n + n + n / 2.0) % n - n / 2.0;
+        const int n = 128; var a = new double[n * n]; var rnd = new Random(7); int count = (int)Math.Round((k == Fall.Rain ? 60 : 80) * Math.Clamp(amount, .25, 3)); var pts = new List<(double x, double y)>(); double least = n / (1.6 * Math.Sqrt(count)); static double W(double d) => (d % n + n + n / 2.0) % n - n / 2.0;
         for (int tries = 0; pts.Count < count && tries < 20000; tries++) { var p = (x: rnd.NextDouble() * n, y: rnd.NextDouble() * n); if (pts.TrueForAll(q => Math.Sqrt(W(p.x - q.x) * W(p.x - q.x) + W(p.y - q.y) * W(p.y - q.y)) > least)) pts.Add(p); }
-        foreach (var (px, py) in pts) { double r = .75 + rnd.NextDouble() * .7, st = .75 + rnd.NextDouble() * .25, rx = k == Fall.Rain ? .7 : k == Fall.Dust ? r * 6 : r, ry = k == Fall.Rain ? 9 + rnd.NextDouble() * 6 : k == Fall.Dust ? r * 4 : r; if (k == Fall.Dust) st *= .4; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { double dx = W(x - px) / rx, dy = W(y - py) / ry; a[y * n + x] = Math.Max(a[y * n + x], Math.Exp(-(dx * dx + dy * dy)) * st); } }
+        foreach (var (px, py) in pts) { double r = .75 + rnd.NextDouble() * .7, st = .75 + rnd.NextDouble() * .25, rx = k == Fall.Rain ? .7 : r, ry = k == Fall.Rain ? 9 + rnd.NextDouble() * 6 : r; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { double dx = W(x - px) / rx, dy = W(y - py) / ry; a[y * n + x] = Math.Max(a[y * n + x], Math.Exp(-(dx * dx + dy * dy)) * st); } }
         var b = new byte[4 * n * n]; for (int i = 0; i < n * n; i++) { b[4 * i] = b[4 * i + 1] = b[4 * i + 2] = 255; b[4 * i + 3] = (byte)(Math.Round(Math.Clamp(a[i], 0, 1) * 15) * 17); } return new(n, n, b);
     }
 
@@ -156,7 +172,7 @@ public static class Effects
     /// <summary>Expression in the order of a pocket calculator: numbers, $4 = value 4 of the call, T H F = variables, signs, blocks.</summary>
     static Tok X(params object[] parts)
     {
-        var b = new Buf(); foreach (var p in parts) b.Add(p switch { Tok t => Gcx.Encode(t), int i => Tok.Int(i).Raw, "T" => VarT, "H" => VarH, "F" => VarF, string s when s[0] == '$' => [(byte)(0x40 | int.Parse(s[1..]))], string s => [Op[s]], _ => throw new ArgumentException("expression") });
+        var b = new Buf(); foreach (var p in parts) b.Add(p switch { Tok t => Gcx.Encode(t), int i => Tok.Int(i).Raw, "T" => VarT, "H" => VarH, "F" => VarF, "S" => VarS, "R" => VarR, string s when s[0] == '$' => [(byte)(0x40 | int.Parse(s[1..]))], string s => [Op[s]], _ => throw new ArgumentException("expression") });
         return new Tok { Kind = 0x30, Raw = b.U8(0xA0).ToArray() };
     }
     static Tok State(int bit) => Block([Cmd(Gcx.Command, [Tok.Str(0xA0B247), Tok.Int(bit)])]);
@@ -188,7 +204,7 @@ public static class Effects
         return o;
     }
 
-    public static readonly uint BreathZone = Hash.Str24("breath");
+    public static readonly uint BreathZone = Hash.Str24("breath"), FallZone = Hash.Str24("openair"), RoofZone = Hash.Str24("undercover");
     public static bool HasBreath(Stage s) => s.Has("breath0.mdp");
     static bool IsBreath(Tok t) => t.Kind == 0x30 && t.Raw.AsSpan().StartsWith(VarT);
 
@@ -219,15 +235,30 @@ public static class Effects
         var b = new byte[4 * n * n]; for (int i = 0; i < n * n; i++) { double q = a[i] / top; if (q < .1) q = 0; b[4 * i] = 176; b[4 * i + 1] = 182; b[4 * i + 2] = 188; b[4 * i + 3] = (byte)(Math.Round(q * 15) * 17); } return new(n, n, b);
     }
 
-    /// <summary>Boxes over the grid cells that a player's body gets into.</summary>
-    public static List<ColZone> BreathZones(IEnumerable<Vector3> reach, Geom.Grid g)
+    static HashSet<(int y, int z, int x)> Cells(IEnumerable<Vector3> reach, Geom.Grid g)
     {
-        var c = new HashSet<(int y, int z, int x)>(); foreach (var p in reach) foreach (float h in new[] { 800f, 300f }) { int I(double v, int k) => (int)Math.Floor((v - g.Base[k]) / g.Step[k]); int x = I(p.X, 0), y = I(p.Y + h, 1), z = I(p.Z, 2); if (x >= 0 && y >= 0 && z >= 0 && x < g.N[0] && y < g.N[1] && z < g.N[2]) c.Add((y, z, x)); }
+        var c = new HashSet<(int y, int z, int x)>(); foreach (var p in reach) foreach (float h in new[] { 800f, 300f }) { int I(double v, int k) => (int)Math.Floor((v - g.Base[k]) / g.Step[k]); int x = I(p.X, 0), y = I(p.Y + h, 1), z = I(p.Z, 2); if (x >= 0 && y >= 0 && z >= 0 && x < g.N[0] && y < g.N[1] && z < g.N[2]) c.Add((y, z, x)); } return c;
+    }
+
+    /// <summary>Boxes over the grid cells that a player's body gets into.</summary>
+    public static List<ColZone> BreathZones(IEnumerable<Vector3> reach, Geom.Grid g) => Boxes(Cells(reach, g), g, BreathZone);
+
+    /// <summary>The same boxes for the falling flakes, and finer ones where a roof is overhead.</summary>
+    public static List<ColZone> WeatherZones(IReadOnlyCollection<Vector3> reach, Geom.Grid g, Soup level)
+    {
+        var fine = new Geom.Grid { Base = g.Base, Step = [1000, 1000, 1000], N = [.. Enumerable.Range(0, 3).Select(k => (int)Math.Ceiling((double)g.N[k] * g.Step[k] / 1000))] };
+        var sky = Solid.Of(level); var col = new List<(float y, int tri)>(); var roof = new Dictionary<(int, int, int), int>();
+        foreach (var p in reach) { sky.Column(p.X, p.Z, col); bool free = !col.Any(q => q.y > p.Y + 2000 && q.y < p.Y + 40000); foreach (var c in Cells([p], fine)) roof[c] = roof.GetValueOrDefault(c) + (free ? -1 : 1); }
+        return [.. Boxes(Cells(reach, g), g, FallZone), .. Boxes([.. roof.Where(o => o.Value > 0).Select(o => o.Key)], fine, RoofZone)];
+    }
+
+    static List<ColZone> Boxes(HashSet<(int y, int z, int x)> c, Geom.Grid g, uint id)
+    {
         var o = new List<ColZone>();
         while (c.Count > 0)
         {
             var (y, z, x) = c.Min(); int x1 = x; while (c.Contains((y, z, x1 + 1))) x1++; int z1 = z; while (Enumerable.Range(x, x1 - x + 1).All(q => c.Contains((y, z1 + 1, q)))) z1++; for (int i = x; i <= x1; i++) for (int k = z; k <= z1; k++) c.Remove((y, k, i));
-            var lo = g.Base + new V3((double)g.Step[0] * x + 2, (double)g.Step[1] * y + 2, (double)g.Step[2] * z + 2); var hi = g.Base + new V3((double)g.Step[0] * (x1 + 1) - 2, (double)g.Step[1] * (y + 1) - 2, (double)g.Step[2] * (z1 + 1) - 2); o.Add(new ColZone { Id = BreathZone, Center = (lo + hi) / 2, Half = (hi - lo) / 2 });
+            var lo = g.Base + new V3((double)g.Step[0] * x + 2, (double)g.Step[1] * y + 2, (double)g.Step[2] * z + 2); var hi = g.Base + new V3((double)g.Step[0] * (x1 + 1) - 2, (double)g.Step[1] * (y + 1) - 2, (double)g.Step[2] * (z1 + 1) - 2); o.Add(new ColZone { Id = id, Center = (lo + hi) / 2, Half = (hi - lo) / 2 });
         }
         return o;
     }

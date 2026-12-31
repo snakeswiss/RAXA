@@ -59,6 +59,8 @@ public sealed partial class Geom
 
     /// <summary>The grid a set of faces gets.</summary>
     public Grid PlanFor(IReadOnlyList<ColFace> faces, int cell) { var (b, s, n) = Plan(Clean(faces, new()), [], cell); return new Grid { Base = b, Step = s, N = n }; }
+    /// <summary>The grid that the file will get: the wanted one when all faces fit into it.</summary>
+    public Grid GridFor(IReadOnlyList<ColFace> faces, BuildOptions opt) => opt.Grid is { } g && Fits(Clean(faces, new()), g) ? g : PlanFor(faces, opt.Cell);
 
     /// <summary>A file with nothing but named places, as a start without a stock stage.</summary>
     public static Geom Blank(IEnumerable<ColPlace> places)
