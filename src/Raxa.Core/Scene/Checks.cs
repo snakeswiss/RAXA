@@ -11,7 +11,7 @@ public sealed record Finding(Grade Grade, string Text, int Item = 0, V3? Where =
 /// <summary>Sizes of the stage files against the ones that maps in service prove.</summary>
 public sealed record Budget(string Name, long Used, long Limit) { public double Share => (double)Used / Limit; }
 
-public sealed class Report { public readonly List<Finding> Findings = []; public readonly List<Budget> Budgets = []; public Finder? Finder; public int Errors => Findings.Count(f => f.Grade == Grade.Error); public int Warnings => Findings.Count(f => f.Grade == Grade.Warning); }
+public sealed class Report { public readonly List<Finding> Findings = []; public readonly List<Budget> Budgets = []; public Finder? Finder; public Memory? Memory; public int Errors => Findings.Count(f => f.Grade == Grade.Error); public int Warnings => Findings.Count(f => f.Grade == Grade.Warning); }
 
 /// <summary>Everything that would go wrong in the game, as far as the files tell.</summary>
 public static class Checks
@@ -60,6 +60,9 @@ public static class Checks
             try
             {
                 var st = StageIo.Apply(d, opt, notes); var m = st.Get(st.LevelName!)!; var mb = st.Get(st.LevelName + "b"); long geom = st.GeomName is { } g ? st.Files[g].Length : 0; var md = new Mdp(m); int strips = md.Meshes.Sum(x => x.Strips);
+                r.Memory = Memory.Of(d, st);
+                if (r.Memory.Grade == Grade.Error) Add(Grade.Error, Tr.T("Memory: only {0} KB stay free, the game needs {1} KB in play. It would stop while loading or during the game.", r.Memory.Free / 1024, r.Memory.Wanted / 1024));
+                else if (r.Memory.Grade == Grade.Warning) Add(Grade.Warning, Tr.T("Memory: {0} KB stay free, {1} KB are safe. With many players and effects the game could stop.", r.Memory.Free / 1024, r.Memory.Wanted / 1024));
                 long dar = st.Dar?.Sum(x => (long)x.Data.Length + 48) ?? 0, qar = st.Qar?.Sum(x => (long)((x.Data.Length + 127) & ~127)) ?? 0, loose = st.Files.Where(x => x.Key is not ("cache.dar" or "cache.qar") && !x.Key.EndsWith("_eu") && !x.Key.EndsWith("_jp")).Sum(x => (long)x.Value.Length);
                 r.Budgets.Add(new(Tr.T("All files"), dar + qar + loose, MaxTotal)); r.Budgets.Add(new(Tr.T("Level model"), m.Length + (mb?.Length ?? 0), MaxModel)); r.Budgets.Add(new(Tr.T("Collision file"), geom, MaxGeom)); r.Budgets.Add(new(Tr.T("Meshes"), md.Meshes.Count, MaxMeshes)); r.Budgets.Add(new(Tr.T("Strips"), strips, MaxStrips));
                 var ls = d.Lights(); int full = 0; V3 fa = default; foreach (var x in md.Meshes) { int b = ls.Load(new Box(x.Lo + x.Pos, x.Hi + x.Pos)); if (b > full) { full = b; fa = (x.Hi + x.Lo) / 2 + x.Pos; } } r.Budgets.Add(new(Tr.T("Lamps on one mesh"), full, LightSet.StockMeshBytes));

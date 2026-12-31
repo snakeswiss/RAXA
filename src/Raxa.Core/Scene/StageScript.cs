@@ -20,7 +20,7 @@ public sealed class StageScript(byte[] data)
     public List<Placed> Props()
     {
         var l = new List<Placed>();
-        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0; l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0)); }
+        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X') ?? t.Opt('E'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0; l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0)); }
         return l;
     }
 

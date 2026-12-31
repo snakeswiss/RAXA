@@ -47,6 +47,7 @@ public sealed class Gcx
 {
     public const uint Command = 0x082BC9;
     readonly byte[] _d; readonly int _script, _hbase, _strData, _strTab, _res; readonly List<uint> _procs = [];
+    readonly byte[] _tail; readonly int _mainAt;
     public readonly int ScriptLen;
     /// <summary>The end of the script is of a kind this reader does not know: it is never written.</summary>
     public readonly bool ReadOnly;
@@ -60,7 +61,7 @@ public sealed class Gcx
         while (r.U32(o) != uint.MaxValue) { _procs.Add(r.U32(o)); o += 4; if (_procs.Count > 20000) throw new FormatException("not a GCX script"); }
         _hbase = o + 4; _script = _hbase + r.I32(_hbase); _strTab = _hbase + r.I32(_hbase + 4); _strData = _hbase + r.I32(_hbase + 8); _res = _hbase + r.I32(_hbase + 12); ScriptLen = r.I32(_script);
         StringOffs = Enumerable.Range(0, Math.Max(0, (_strData - _strTab) / 4)).Select(k => r.I32(_strTab + 4 * k)).ToArray();
-        Body = Seq(_script + 4, _script + 4 + ScriptLen); try { Main = Seq(_script + 4 + ScriptLen, d.Length); } catch (FormatException) { Main = []; ReadOnly = true; }
+        Body = Seq(_script + 4, _script + 4 + ScriptLen); o = _script + 4 + ScriptLen; Main = []; _mainAt = o; try { o += 4; Main.Add(One(d, ref o)); if (Main[0].Kind != 0x80) throw new FormatException("no first block"); } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException) { Main = []; ReadOnly = true; } _tail = d[Math.Min(o, d.Length)..];
     }
 
     public int ProcStart(int k) => _script + 4 + (int)(_procs[k] & 0xFFFFFF);
@@ -148,7 +149,8 @@ public sealed class Gcx
         foreach (var a in _added) { w.I32(pos); var b = Enc([a]); parts.Add(b); pos += b.Length; }
         w.U32(uint.MaxValue).Add(_d.AsSpan(_hbase, _script - _hbase));
         w.I32(pos); foreach (var p in parts) w.Add(p);
-        return w.Add(Enc(Main)).ToArray();
+        // a length stands before the last part; the game does not look at it, so files with a wrong one are about
+        var m = Enc(Main); bool same = _d.AsSpan(_mainAt + 4).StartsWith(m) && _d.Length == _mainAt + 4 + m.Length + _tail.Length; return w.I32(same ? BitConverter.ToInt32(_d, _mainAt) : m.Length + _tail.Length).Add(m).Add(_tail).ToArray();
     }
 
     /// <summary>Every list of statements, blocks inside options too.</summary>

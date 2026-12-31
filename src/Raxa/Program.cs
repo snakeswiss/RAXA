@@ -44,6 +44,7 @@ static class Program
                 case "--check" when a.Length > 1: { var d = Load(a[1], notes); Out(); var r = Checks.Run(d); foreach (var f in r.Findings) Console.WriteLine($"{f.Grade}: {f.Text}"); foreach (var b in r.Budgets) Console.WriteLine($"  {b.Name}: {b.Used} of {b.Limit} ({b.Share:0 %})"); return r.Errors > 0 ? 1 : 0; }
                 case "--export" when a.Length > 2: { var d = Load(a[1], notes); Out(); var made = Exporter.Run(d, a[2], new(), notes); Out(); foreach (var m in made) Console.WriteLine(m); return 0; }
                 case "--model" when a.Length > 2: { var d = Load(a[1], notes); Out(); var o = new Export.Options { Collision = true, Zones = true, Places = true, Props = true }; if (a[2].EndsWith(".obj")) Export.Obj(d, o, a[2]); else File.WriteAllBytes(a[2], a[2].EndsWith(".fbx") ? Export.Fbx(d, o) : Export.Glb(d, o)); return 0; }
+                case "--test" when a.Length > 3: { var d = Load(a[1], notes); Out(); if (d.Base is { Plain: true } b) b.SetRegion(b.GuessRegion()); using var disc = new Core.Formats.Disc(a[2]); var r = GameTest.Install(d, disc, null, default, true, a[3]); Console.WriteLine($"{r.iso}: starts straight in {r.slot}"); return 0; }
                 default: Console.WriteLine(Usage); return a[0] is "--help" ? 0 : 2;
             }
         }

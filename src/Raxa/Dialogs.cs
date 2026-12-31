@@ -15,7 +15,7 @@ enum Need { File, Folder, Save, Any }
 /// <summary>Start screen, file window, questions, settings, help.</summary>
 sealed partial class App
 {
-    bool _settings, _help, _logOpen; string? _regionAsk; Imported? _import; Imported.Options _importOpt = new(); (string text, string a, Action ga, string? b, Action? gb)? _ask; bool AnyDialog => _pick != null || _new != null || _import != null || _export != null || _ask != null || _settings || _help || _regionAsk != null || _logOpen || _jobs.Any(j => j.Block);
+    bool _settings, _help, _logOpen; Imported? _import; Imported.Options _importOpt = new(); (string text, string a, Action ga, string? b, Action? gb)? _ask; bool AnyDialog => _pick != null || _new != null || _import != null || _export != null || _ask != null || _settings || _help || _logOpen || _jobs.Any(j => j.Block);
 
     public void Ask(string text, string a, Action ga, string? b = null, Action? gb = null) => _ask = (text, a, ga, b, gb);
 
@@ -54,7 +54,7 @@ sealed partial class App
     void Dialogs(Vector2 size)
     {
         if (_pick != null) PickWindow(size); else if (_ask is { } q) { bool open = true; if (Dialog("RAXA", size, 520, 0, ref open)) { W.Para(q.text); W.Gap(8); if (W.Btn(q.a, true)) { _ask = null; q.ga(); } W.Same(); if (q.b != null && W.Btn(q.b)) { _ask = null; q.gb!(); } W.Same(); if (W.Btn(L("Cancel"))) _ask = null; EndDialog(); } if (!open) _ask = null; }
-        else if (_new != null) NewWindow(size); else if (_import != null) ImportWindow(size); else if (_export != null) ExportWindow(size); else if (_regionAsk != null) RegionWindow(size); else if (_settings) SettingsWindow(size); else if (_help) HelpWindow(size); else if (_logOpen) LogWindow(size);
+        else if (_new != null) NewWindow(size); else if (_solo != null) SoloWindow(size); else if (_import != null) ImportWindow(size); else if (_export != null) ExportWindow(size); else if (_settings) SettingsWindow(size); else if (_help) HelpWindow(size); else if (_logOpen) LogWindow(size); else if (_memOpen && Doc != null) MemoryWindow(size);
     }
 
     void Toasts(Vector2 size)
@@ -102,17 +102,17 @@ sealed partial class App
     public void PickImport() => Pick(L("Import a model or map"), Need.Any, ImportFrom, "", [.. Imported.SceneEndings, .. Imported.GameEndings, .. PictureFile.Endings]);
 
     // ---------------------------------------------------------------- new map
-    sealed class NewState { public string Name = "my_map"; public string? Base; public int Start, Game = 2, From; public string Stage = "n01kai"; } NewState? _new;
+    sealed class NewState { public string Name = "my_map"; public string? Base; public int Start, Game = 2, From, Mode; public string Stage = "n01kai"; } NewState? _new;
     public void NewDialog() { var l = Discs(0); _new = new() { Base = Set.OtherStages.FirstOrDefault(Directory.Exists), From = l.Count > 0 ? 0 : Set.OtherStages.Any(Directory.Exists) ? 1 : 0, Game = l.Any(d => d.Game == 2) || l.Count == 0 ? 2 : 1 }; }
     void NewWindow(Vector2 size)
     {
         var n = _new!; bool open = true; if (Dialog(L("New map"), size, 660, 0, ref open))
         {
-            float k = Theme.S; W.Text(L("Name"), ref n.Name, 40); W.Head(L("Base stage")); W.Para(L("A map needs the script, sounds, letters and program module of a stage of the game. The map of that stage is taken out, the rest stays."), 0, Theme.Muted); W.Combo(L("Take it from"), ref n.From, [L("My game disc"), L("A stage folder"), L("Nowhere yet")]);
+            float k = Theme.S; W.Text(L("Name"), ref n.Name, 40); if (W.Combo(L("Kind of stage"), ref n.Mode, [L("Multiplayer (versus)"), L("Single player (mission)")])) n.Stage = Usual(n); W.Head(L("Base stage")); W.Para(L("A map needs the script, sounds, letters and program module of a stage of the game. The map of that stage is taken out, the rest stays."), 0, Theme.Muted); W.Combo(L("Take it from"), ref n.From, [L("My game disc"), L("A stage folder"), L("Nowhere yet")]);
             if (n.From == 0)
             {
-                var l = Discs(n.Game); int g = n.Game - 1; if (W.Combo(L("Game"), ref g, ["Portable Ops", "Portable Ops Plus"])) { n.Game = g + 1; l = Discs(n.Game); n.Stage = n.Game == 2 ? "n01kai" : "n01"; } if (l.Count == 0) { W.Para(L("Show RAXA your own disc of this game: an ISO or CSO file."), 0, Theme.Warm); if (W.Btn(L("Add a disc ..."), true)) { var q = n; _new = null; PickDisc(() => { var a = Set.Discs.Count > 0 ? Look(Set.Discs[^1]) : null; if (a?.Error == null && a != null) q.Game = a.Game; _new = q; }); } }
-                else { var st = l.SelectMany(d => d.Stages).Distinct().Where(s => s.Length > 2 && s[0] == 'n' && char.IsDigit(s[1])).Order().ToList(); int i = Math.Max(0, st.IndexOf(n.Stage)); if (st.Count > 0) { if (W.Combo(L("Stage"), ref i, st)) { } n.Stage = st[i]; } W.Info(L("Regions"), string.Join("  ", l.Select(d => d.Region.ToUpperInvariant()))); if (l.Count < 3) W.Hint(L("The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.")); if (n.Game == 2) W.Hint(L("n01kai is the usual base. For snow, rain and moving water take n06kai.")); }
+                var l = Discs(n.Game); int g = n.Game - 1; if (W.Combo(L("Game"), ref g, ["Portable Ops", "Portable Ops Plus"])) { n.Game = g + 1; l = Discs(n.Game); n.Stage = Usual(n); } if (l.Count == 0) { W.Para(L("Show RAXA your own disc of this game: an ISO or CSO file."), 0, Theme.Warm); if (W.Btn(L("Add a disc ..."), true)) { var q = n; _new = null; PickDisc(() => { var a = Set.Discs.Count > 0 ? Look(Set.Discs[^1]) : null; if (a?.Error == null && a != null) q.Game = a.Game; _new = q; }); } }
+                else { var st = l.SelectMany(d => d.Stages).Distinct().Where(s => n.Mode == 1 ? SoloStage(s) : s.Length > 2 && s[0] == 'n' && char.IsDigit(s[1])).OrderBy(s => n.Mode == 1 && s.StartsWith("train") ? 0 : 1).ThenBy(s => s).ToList(); int i = Math.Max(0, st.IndexOf(n.Stage)); if (st.Count > 0) { if (W.Combo(L("Stage"), ref i, st)) { } n.Stage = st[i]; } W.Info(L("Regions"), string.Join("  ", l.Select(d => d.Region.ToUpperInvariant()))); if (l.Count < 3) W.Hint(L("The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.")); if (n.Mode == 1) W.Hint(n.Game == 2 ? L("train03, train05 and train18 are training stages: one order, all soldiers out. trneko stages belong to the Infinity missions, with truck, goal and items. bossrush stages hold a boss.") : L("st01 to st20 are the stages of the story, each with several versions.")); else if (n.Game == 2) W.Hint(L("n01kai is the usual base. For snow, rain and moving water take n06kai.")); }
             }
             else if (n.From == 1) { W.Info(L("Folder"), n.Base ?? L("not chosen"), n.Base == null ? Theme.Warm : null, .2f); W.Gap(2); if (W.Btn(L("Choose a stage folder ..."), n.Base == null)) Choose(); }
             else W.Hint(L("Without a base you can build, light, check and walk, and save for Blender. The base can be added later, before the export."));
@@ -121,8 +121,25 @@ sealed partial class App
         }
         if (!open) _new = null; void Choose() => Pick(L("Choose a stage folder"), Need.Any, p => { _new = n; var d = File.Exists(p) && System.IO.Path.GetFileName(p) != "_zar" ? System.IO.Path.GetDirectoryName(p)! : p; if (File.Exists(d) || IsStage(d)) { n.Base = d; Remember(d); } else Say(L("There is no stage in this folder: a script (scenerio.gcx) or a _zar file is missing."), Grade.Warning); }, "", ["_zar", ".dar", ".gcx", ".gcx_us", ".gcx_eu", ".gcx_jp"], true);
     }
+    static bool SoloStage(string s) => s.StartsWith("train") && s.Length == 7 && char.IsDigit(s[5]) || s.StartsWith("trneko") || s.StartsWith("bossrush") || s.StartsWith("st") && s.Length > 3 && char.IsDigit(s[2]);
+    static string Usual(NewState n) => n.Mode == 1 ? n.Game == 2 ? "train05" : "st01" : n.Game == 2 ? "n01kai" : "n01";
     void Remember(string d) { Set.OtherStages.Remove(d); Set.OtherStages.Insert(0, d); if (Set.OtherStages.Count > 8) Set.OtherStages.RemoveAt(8); Set.Save(); }
-    void Create(NewState n) => Run(L("Making the map"), _ => { var notes = new List<string>(); if (n.From == 2) return StageIo.Empty(n.Name); var st = n.From == 0 ? FromDiscs(n.Game, n.Stage) : Stage.Open(n.Base!); if (st.Plain) st.SetRegion(st.GuessRegion()); if (n.Start == 2) { var d = StageIo.Load(st, notes); d.Title = n.Name; return d; } return StageIo.NewFrom(st, n.Name, notes); }, d => { Show(d, n.Start != 2); if (n.Start == 1) { Shape = ShapeSpec.Default(ShapeKind.Floor) with { W = 40000, D = 40000, Tile = 4000 }; PutShape(V3.Zero, V3.Up); d.ClearHistory(); Sel.Clear(); UseTool(Tool.Select); } Shape = ShapeSpec.Default(ShapeKind.Box); Say(L("The map is ready. Start with the Model step."), Grade.Good); }, true);
+    void Create(NewState n) => Run(L("Making the map"), _ => { var notes = new List<string>(); if (n.From == 2) return StageIo.Empty(n.Name); var st = n.From == 0 ? FromDiscs(n.Game, n.Stage) : Stage.Open(n.Base!); if (st.Plain) st.SetRegion(st.GuessRegion()); if (n.Start == 2) { var d = StageIo.Load(st, notes); d.Title = n.Name; return d; } return StageIo.NewFrom(st, n.Name, notes); }, d => { Show(d, n.Start != 2); if (n.Start == 1) { Shape = ShapeSpec.Default(ShapeKind.Floor) with { W = 40000, D = 40000, Tile = 4000 }; PutShape(V3.Zero, V3.Up); d.ClearHistory(); Sel.Clear(); UseTool(Tool.Select); } Shape = ShapeSpec.Default(ShapeKind.Box); Say(L("The map is ready. Start with the Model step."), Grade.Good); if (n.Mode == 1 && d.Mission == null && n.From != 2) Say(L("This base is a versus stage: it brings no player and no soldiers."), Grade.Warning); }, true);
+
+    // ---------------------------------------------------------------- versus map to single player stage
+    NewState? _solo;
+    void SoloDialog() { var l = Discs(0); _solo = new() { Mode = 1, Game = l.Any(d => d.Game == 2) || l.Count == 0 ? 2 : 1, From = l.Count > 0 ? 0 : 1 }; _solo.Stage = Usual(_solo); }
+    void SoloWindow(Vector2 size)
+    {
+        var n = _solo!; bool open = true; if (Dialog(L("Make a single player stage from it"), size, 640, 0, ref open))
+        {
+            W.Para(L("Script, soldiers, sounds and program come from a single player stage of your own disc. The map, its light, its collision and its objects come from the open map."), 0, Theme.Muted); W.Combo(L("Take it from"), ref n.From, [L("My game disc"), L("A stage folder")]);
+            if (n.From == 0) { var l = Discs(n.Game); int g = n.Game - 1; if (W.Combo(L("Game"), ref g, ["Portable Ops", "Portable Ops Plus"])) { n.Game = g + 1; n.Stage = Usual(n); l = Discs(n.Game); } if (l.Count == 0) { W.Para(L("Show RAXA your own disc of this game: an ISO or CSO file."), 0, Theme.Warm); if (W.Btn(L("Add a disc ..."), true)) { var q = n; _solo = null; PickDisc(() => _solo = q); } } else { var st = l.SelectMany(d => d.Stages).Distinct().Where(SoloStage).OrderBy(s => s.StartsWith("train") ? 0 : 1).ThenBy(s => s).ToList(); int i = Math.Max(0, st.IndexOf(n.Stage)); if (st.Count > 0) { W.Combo(L("Stage"), ref i, st); n.Stage = st[i]; } } }
+            else { W.Info(L("Folder"), n.Base ?? L("not chosen"), n.Base == null ? Theme.Warm : null, .2f); if (W.Btn(L("Choose a stage folder ..."), n.Base == null)) { var q = n; _solo = null; Pick(L("Choose a stage folder"), Need.Folder, p => { q.Base = p; _solo = q; }, "", null, true); } }
+            W.Int(L("Soldiers"), ref _soldiers, 1, MaxSoldiers); W.Gap(6); if (W.Btn(L("Make it"), true, 0, null, n.From == 1 ? n.Base != null : Discs(n.Game).Count > 0)) { _solo = null; var src = Doc!.Freeze(); int c = _soldiers; Guard(() => Run(L("Making the map"), t => { var notes = new List<string>(); var st = n.From == 0 ? FromDiscs(n.Game, n.Stage) : Stage.Open(n.Base!); if (st.Plain) st.SetRegion(st.GuessRegion()); return SoloMake.Convert(src, st, c, notes, t); }, d => { Show(d); Go(Step.Spawns); Say(L("The single player stage is ready: {0} soldiers with routes.", d.All<GuardObj>().Count()), Grade.Good); }, true)); } W.Same(); if (W.Btn(L("Cancel"))) open = false; EndDialog();
+        }
+        if (!open) _solo = null;
+    }
 
     // ---------------------------------------------------------------- import
     void ImportWindow(Vector2 size)
@@ -171,10 +188,6 @@ sealed partial class App
     public void ExportTo(string dir) { ExportDialog(); _exportDir = dir; DoExport(_export!); }
     void OpenFolder(string p) { try { if (OperatingSystem.IsWindows()) Process.Start("explorer.exe", $"\"{p}\""); else Process.Start(new ProcessStartInfo("xdg-open", $"\"{p}\"") { UseShellExecute = false, RedirectStandardError = true }); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Say(p, Grade.Info); } }
 
-    void RegionWindow(Vector2 size)
-    {
-        bool open = true; if (Dialog(L("Which region is it?"), size, 560, 0, ref open)) { W.Para(L("The files of this stage do not say which region they belong to. Exported files get the ending _us, _eu or _jp.")); W.Gap(4); foreach (var r in Stage.Regions) { bool g = r == _regionAsk; if (W.Btn(r.ToUpperInvariant() + (g ? "  " + L("(probably)") : ""), g)) { var q = r; Edit(L("Regions"), () => { var b = Doc!.Base!.Copy(); b.SetRegion(q); Doc.Base = b; }); Doc!.ClearHistory(); Doc.SavedRev = Doc.Rev; _regionAsk = null; } W.Same(); } EndDialog(); } if (!open) _regionAsk = null;
-    }
 
     // ---------------------------------------------------------------- the user's discs and the real game
     sealed record DiscInfo(string Path, string Id, int Game, string Region, List<string> Stages, string? Error); readonly Dictionary<string, DiscInfo> _discs = [];

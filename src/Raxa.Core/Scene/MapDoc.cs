@@ -82,6 +82,10 @@ public sealed class MapDoc
     /// <summary>Loading only: keeps the number and does not mark anything as changed.</summary>
     public T Load<T>(T i) where T : Item { if (i.Id == 0) i.Id = _next++; else _next = Math.Max(_next, i.Id + 1); i.Stamp = _stamp; Items.Add(i); return i; }
 
+    /// <summary>After items came from a copy of this document: the next free number.</summary>
+    public void Renumber() { foreach (var i in Items) { _next = Math.Max(_next, i.Id + 1); i.Stamp = 0; } }
+    /// <summary>The item was made or changed in this step.</summary>
+    public bool Fresh(Item i) => i.Stamp == _stamp;
     /// <summary>The item, ready to be changed in this step.</summary>
     public T? Own<T>(int id) where T : Item
     {

@@ -26,11 +26,12 @@ public sealed class Stage
     /// <summary>Program module of the stage, such as n01kai.</summary>
     public string? Module { get { foreach (var f in Files.Keys) { int i = f.IndexOf(".rlc", StringComparison.Ordinal); if (i > 0) return f[..i]; } return GeomName?[..^5]; } }
 
-    /// <summary>Guess from the folder names above, else from the languages in the script (the European one holds five).</summary>
+    /// <summary>Guess from the folder names above, else from the words in the script: the European one holds five languages.</summary>
     public string GuessRegion()
     {
         foreach (var p in Folder.Split('/', '\\').Reverse()) { var u = p.ToUpperInvariant(); if (u is "US" or "USA" || u.StartsWith("ULUS")) return "us"; if (u is "EU" or "EUR" || u.StartsWith("ULES")) return "eu"; if (u is "JP" or "JAP" or "JPN" || u.StartsWith("ULJ")) return "jp"; }
-        return Files.TryGetValue("scenerio.gcx", out var g) && g.Length > 70000 ? "eu" : "us";
+        if (!Files.TryGetValue("scenerio.gcx", out var g)) return "us"; int Count(string w) { var b = System.Text.Encoding.ASCII.GetBytes(w); int n = 0, i = 0, k; while ((k = g.AsSpan(i).IndexOf(b)) >= 0) { n++; i += k + b.Length; } return n; }
+        return Count(" der ") > 3 ? "eu" : Count(" the ") > 10 ? "us" : "jp";
     }
 
     /// <summary>Gives the region files of a plain stage their ending.</summary>
