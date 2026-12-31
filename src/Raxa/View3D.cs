@@ -9,7 +9,7 @@ using Raxa.Ui;
 
 namespace Raxa;
 
-enum Tool { Select, Move, Turn, Scale, Shape, Zone, Lamp, Rail, Ledge, Ladder, Corner, Place, Prop, ColQuad, Soldier, Stop }
+enum Tool { Select, Move, Turn, Scale, Shape, Zone, Lamp, Rail, Ledge, Ladder, Corner, Place, Prop, ColQuad, Soldier, Stop, Gear }
 
 /// <summary>The 3D view: camera, choosing, moving, placing.</summary>
 sealed partial class App
@@ -109,7 +109,7 @@ sealed partial class App
                 _clicks.Add(p); if (_clicks.Count < 2) break; { var a = _clicks[0]; var b = _clicks[1]; _clicks.Clear(); if ((b - a).Length < 500) { Say(L("The line is too short: 1 m or more."), Grade.Warning); break; } int c = 0; Edit(L("Railing or ledge"), () => c = AddCatch(a, b, _tool == Tool.Rail ? CatchKind.Railing : CatchKind.Ledge, Cam.Eye).Id); Sel.Set(c); break; }
             case Tool.Ladder: { if (Math.Abs(n.Y) > .5) { Say(L("Click the wall that the ladder stands against."), Grade.Warning); break; } int l = 0; Edit(L("Ladder"), () => { var x = new LadderObj { Name = L("Ladder {0}", d.All<LadderObj>().Count() + 1), Turn16 = (int)Math.Round(Item.Wrap(Math.Atan2(-n.X, -n.Z) * 180 / Math.PI) / 90) * 16384 & 0xFFFF, OnMap = d.All<LadderObj>().Count(q => q.OnMap) < StageScript.MaxMarks }; var (foot, h) = LadderFit(p, n); x.Base = foot; x.Height = h; NewLadderIds(x); l = d.Add(x).Id; }); Sel.Set(l); break; }
             case Tool.Corner: { if (Math.Abs(n.Y) > .5) { Say(L("Click a wall near its end."), Grade.Warning); break; } AddCorner(p, n); break; }
-            case Tool.Soldier: PutSoldier(p); break; case Tool.Stop: PutStop(p); break;
+            case Tool.Soldier: PutSoldier(p); break; case Tool.Stop: PutStop(p); break; case Tool.Gear: PutGear(p, n); break;
             case Tool.Place: { if (Chosen.FirstOrDefault() is not PlaceObj q) { Say(L("Choose a spawn or goal in the list first."), Grade.Warning); break; } Edit(L("Move {0}", q.Name), () => { var x = d.Own<PlaceObj>(q.Id)!; x.P.Pos = new(Math.Round(p.X), Math.Round(p.Y), Math.Round(p.Z)); }); var all = d.All<PlaceObj>().Where(x => !x.Hidden).ToList(); int k = all.FindIndex(x => x.Id == q.Id); if (_placeNext && k >= 0 && k + 1 < all.Count && all[k + 1].Name.Split(' ')[0] == q.Name.Split(' ')[0]) Sel.Set(all[k + 1].Id); break; }
             case Tool.Prop: PutProp(p); break;
             case Tool.ColQuad: { _clicks.Add(p); if (_clicks.Count < 4) break; var v = _clicks.ToArray(); _clicks.Clear(); var nn = V3.Newell(v); if (nn.Dot(V3.From(Cam.Eye) - v[0]) < 0) Array.Reverse(v); Edit(L("Collision face"), () => { var c = d.All<ColObj>().FirstOrDefault(x => x.From == 0 && !x.Locked); c = c == null ? d.Add(new ColObj { Name = L("Own collision") }) : d.Own<ColObj>(c.Id)!; c.Faces = [.. c.Faces, new ColFace { V = v, Mat = Surface.For(_colMat, V3.Newell(v).Unit) & 0x0FFFFFFF | (uint)_colSound << 28 }]; c.Touch(); }); break; }
@@ -228,7 +228,7 @@ sealed partial class App
     {
         if (!View.Labels) return; int n = 0; ImGui.PushFont(Theme.Small); var used = new List<Vector2>(); foreach (var i in Doc!.Items)
         {
-            if (i.Hidden) continue; bool on = Sel.Has(i.Id); bool show = i switch { PlaceObj => View.Places, GuardObj or ThingObj { Kind: ThingKind.Truck or ThingKind.Start } => View.Places, ZoneObj => View.Zones, LadderObj => View.Moves, _ => false } || on && i is not (MeshObj or ColObj or LightObj); if (!show) continue; var p = i.Position + new V3(0, i is PlaceObj or GuardObj ? 2000 : i is ZoneObj z ? z.Z.Half.Y : 0, 0); if (Cam.Screen(p.F) is not { } s || s.X < 0 || s.Y < 0 || s.X > _vs.X || s.Y > _vs.Y) continue; if (!on && (Vector3.Distance(Cam.Eye, p.F) > 60000 || used.Exists(q => Math.Abs(q.X - s.X) < 60 && Math.Abs(q.Y - s.Y) < 15)) || ++n > 160) continue; used.Add(s);
+            if (i.Hidden) continue; bool on = Sel.Has(i.Id); bool show = i switch { PlaceObj => View.Places, GuardObj or ThingObj { Kind: ThingKind.Truck or ThingKind.Start or >= ThingKind.Goal } => View.Places, ZoneObj => View.Zones, LadderObj => View.Moves, _ => false } || on && i is not (MeshObj or ColObj or LightObj); if (!show) continue; var p = i.Position + new V3(0, i is PlaceObj or GuardObj ? 2000 : i is ZoneObj z ? z.Z.Half.Y : 0, 0); if (Cam.Screen(p.F) is not { } s || s.X < 0 || s.Y < 0 || s.X > _vs.X || s.Y > _vs.Y) continue; if (!on && (Vector3.Distance(Cam.Eye, p.F) > 60000 || used.Exists(q => Math.Abs(q.X - s.X) < 60 && Math.Abs(q.Y - s.Y) < 15)) || ++n > 160) continue; used.Add(s);
             var t = Loc.Show(i is PlaceObj q2 ? PlaceTitle(q2) : i.Name); var ts = ImGui.CalcTextSize(t); var at = _vp + s - new Vector2(ts.X / 2, ts.Y); dl.AddRectFilled(at - new Vector2(5, 2), at + ts + new Vector2(5, 2), on ? Theme.U(Theme.Accent, .92f) : 0xB0101410); dl.AddText(at, on ? 0xFFFFFFFF : 0xFFDCE6EC, t);
         }
         ImGui.PopFont();

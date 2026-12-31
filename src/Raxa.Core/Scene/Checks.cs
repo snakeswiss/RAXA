@@ -17,7 +17,7 @@ public sealed class Report { public readonly List<Finding> Findings = []; public
 public static class Checks
 {
     // a little over the fullest maps in service
-    public const int MaxTotal = 3_800_000, MaxModel = 1_550_000, MaxGeom = 1_310_720, MaxMeshes = 600, MaxStrips = 9000, FastFaces = 2500;
+    public const int MaxModel = 1_550_000, MaxGeom = 1_310_720, MaxMeshes = 600, MaxStrips = 9000, FastFaces = 2500;
 
     public static Report Run(MapDoc d, CancellationToken stop = default)
     {
@@ -31,14 +31,15 @@ public static class Checks
         if (nf > 0)
         {
             var f = r.Finder = new Finder(d, stop); var hold = Solid.Of(cols.SelectMany(c => c.Faces), Surface.Holds); var col = new List<(float y, int tri)>(); int cut = 0;
-            foreach (var p in d.All<PlaceObj>())
+            if (d.Mission is { } mi) Solo(d, mi, f, hold, col, Add);
+            else foreach (var p in d.All<PlaceObj>())
             {
                 if (!PlaceNames.Find(p.P.Name, out int l, out _)) continue; var n = PlaceNames.Lists[l].list; if (n is "CAMERA" or "TARGET") continue; var at = p.P.Pos.F; float? floor = Under(hold, col, at);
                 if (floor == null || at.Y - floor > 3000) { Add(Grade.Error, Tr.T("{0}: there is no floor under it.", p.Name), p.Id, p.P.Pos); continue; } if (at.Y - floor > 1100) Add(Grade.Warning, Tr.T("{0}: it stands {1} m over the floor.", p.Name, Math.Round((at.Y - floor.Value) / 1000, 1)), p.Id, p.P.Pos);
                 if (PlaceNames.IsSpawn(l)) { if (hold.Blocked(at + new Vector3(0, 300, 0), at + new Vector3(0, 1600, 0))) Add(Grade.Warning, Tr.T("{0}: something is in the way of a standing player.", p.Name), p.Id, p.P.Pos); } else if (!f.Near(at with { Y = floor.Value }, 500)) { cut++; Add(Grade.Warning, Tr.T("{0}: no player gets there.", p.Name), p.Id, p.P.Pos); }
             }
             // spawns that cannot reach the others
-            var sp = d.All<PlaceObj>().Where(p => PlaceNames.Find(p.P.Name, out int l, out _) && l == 0).ToList(); if (sp.Count > 1) { var one = MapWith(d, sp[0]); var g = new Finder(one, stop); foreach (var p in sp.Skip(1)) if (!g.Near(p.P.Pos.F with { Y = FloorUnder(hold, col, p.P.Pos.F) }, 500)) Add(Grade.Warning, Tr.T("{0}: it is cut off from {1}.", p.Name, sp[0].Name), p.Id, p.P.Pos); }
+            var sp = d.All<PlaceObj>().Where(p => PlaceNames.Find(p.P.Name, out int l, out _) && l == 0).ToList(); if (sp.Count > 1 && d.Mission == null) { var one = MapWith(d, sp[0]); var g = new Finder(one, stop); foreach (var p in sp.Skip(1)) if (!g.Near(p.P.Pos.F with { Y = FloorUnder(hold, col, p.P.Pos.F) }, 500)) Add(Grade.Warning, Tr.T("{0}: it is cut off from {1}.", p.Name, sp[0].Name), p.Id, p.P.Pos); }
             if (nf > FastFaces) Add(Grade.Info, Tr.T("{0} collision faces. The game opens the first {1} at load, the others work but cost more time.", nf, FastFaces));
         }
         // names
@@ -62,11 +63,10 @@ public static class Checks
                 var st = StageIo.Apply(d, opt, notes); var m = st.Get(st.LevelName!)!; var mb = st.Get(st.LevelName + "b"); long geom = st.GeomName is { } g ? st.Files[g].Length : 0; var md = new Mdp(m); int strips = md.Meshes.Sum(x => x.Strips);
                 r.Memory = Memory.Of(d, st);
                 if (r.Memory.Grade == Grade.Error) Add(Grade.Error, Tr.T("Memory: only {0} KB stay free, the game needs {1} KB in play. It would stop while loading or during the game.", r.Memory.Free / 1024, r.Memory.Wanted / 1024));
-                else if (r.Memory.Grade == Grade.Warning) Add(Grade.Warning, Tr.T("Memory: {0} KB stay free, {1} KB are safe. With many players and effects the game could stop.", r.Memory.Free / 1024, r.Memory.Wanted / 1024));
-                long dar = st.Dar?.Sum(x => (long)x.Data.Length + 48) ?? 0, qar = st.Qar?.Sum(x => (long)((x.Data.Length + 127) & ~127)) ?? 0, loose = st.Files.Where(x => x.Key is not ("cache.dar" or "cache.qar") && !x.Key.EndsWith("_eu") && !x.Key.EndsWith("_jp")).Sum(x => (long)x.Value.Length);
-                r.Budgets.Add(new(Tr.T("All files"), dar + qar + loose, MaxTotal)); r.Budgets.Add(new(Tr.T("Level model"), m.Length + (mb?.Length ?? 0), MaxModel)); r.Budgets.Add(new(Tr.T("Collision file"), geom, MaxGeom)); r.Budgets.Add(new(Tr.T("Meshes"), md.Meshes.Count, MaxMeshes)); r.Budgets.Add(new(Tr.T("Strips"), strips, MaxStrips));
+                else if (r.Memory.Grade == Grade.Warning) Add(Grade.Warning, Tr.T("Memory: {0} KB stay free, {1} KB are safe. When much happens at once the game could stop.", r.Memory.Free / 1024, r.Memory.Wanted / 1024));
+                r.Budgets.Add(new(Tr.T("Memory on a PSP"), r.Memory.Used, r.Memory.Heap - r.Memory.Wanted)); r.Budgets.Add(new(Tr.T("Level model"), m.Length + (mb?.Length ?? 0), MaxModel)); r.Budgets.Add(new(Tr.T("Collision file"), geom, MaxGeom)); r.Budgets.Add(new(Tr.T("Meshes"), md.Meshes.Count, MaxMeshes)); r.Budgets.Add(new(Tr.T("Strips"), strips, MaxStrips));
                 var ls = d.Lights(); int full = 0; V3 fa = default; foreach (var x in md.Meshes) { int b = ls.Load(new Box(x.Lo + x.Pos, x.Hi + x.Pos)); if (b > full) { full = b; fa = (x.Hi + x.Lo) / 2 + x.Pos; } } r.Budgets.Add(new(Tr.T("Lamps on one mesh"), full, LightSet.StockMeshBytes));
-                if (full > LightSet.StockMeshBytes) Add(Grade.Error, Tr.T("Too many lamps reach one spot: the game can crash there. Shorten their reach or take some away."), 0, fa); foreach (var b in r.Budgets.SkipLast(1)) if (b.Share > 1) Add(b.Name == Tr.T("Collision file") ? Grade.Error : Grade.Warning, Tr.T("{0}: {1} of {2}. Maps in service stay under that, a PSP-1000 can run out of memory.", b.Name, b.Used, b.Limit));
+                if (full > LightSet.StockMeshBytes) Add(Grade.Error, Tr.T("Too many lamps reach one spot: the game can crash there. Shorten their reach or take some away."), 0, fa); foreach (var b in r.Budgets.Skip(1).SkipLast(1)) if (b.Share > 1) Add(b.Name == Tr.T("Collision file") ? Grade.Error : Grade.Warning, Tr.T("{0}: {1} of {2}. Maps in service stay under that, a PSP-1000 can run out of memory.", b.Name, b.Used, b.Limit));
             }
             catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException) { Add(Grade.Error, Tr.Why(e)); }
         }
@@ -74,6 +74,22 @@ public static class Checks
     }
 
     /// <summary>Highest floor under a point or just beside it.</summary>
+    /// <summary>Player, soldiers and truck of a single player stage.</summary>
+    static void Solo(MapDoc d, MissionInfo m, Finder f, Solid hold, List<(float y, int tri)> col, Action<Grade, string, int, V3?> add)
+    {
+        void Stand(string name, int id, V3 at) { var floor = Under(hold, col, at.F); if (floor == null || at.Y - floor > 3000) add(Grade.Error, Tr.T("{0}: there is no floor under it.", name), id, at); else if (at.Y - floor > 1100) add(Grade.Warning, Tr.T("{0}: it stands {1} m over the floor.", name, Math.Round((at.Y - floor.Value) / 1000, 1)), id, at); else if (hold.Blocked(at.F + new Vector3(0, 300, 0), at.F + new Vector3(0, 1600, 0))) add(Grade.Warning, Tr.T("{0}: something is in the way of a standing player.", name), id, at); }
+        foreach (var p in d.All<PlaceObj>()) if (p.P.Name == m.Start && m.Start != 0) Stand(p.Name, p.Id, p.P.Pos); foreach (var t in d.All<ThingObj>()) if (t.Kind == ThingKind.Start) Stand(t.Name, t.Id, t.Pos);
+        var men = d.All<GuardObj>().ToList(); if (men.Count == 0) add(Grade.Info, Tr.T("There are no soldiers on the map."), 0, null); if (men.Count > Mission.MaxSoldiers) add(Grade.Error, Tr.T("There are {0} soldiers, the game takes {1}.", men.Count, Mission.MaxSoldiers), 0, null);
+        foreach (var g in men)
+        {
+            if (m.Own && m.Kits.Count > 0 && !m.Kits.Any(k => k.Unit == g.Unit && k.Type == g.Type)) add(Grade.Error, Tr.T("{0}: the stage does not load his body, the game would crash. Choose one from the list.", g.Name), g.Id, g.At); else if (m.Own && m.Kits.Count > 0 && !m.Kits.Any(k => k.Weapon == g.Weapon)) add(Grade.Warning, Tr.T("{0}: no soldier of the base stage has this weapon. Try it in the game.", g.Name), g.Id, g.At);
+            var r = d.All<RouteObj>().FirstOrDefault(x => x.R.Name == g.Route); if (r == null || r.R.Stops.Count == 0) { if (!g.Hidden) add(Grade.Error, Tr.T("{0}: he has no route. He needs one stop at least.", g.Name), g.Id, g.At); continue; }
+            int n = 0; foreach (var s in r.R.Stops) { n++; var floor = Under(hold, col, s.Pos.F); if (floor == null || s.Pos.Y - floor > 1500) { add(Grade.Error, Tr.T("{0}, stop {1}: there is no floor under it.", r.Name, n), r.Id, s.Pos); break; } }
+        }
+        foreach (var t in d.All<ThingObj>().Where(t => t.Kind == ThingKind.Truck && !t.Hidden)) { var floor = Under(hold, col, t.Pos.F); if (floor == null) add(Grade.Error, Tr.T("{0}: there is no floor under it.", t.Name), t.Id, t.Pos); else if (!Around(f, t.Pos.F with { Y = floor.Value })) add(Grade.Warning, Tr.T("{0}: no player gets there.", t.Name), t.Id, t.Pos); }
+    }
+    static bool Around(Finder f, Vector3 p) { for (int i = -8; i <= 8; i++) for (int j = -8; j <= 8; j++) if (f.Near(p + new Vector3(i * 500, 0, j * 500), 500)) return true; return false; }
+
     static float? Under(Solid s, List<(float y, int tri)> col, Vector3 p)
     {
         foreach (var (x, z) in new[] { (.3f, .3f), (90f, 0f), (-90f, 0f), (0f, 90f), (0f, -90f) }) { s.Column(p.X + x, p.Z + z, col); foreach (var (y, t) in col) if (s.N[t].Y > .5f && y < p.Y + 500) return y; }

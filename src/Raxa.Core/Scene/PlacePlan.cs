@@ -9,7 +9,7 @@ public static class PlacePlan
 {
     public static List<(int id, V3 p, double? yaw)> Make(MapDoc d, CancellationToken stop = default)
     {
-        var places = d.All<PlaceObj>().Where(p => PlaceNames.Find(p.P.Name, out _, out _)).ToList(); var reach = new Finder(d, stop).Reach; if (reach.Count < 200) { var m = d.Freeze(); var c = d.Bounds().Center; m.Items = [.. d.Items.Where(i => i is ColObj or LadderObj)]; foreach (var (x, z) in new[] { (0, 0), (3000, 0), (-3000, 0), (0, 3000), (0, -3000) }) m.Items.Add(new PlaceObj { Id = -1 - m.Items.Count, P = new ColPlace { Name = PlaceNames.Code(0, 1), Pos = new(c.X + x, d.Bounds().Hi.Y, c.Z + z) } }); reach = new Finder(m, stop).Reach; }
+        var places = d.All<PlaceObj>().Where(p => PlaceNames.Find(p.P.Name, out _, out _)).ToList(); var reach = new Finder(d, stop, true).Reach; if (reach.Count < 200) { var m = d.Freeze(); var c = d.Bounds().Center; m.Items = [.. d.Items.Where(i => i is ColObj or LadderObj)]; foreach (var (x, z) in new[] { (0, 0), (3000, 0), (-3000, 0), (0, 3000), (0, -3000) }) m.Items.Add(new PlaceObj { Id = -1 - m.Items.Count, P = new ColPlace { Name = PlaceNames.Code(0, 1), Pos = new(c.X + x, d.Bounds().Hi.Y, c.Z + z) } }); reach = new Finder(m, stop).Reach; }
         if (reach.Count < 200) throw new MapError("there is not enough ground that players can walk on");
         var solid = Solid.Of(d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces), Surface.Holds); var set = reach.Select(p => ((int)MathF.Round(p.X / 250), (int)MathF.Round(p.Y / 100), (int)MathF.Round(p.Z / 250))).ToHashSet();
         // open ground: every place round it is ground of the same height

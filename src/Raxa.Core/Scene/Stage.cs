@@ -44,10 +44,14 @@ public sealed class Stage
         foreach (var f in o.Files) { var nm = f.Key; if (Regional(nm)) nm += "_" + r; else if (RegionOf(nm) != r) continue; Files[nm] = f.Value; _changed.Add(nm); n++; } if (n == 0) throw new MapError("there is no file of this region in the folder");
     }
 
+    static readonly HashSet<string> Kinds = [".cnf", ".dar", ".qar", ".fcx", ".gcx", ".geom", ".nav", ".zon", ".rlc"];
+    /// <summary>A stage on the disc has only these files; the game waits forever on any other, such as a backup copy left in the folder.</summary>
+    bool Belongs(string n) => Dar == null || Kinds.Contains(System.IO.Path.GetExtension(RegionOf(n) != null ? n[..^3] : n));
+
     /// <summary>Files for one region, or all; plain = names without an ending, as on the disc.</summary>
     public Dictionary<string, byte[]> ForRegion(string? region, bool plain)
     {
-        Pack(); var o = new Dictionary<string, byte[]>(); foreach (var (n, d) in Files) { var r = RegionOf(n); if (n == "_zar") continue; if (r != null && region != null && r != region) continue; o[plain && r != null ? n[..^3] : n] = d; } return o;
+        Pack(); var o = new Dictionary<string, byte[]>(); foreach (var (n, d) in Files) { var r = RegionOf(n); if (n == "_zar" || !Belongs(n)) continue; if (r != null && region != null && r != region) continue; o[plain && r != null ? n[..^3] : n] = d; } return o;
     }
 
     public static Stage Open(string path)

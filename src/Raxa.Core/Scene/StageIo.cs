@@ -183,7 +183,7 @@ public static class StageIo
     public static MapDoc NewFrom(Stage st, string title, List<string> notes)
     {
         var d = Load(st, notes); d.Begin("new"); d.Title = title; foreach (var i in d.Items.ToList()) if (i is MeshObj { Role: Role.Level } or ColObj or ZoneObj or CornerObj or CatchObj or LadderObj or LightObj || i is MeshObj { Role: Role.Prop }) d.Remove(i.Id);
-        d.Lines = []; if (d.Mission != null) Mission.Strip(d); d.Fx = new Fx { WeatherNew = d.Fx.Weather != null, BreathNew = d.Fx.Breath != null }; d.Dirty |= Part.Model | Part.Collision | Part.Light | Part.Script; d.ClearHistory(); return d;
+        d.Lines = []; d.Sun = new LightSet(); if (d.Mission != null) Mission.Strip(d); d.Fx = new Fx { WeatherNew = d.Fx.Weather != null, BreathNew = d.Fx.Breath != null }; d.Dirty |= Part.Model | Part.Collision | Part.Light | Part.Script; d.ClearHistory(); return d;
     }
 
     /// <summary>A map without a base stage: standard places in a ring, nothing else.</summary>

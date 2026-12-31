@@ -39,7 +39,7 @@ public sealed class GuardObj : Item
     public override Box Bounds() => new(At - new V3(300, 0, 300), At + new V3(300, 1800, 300));
 }
 
-public enum ThingKind { Start, Truck, Door, Crate, Pickup, Actor, Solid, Marker, Other }
+public enum ThingKind { Start, Truck, Door, Crate, Pickup, Actor, Solid, Marker, Other, Goal, Mine, Claymore, Camera, GunCamera, Dog, Boss }
 
 /// <summary>Something the script makes at a place: truck, door, item ...</summary>
 public sealed class ThingObj : Item
@@ -54,6 +54,8 @@ public sealed class ThingObj : Item
     public V3 From; public double FromWay;
     /// <summary>The place stands as a number in the script, so it can be moved.</summary>
     public bool Free, Turns;
+    /// <summary>Named place or route it stands on, 0 = none, and its number among its kind.</summary>
+    public uint Seat; public bool OnRoute; public int No;
     public override Part Part => Part.Script;
     public override V3 Position { get => Pos; set { if (Free) Pos = value; } }
     public override double? Yaw { get => Turns ? Way : null; set { if (Turns) Way = Wrap(value ?? 0); } }
@@ -63,8 +65,10 @@ public sealed class ThingObj : Item
 }
 
 /// <summary>The single player side of a stage: soldiers, routes, player start, truck and the things the script makes.</summary>
-public static class Mission
+public static partial class Mission
 {
+    public const int MaxSoldiers = 20;
+
     public const uint SoldierClass = 0x6539FC, PlayerClass = 0x128946, UnitClass = 0x0A06C7, EnemyClass = 0x30CA90, ActorClass = 0x7A8EC1, SolidClass = 0xBD8D95, DoorClass = 0x55B942, CrateClass = 0x7267B7, PickupClass = 0xDF4CAE, PlaceClass = 0x741BE8, StartClass = 0x5EB452;
     public const uint Watcher = 0xF7F777, Attacker = 0xBF2379;
     /// <summary>Word of the routes that the program makes.</summary>
@@ -77,7 +81,7 @@ public static class Mission
     public static void Read(MapDoc d, StageScript sc, Geom g)
     {
         int k = 0; var routes = new Dictionary<uint, ColRoute>(); foreach (var r in g.Paths) { routes.TryAdd(r.Name, r); d.Load(new RouteObj { R = r.Clone(), Name = Tr.T("Route {0}", ++k) }); }
-        if (!IsSolo(sc.G)) return; var run = new GclRun(sc.G, d.Cases); d.Mission = new MissionInfo { Cases = run.Cases.Where(c => c.Value.Count > 0 && GclRun.Saved(c.Key)).ToDictionary(c => c.Key, c => c.Value.ToArray()) }; var geomPlaces = g.Places.GroupBy(p => p.Name).ToDictionary(x => x.Key, x => x.First());
+        if (!IsSolo(sc.G)) return; var was = d.Mission; var sg = sc.G; int way = was?.Kind ?? (Unmanned(sg) && d.Base?.Module?.EndsWith("03") == true ? 7 : -1); if (way >= 0) { sg = new Gcx(sg.Write()); WriteRules(sg, new MissionInfo { Kind = way, Seconds = was?.Seconds ?? 0 }); } var run = new GclRun(sg, d.Cases); d.Mission = new MissionInfo { Cases = run.Cases.Where(c => c.Value.Count > 0 && GclRun.Saved(c.Key)).ToDictionary(c => c.Key, c => c.Value.ToArray()) }; var geomPlaces = g.Places.GroupBy(p => p.Name).ToDictionary(x => x.Key, x => x.First());
         var seen = new HashSet<string>(); k = 0;
         foreach (var a in run.All.Where(a => a.Class == SoldierClass && a.Cmd == GclRun.Chara && a.Args.Count > 1))
         {
@@ -85,8 +89,11 @@ public static class Mission
             var o = new GuardObj { Word = a.Args[1].Name, No = a.Args[1].Number, Unit = unit, Type = type, Weapon = weapon, Route = r[0].Name, Start = r[1].N, Name = Tr.T("Soldier {0}", ++k) }; Seat(o, routes.GetValueOrDefault(o.Route)); d.Load(o);
         }
         d.Mission = d.Mission with { Stock = d.All<GuardObj>().Count(), Kits = d.All<GuardObj>().Where(g => g.Type >= 0).Select(g => new Kit(g.Word, g.Unit, g.Type, g.Weapon)).Distinct().ToList() };
+        if (was != null) { d.Mission.Kits.AddRange(was.Kits.Except(d.Mission.Kits)); } else MoreKits(sg, run, d.Mission, geomPlaces, routes);
         // the player start: a named place or numbers
-        var start = run.All.Where(a => a.Class == StartClass && a.Opt('p') is { Count: > 2 } p && p[0].Known).ToList(); if (start.Find(a => a.Opt('p')![0].Kind == Val.Kinds.Place) is { } sp) d.Mission.Start = sp.Opt('p')![0].Name; Things(d, run, geomPlaces);
+        var start = run.All.Where(a => a.Class == StartClass && a.Opt('p') is { Count: > 2 } p && p[0].Known).ToList(); if (start.Find(a => a.Opt('p')![0].Kind == Val.Kinds.Place) is { } sp) d.Mission.Start = sp.Opt('p')![0].Name; Things(d, run, geomPlaces, routes);
+        var (kinds, sec) = Rules(sc.G, n => d.Base?.Get(n) != null); if (was is { Kind: >= 0 }) kinds = was.Kinds; d.Mission = d.Mission with { Gears = [.. d.Mission.Gears, .. (was?.Gears ?? []).Where(x => !d.Mission.Gears.Exists(y => y.Kind == x.Kind))], Kinds = kinds, StockSeconds = was?.StockSeconds > 0 ? was.StockSeconds : sec, Kind = way, Seconds = was?.Seconds ?? 0 };
+        foreach (var p in d.Items.OfType<PlaceObj>()) if (PlaceNames.Find(p.P.Name, out _, out _)) p.Hidden = true;
         foreach (var p in d.Items.OfType<PlaceObj>()) if (p.P.Name == d.Mission.Start && p.P.Name != 0) { p.Hidden = false; p.Name = Tr.T("Player start"); } else if (run.Places.Contains(p.P.Name) && !PlaceNames.Find(p.P.Name, out _, out _)) { p.Hidden = false; p.Name = Tr.T("Script place {0}", Names.Show(p.P.Name)); }
         // zones the script listens to
         var hears = run.All.Where(a => a.Cmd is GclRun.Trap or GclRun.Zone && a.Args.Count > 0 && a.Args[0].Kind == Val.Kinds.Name).Select(a => a.Args[0].Name).ToHashSet(); int z = 0; foreach (var o in d.Items.OfType<ZoneObj>().Where(o => hears.Contains(o.Z.Id & 0xFFFFFF))) o.Name = Tr.T("Event zone {0}", ++z);
@@ -121,19 +128,25 @@ public static class Mission
         var r = new V3(F(p[0], 0), F(p[1], 1), F(p[2], 2)); return double.IsNaN(r.X + r.Y + r.Z) ? null : r;
     }
 
-    static void Things(MapDoc d, GclRun run, IReadOnlyDictionary<uint, ColPlace> places)
+    static void Things(MapDoc d, GclRun run, IReadOnlyDictionary<uint, ColPlace> places, IReadOnlyDictionary<uint, ColRoute> routes)
     {
         var keys = Keys(run); var made = new Dictionary<string, ThingObj>(); var count = new Dictionary<ThingKind, int>();
+        void Seated(Ran a, ThingKind kind, string key)
+        {
+            uint seat = SeatOf(kind, a); if (seat == 0) return; bool ride = Rides(kind); var p = places.GetValueOrDefault(seat); var r = routes.GetValueOrDefault(seat); if (ride ? r == null || r.Stops.Count == 0 : p == null) return; if (IsGear(kind) && !d.Mission!.Gears.Exists(x => x.Kind == kind)) d.Mission.Gears.Add(Proto(kind, a, seat));
+            if (made.TryGetValue($"{kind} {seat:x}", out var old)) { old.Runs.Add(key); return; } int no = a.Args.Count > 1 ? a.Args[1].Number : 0; no = no / 16 * 10 + no % 16; if (no == 0) no = count.GetValueOrDefault(kind) + 1; count[kind] = Math.Max(count.GetValueOrDefault(kind), no); var t = new ThingObj { Kind = kind, Word = a.Args[1].Name, Seat = seat, OnRoute = ride, No = no, Runs = [key], Free = true, Turns = ride, Name = Tr.T(kind.ToString()) + " " + no }; SeatThing(t, p, r); made[$"{kind} {seat:x}"] = t; d.Load(t);
+        }
         for (int i = 0; i < run.All.Count; i++)
         {
             var a = run.All[i]; if (a.Cmd != GclRun.Chara && a.Class != StartClass) continue; uint model = (a.Opt('m') ?? a.Opt('E') ?? a.Opt('c') ?? a.Opt('k'))?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0;
-            ThingKind? kind = a.Class switch { StartClass => ThingKind.Start, ActorClass => Names.Of(model)?.Contains("truck") == true ? ThingKind.Truck : ThingKind.Actor, SolidClass => ThingKind.Solid, DoorClass => ThingKind.Door, CrateClass => ThingKind.Crate, PickupClass => ThingKind.Pickup, _ => null }; if (kind == null) continue;
+            ThingKind? kind = a.Class switch { StartClass => ThingKind.Start, ActorClass => Names.Of(model)?.Contains("truck") == true ? ThingKind.Truck : ThingKind.Actor, SolidClass => ThingKind.Solid, DoorClass => ThingKind.Door, CrateClass => ThingKind.Crate, PickupClass => ThingKind.Pickup, _ => SeatedKind(a.Class) }; if (kind == null) continue;
+            if (kind is ThingKind.Goal || IsGear(kind.Value)) { Seated(a, kind.Value, keys[i]); continue; }
             var pv = a.Opt('p') ?? a.Opt('P'); var pos = At(pv, places); bool free = pos != null && pv!.Take(3).All(v => v.Src != null && v.Factor != 0); uint seat = 0; foreach (char c in "esT") if (seat == 0) seat = a.Opt(c)?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0; if (kind == ThingKind.Start && (pos == null || pv![0].Kind == Val.Kinds.Place)) continue;
             if (pos == null && places.TryGetValue(seat, out var pl)) pos = pl.Pos; if (pos is not { } at || at == V3.Zero && !free) continue;
             if (kind == ThingKind.Solid && made.Values.FirstOrDefault(t => (t.Pos - at).Length < 10) is { } body) { if (free) body.Runs.Add(keys[i]); continue; }
             var key = $"{a.Class:x} {model:x} {Math.Round(at.X)} {Math.Round(at.Y)} {Math.Round(at.Z)}"; if (made.TryGetValue(key, out var old)) { old.Runs.Add(keys[i]); continue; }
             double turn = kind == ThingKind.Start && a.Opt('r') is { Count: > 0 } r0 && r0[0].Kind == Val.Kinds.Number ? r0[0].N * 360.0 / 65536 : a.Opt('r') is { Count: > 2 } rv && rv[1].Known && rv[1].Kind == Val.Kinds.Number ? rv[1].N : 0; var rot = a.Opt('r'); bool turns = kind == ThingKind.Start ? rot is { Count: > 0 } && rot[0].Src != null && rot[0].Factor != 0 : a.Class == ActorClass && a.Opt('r') is { Count: > 2 } r2 && r2[1].Src != null && r2[1].Factor != 0;
-            var o = new ThingObj { Kind = kind.Value, Runs = [keys[i]], Word = model, Pos = at, From = at, Way = Item.Wrap(turn), FromWay = turn, Free = free, Turns = turns, Info = a.Class == PickupClass ? $"{Num(a, 'i')} x {Num(a, 'n')}" : Names.Show(model) }; made[key] = o; count[o.Kind] = count.GetValueOrDefault(o.Kind) + 1; o.Name = Tr.T(o.Kind.ToString()) + " " + count[o.Kind]; d.Load(o);
+            var o = new ThingObj { Kind = kind.Value, Runs = [keys[i]], Word = model, Pos = at, From = at, Way = Item.Wrap(turn), FromWay = turn, Free = free, Turns = turns, Info = Bosses.TryGetValue(a.Class, out var boss) ? boss : a.Class == PickupClass ? $"{Num(a, 'i')} x {Num(a, 'n')}" : Names.Show(model) }; made[key] = o; count[o.Kind] = count.GetValueOrDefault(o.Kind) + 1; o.Name = Tr.T(o.Kind.ToString()) + " " + count[o.Kind]; d.Load(o);
         }
     }
     static string Num(Ran a, char c) => a.Opt(c) is { Count: > 0 } v ? v[0].ToString() : "?";
@@ -142,7 +155,7 @@ public static class Mission
     /// <summary>Moves things and writes the list of soldiers into one script.</summary>
     public static void Write(MapDoc d, Gcx g, List<string> notes)
     {
-        if (d.Mission is not { } m) return; var moved = d.All<ThingObj>().Where(t => (t.Pos - t.From).Length > .5 || Math.Abs(Item.Wrap(t.Way - t.FromWay + 180) - 180) > .4).ToList();
+        if (d.Mission is not { } m) return; WriteRules(g, m); var moved = d.All<ThingObj>().Where(t => t.Seat == 0 && (t.Pos - t.From).Length > .5 || Math.Abs(Item.Wrap(t.Way - t.FromWay + 180) - 180) > .4).ToList();
         if (moved.Count > 0 || m.Gone.Count > 0)
         {
             var run = new GclRun(g, d.Cases); var at = Keys(run).Select((k, i) => (k, i)).ToDictionary(x => x.k, x => x.i); var done = new HashSet<(Tok, int)>();
@@ -154,13 +167,13 @@ public static class Mission
                 }
             run.Store(); var dead = new HashSet<Tok>(); foreach (var key in m.Gone) if (at.TryGetValue(key, out int i)) dead.Add(Root(run.All[i])); if (dead.Count > 0) foreach (var b in g.Blocks().ToList()) b.RemoveAll(dead.Contains);
         }
-        if (!m.Own) return; Soldiers(g, d.All<GuardObj>().ToList(), notes);
+        if (!m.Own) return; if (Soldiers(g, d.All<GuardObj>().ToList(), notes) is { } home) WriteGear(g, d, home, notes);
     }
 
     /// <summary>Keeps soldiers on their routes after a change: whoever was moved in this step leads.</summary>
     public static void Sync(MapDoc d)
     {
-        if (d.Mission == null) return; var routes = d.All<RouteObj>().GroupBy(r => r.R.Name).ToDictionary(g => g.Key, g => g.First());
+        if (d.Mission == null) return; SyncThings(d); var routes = d.All<RouteObj>().GroupBy(r => r.R.Name).ToDictionary(g => g.Key, g => g.First());
         foreach (var g in d.All<GuardObj>().ToList())
         {
             if (!routes.TryGetValue(g.Route, out var r) || r.R.Stops.Count == 0) continue; int n = Math.Clamp(g.Start, 0, r.R.Stops.Count - 1); var by = g.At - r.R.Stops[n].Pos; if (by.Length < .5) continue;
@@ -172,8 +185,8 @@ public static class Mission
     /// <summary>Takes away what the script puts on the stock map and the new one does not need: doors, crates, soldiers.</summary>
     public static void Strip(MapDoc d)
     {
-        bool Stays(ThingObj t) => t.Kind is ThingKind.Truck or ThingKind.Start or ThingKind.Pickup; var gone = d.All<ThingObj>().Where(t => !Stays(t)).ToList();
-        d.Mission = d.Mission! with { Gone = [.. d.Mission.Gone, .. gone.SelectMany(t => t.Runs)], Own = d.Mission.Kits.Count > 0 }; foreach (var t in gone) d.Remove(t.Id); foreach (var g in d.All<GuardObj>().ToList()) d.Remove(g.Id); d.Dirty |= Part.Script;
+        bool Stays(ThingObj t) => t.Kind is ThingKind.Truck or ThingKind.Start or ThingKind.Pickup or ThingKind.Goal or ThingKind.Boss; var gone = d.All<ThingObj>().Where(t => !Stays(t)).ToList();
+        d.Mission = d.Mission! with { Gone = [.. d.Mission.Gone, .. gone.Where(t => t.Seat == 0).SelectMany(t => t.Runs)], Own = d.Mission.Kits.Count + d.Mission.Gears.Count > 0 }; foreach (var t in gone) d.Remove(t.Id); foreach (var g in d.All<GuardObj>().ToList()) d.Remove(g.Id); d.Dirty |= Part.Script;
     }
 
     /// <summary>The outermost call whose values belong to this one thing.</summary>
@@ -198,16 +211,16 @@ public static class Mission
         return note > 0 ? (note, make) : throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
     }
 
-    static void Soldiers(Gcx g, List<GuardObj> l, List<string> notes)
+    static Tok? Soldiers(Gcx g, List<GuardObj> l, List<string> notes)
     {
-        var (note, make) = Routines(g); var run = new GclRun(g); var units = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).Select(a => a.Opt('u')![0].N).Distinct().ToList(); if (units.Count == 0) throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
+        var (note, make) = l.Count > 0 ? Routines(g) : (0, 0); Tok? home = null; var run = new GclRun(g); var units = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).Select(a => a.Opt('u')![0].N).Distinct().ToList(); if (units.Count == 0) throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
         for (int i = 0; i < units.Count; i++)
         {
-            var body = g.Body.Find(b => g.ProcOf(b) == units[i])!; body.Args.Clear();
+            var body = g.Body.Find(b => g.ProcOf(b) == units[i])!; body.Args.Clear(); home ??= body;
             if (i == 0) foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(o.Type), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); }
             body.Args.Add(Tok.End);
         }
-        notes.Add(Tr.T("{0} soldiers", l.Count));
+        notes.Add(Tr.T("{0} soldiers", l.Count)); return home;
     }
     static Tok CallOf(int proc, List<Tok> args) => new() { Kind = 0x70, Raw = [(byte)proc, (byte)(proc >> 8)], Args = [.. args, Tok.End] };
 }
@@ -226,6 +239,10 @@ public sealed record MissionInfo
     public List<Kit> Kits { get; init; } = [];
     /// <summary>Soldiers of the stock script at the start.</summary>
     public int Stock { get; init; }
+    /// <summary>Cameras, mines and dogs that the base stage can make.</summary>
+    public List<Gear> Gears { get; init; } = [];
+    /// <summary>Kinds of mission the script knows, the chosen one (-1 = the saved game says it), the time in seconds (0 = as it was).</summary>
+    public List<int> Kinds { get; init; } = []; public int Kind { get; init; } = -1; public int Seconds { get; init; } public int StockSeconds { get; init; }
 }
 /// <summary>Soldier word, unit, body and weapon that belong together.</summary>
 public sealed record Kit(uint Word, int Unit, int Type, int Weapon);
@@ -247,14 +264,15 @@ public static class SoloMake
     /// <summary>Puts start, truck, script places, routes and soldiers on ground that can be walked on.</summary>
     public static void Layout(MapDoc d, int soldiers, HashSet<uint> keep, CancellationToken stop = default)
     {
-        var reach = new Finder(d, stop).Reach; if (reach.Count < 200) throw new MapError("there is not enough ground that players can walk on"); (int, int, int) K(Vector3 p) => ((int)MathF.Round(p.X / 250), (int)MathF.Round(p.Y / 250), (int)MathF.Round(p.Z / 250)); var set = reach.Select(K).ToHashSet();
+        var reach = new Finder(d, stop, true).Reach; if (reach.Count < 200) throw new MapError("there is not enough ground that players can walk on"); (int, int, int) K(Vector3 p) => ((int)MathF.Round(p.X / 250), (int)MathF.Round(p.Y / 250), (int)MathF.Round(p.Z / 250)); var set = reach.Select(K).ToHashSet();
         bool On(int x, int y, int z) { for (int h = -1; h <= 1; h++) if (set.Contains((x, y + h, z))) return true; return false; } bool Open(Vector3 p, int r) { var (x, y, z) = K(p); for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) if (!On(x + i, y, z + j)) return false; return true; }
         var good = reach.Where(p => Open(p, 2)).ToList(); if (good.Count < 100) good = reach; var wide = good.Where(p => Open(p, 6)).ToList(); if (wide.Count == 0) wide = good; var lo = good.Aggregate(Vector3.Min); var hi = good.Aggregate(Vector3.Max); bool alongX = hi.X - lo.X >= hi.Z - lo.Z; float A(Vector3 p) => alongX ? p.X : p.Z;
         var start = wide.MinBy(A); var far = good.OrderByDescending(p => Vector3.DistanceSquared(p, start)).ToList(); double Look(Vector3 p, Vector3 at) => Item.Wrap(Math.Atan2(at.X - p.X, at.Z - p.Z) * 180 / Math.PI); var mid = good.Aggregate(Vector3.Zero, (a, b) => a + b) / good.Count;
         var spots = Spread(good, 64, start);
         // the nearest open ground keeps places together that belong together
         foreach (var p in d.All<PlaceObj>().ToList()) { if (keep.Contains(p.P.Name)) continue; var q = d.Own<PlaceObj>(p.Id)!; if (p.P.Name == d.Mission!.Start) { q.P.Pos = V3.From(start); q.Yaw = Look(start, mid); } else q.P.Pos = V3.From(spots[(int)(p.P.Name % (uint)spots.Count)]); }
-        var truck = wide.Where(p => Vector3.Distance(p, start) > 6000).DefaultIfEmpty(wide[^1]).MinBy(p => Vector3.Distance(p, start)); foreach (var t in d.All<ThingObj>().Where(t => t.Free).ToList()) { var q = d.Own<ThingObj>(t.Id)!; q.Pos = V3.From(t.Kind == ThingKind.Truck ? truck : t.Kind == ThingKind.Start ? start : spots[t.Id % spots.Count]); if (t.Kind == ThingKind.Start) q.Yaw = Look(start, mid); }
+        var truck = wide.Where(p => Vector3.Distance(p, start) > 6000).DefaultIfEmpty(wide[^1]).MinBy(p => Vector3.Distance(p, start)); foreach (var t in d.All<ThingObj>().Where(t => t.Kind == ThingKind.Goal).OrderBy(t => t.No).ToList()) { var at = V3.From(t.No == 1 ? wide.MaxBy(p => Vector3.DistanceSquared(p, start)) : spots[t.No * 7 % spots.Count]); foreach (var p in d.All<PlaceObj>().Where(p => p.P.Name == t.Seat).ToList()) d.Own<PlaceObj>(p.Id)!.P.Pos = at; var q = d.Own<ThingObj>(t.Id)!; q.Pos = q.From = at; }
+        foreach (var t in d.All<ThingObj>().Where(t => t.Free && t.Seat == 0).ToList()) { var q = d.Own<ThingObj>(t.Id)!; q.Pos = V3.From(t.Kind == ThingKind.Truck ? truck : t.Kind == ThingKind.Start ? start : spots[t.Id % spots.Count]); if (t.Kind == ThingKind.Start) q.Yaw = Look(start, mid); }
         bool Clear(Vector3 a, Vector3 b) { float l = Vector3.Distance(a, b); int n = (int)(l / 200) + 1; for (int i = 0; i <= n; i++) { var (x, y, z) = K(Vector3.Lerp(a, b, i / (float)n)); if (!On(x, y, z)) return false; } return true; }
         List<ColStop> Round(Vector3 from, int seed)
         {
@@ -263,8 +281,30 @@ public static class SoloMake
             return [S(from, pts.Count > 1 ? pts[1] : mid, 0, 0, 0), .. pts.Select((p, i) => S(p, pts[(i + 1) % pts.Count] == p ? mid : pts[(i + 1) % pts.Count], 1, 1, 120))];
         }
         int k = 0; foreach (var r in d.All<RouteObj>().ToList()) { stop.ThrowIfCancellationRequested(); var q = d.Own<RouteObj>(r.Id)!; var stops = Round(spots[k++ % spots.Count], (int)(r.R.Name & 0xFFFF)); q.R.Stops = q.R.Stops.Select((s, i) => stops[Math.Min(i, stops.Count - 1)] with { Act = s.Act, Move = s.Move, Time = s.Time, Flag = s.Flag, Group = s.Group, Tail = s.Tail }).ToList(); q.Hidden = true; }
-        var kit = d.Mission!.Kits; if (kit.Count == 0) return; foreach (var g in d.All<GuardObj>().ToList()) { if (g.Route >> 12 == Mission.NewRoute >> 12) foreach (var r in d.All<RouteObj>().Where(r => r.R.Name == g.Route).ToList()) d.Remove(r.Id); d.Remove(g.Id); } var posts = Spread(good.Where(p => Vector3.Distance(p, start) > 12000).DefaultIfEmpty(far[0]).ToList(), soldiers, far[0]);
-        for (int i = 0; i < soldiers; i++) AddSoldier(d, kit[i % kit.Count], new ColRoute { Stops = Round(posts[i], 100 + i) });
+        var kit = d.Mission!.Kits; if (kit.Count == 0) { Equip(d, good, start, stop); return; } foreach (var g in d.All<GuardObj>().ToList()) { if (g.Route >> 12 == Mission.NewRoute >> 12) foreach (var r in d.All<RouteObj>().Where(r => r.R.Name == g.Route).ToList()) d.Remove(r.Id); d.Remove(g.Id); } var posts = Spread(good.Where(p => Vector3.Distance(p, start) > 12000).DefaultIfEmpty(far[0]).ToList(), soldiers, far[0]);
+        for (int i = 0; i < soldiers; i++) AddSoldier(d, kit[i % kit.Count], new ColRoute { Stops = Round(posts[i], 100 + i) }); Equip(d, good, start, stop);
+    }
+
+    /// <summary>Cameras on walls, claymores and mines on the way, dogs far from the start: as many as fit, when the base stage has them.</summary>
+    static void Equip(MapDoc d, List<Vector3> good, Vector3 start, CancellationToken stop)
+    {
+        if (d.Mission is not { Own: true, Gears.Count: > 0 } m) return; foreach (var t in d.All<ThingObj>().Where(t => Mission.IsGear(t.Kind)).ToList()) Mission.DropGear(d, t);
+        var hold = Solid.Of(d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces), Surface.Holds); var away = good.Where(p => Vector3.Distance(p, start) > 8000).DefaultIfEmpty(good[^1]).ToList(); var spots = Spread(away, 60, away[away.Count / 2]); int s = 0;
+        foreach (var g in m.Gears)
+        {
+            stop.ThrowIfCancellationRequested(); int n = g.Kind switch { ThingKind.Dog => 2, ThingKind.Camera => 2, ThingKind.GunCamera => 6, ThingKind.Claymore => 8, _ => 4 };
+            for (int i = 0; i < n && s < spots.Count; s++)
+            {
+                var p = spots[s]; if (g.Kind is ThingKind.Camera or ThingKind.GunCamera) { if (OnWall(hold, p) is not { } w) continue; Mission.AddGear(d, g, V3.From(w.at), V3.From(w.look)); } else Mission.AddGear(d, g, V3.From(p) + new V3(0, g.OnRoute ? 0 : 50, 0), Item.Way(Item.Wrap(Math.Atan2(start.X - p.X, start.Z - p.Z) * 180 / Math.PI))); i++;
+            }
+        }
+    }
+    /// <summary>Place 2.5 m up on the nearest wall round a point, and the way from there down into the room.</summary>
+    public static (Vector3 at, Vector3 look)? OnWall(Solid hold, Vector3 floor)
+    {
+        (Vector3, Vector3)? best = null; float near = 6000; var eye = floor + new Vector3(0, 2500, 0); if (hold.Blocked(floor + new Vector3(0, 300, 0), eye + new Vector3(0, 400, 0))) return null;
+        for (int k = 0; k < 16; k++) { var w = Item.Way(k * 22.5).F; if (hold.Cast(eye, w, near, out float t, out int tri) && t > 1500 && t < near && MathF.Abs(hold.N[tri].Y) < .3f) { near = t; best = (eye + w * t, Vector3.Normalize(-w + new Vector3(0, -.4f, 0))); } }
+        return best;
     }
 
     public static (GuardObj g, RouteObj r) AddSoldier(MapDoc d, Kit kit, ColRoute route)

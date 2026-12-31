@@ -7,5 +7,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Formats/names.txt" LogicalName="names.txt" />
     <EmbeddedResource Include="Scene/memory.txt" LogicalName="memory.txt" />
+    <EmbeddedResource Include="Scene/bases.txt" LogicalName="bases.txt" />
   </ItemGroup>
 </Project>

@@ -61,8 +61,10 @@ public sealed record Memory
         var full = st.ForRegion(null, false); int Get(string n) => full.TryGetValue(n, out var v) ? v.Length : 0; int End(string e) => full.Where(f => f.Key.EndsWith(e)).Sum(f => f.Value.Length);
         int all = st.Dar == null && st.Qar == null ? full.Where(f => f.Key.EndsWith(".mdp") || f.Key.EndsWith(".mdpb") || f.Key.EndsWith(".txp") || f.Key.EndsWith(".lt2")).Sum(f => f.Value.Length) : Get("cache.dar") + Get("cache.qar");
         int objects = 0; foreach (var n in st.Scripts) try { objects = Placed(st, new Gcx(st.Files[n])); break; } catch (FormatException e) { System.Diagnostics.Debug.WriteLine(e.Message); }
-        var tag = game == 1 ? "ops " : "plus "; bool known = Known.TryGetValue(tag + st.Module, out int rest); if (!known) rest = Known[tag + (solo ? "solo" : "versus")]; int heap = game == 1 ? solo ? OpsSolo : OpsVersus : solo ? PlusSolo : PlusVersus;
-        Memory One(string end) => new() { Heap = heap, Solo = solo, Model = model, Pictures = pics, Other = Math.Max(0, all - model - pics) + Get("minifont.fcx" + end), Collision = End(".geom"), Paths = End(".nav") + End(".zon"), Script = Get("scenerio.gcx" + end), Objects = objects, Game = rest, Measured = known, Soldiers = soldiers * PerSoldier };
+        var tag = game == 1 ? "ops " : "plus "; bool known = Known.TryGetValue(tag + st.Module, out int rest); if (!known) rest = Known[tag + (solo ? "solo" : "versus")]; int Heap(bool eu) => game == 1 ? solo ? eu ? 9_109_504 : OpsSolo : eu ? 6_389_760 : OpsVersus : solo ? eu ? 9_240_576 : PlusSolo : eu ? 6_690_816 : PlusVersus;
+        // measured with the US discs; the European ones take more for their letters, the Japanese ones a little less
+        int Extra(bool eu) => !eu ? 0 : solo ? 52_000 : game == 1 ? 75_000 : 87_000;
+        Memory One(string end) => new() { Heap = Heap(end == "_eu"), Solo = solo, Model = model, Pictures = pics, Other = Math.Max(0, all - model - pics) + Get("minifont.fcx" + end), Collision = End(".geom"), Paths = End(".nav") + End(".zon"), Script = Get("scenerio.gcx" + end), Objects = objects, Game = rest + Extra(end == "_eu"), Measured = known, Soldiers = soldiers * PerSoldier };
         var by = Stage.Regions.Where(r => Get("scenerio.gcx_" + r) > 0).Select(r => (r, m: One("_" + r))).ToList(); if (by.Count == 0) return One(""); return by.MinBy(x => x.m.Free).m with { Regions = by.Select(x => (x.r, x.m.Free)).ToList() };
     }
 }

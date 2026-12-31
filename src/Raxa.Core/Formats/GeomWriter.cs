@@ -351,6 +351,10 @@ public sealed partial class Geom
         }
         var at = new Dictionary<int, int>(); int pos = newOff; for (int i = 0; i < nodes.Count; i++) { at[nodes[i].Off] = pos; pos += blobs[i].Length; }
         var o = new Buf(); for (int i = 0; i < nodes.Count; i++) { blobs[i].Set32(0, nodes[i].Next != 0 ? at[nodes[i].Next] : 0); blobs[i].Set32(4, nodes[i].Child != 0 ? at[nodes[i].Child] : 0); o.Add(blobs[i].Span); }
+        // new names: behind the last one of the first row
+        var known = nodes.Select(n => n.Name).ToHashSet(); var fresh = (places ?? []).Where(p => !known.Contains(p.Name)).ToList(); if (fresh.Count == 0 || nodes.Count == 0) return o.Pad(16).ToArray();
+        o.Pad(16); int last = 0; for (int k = 0; nodes[last].Next != 0 && k < nodes.Count; k++) last = nodes.FindIndex(n => n.Off == nodes[last].Next); o.Set32(at[nodes[last].Off] - newOff, newOff + o.Length);
+        for (int i = 0; i < fresh.Count; i++) { bool y = fresh[i].Yaw != null; int here = newOff + o.Length; o.I32(i + 1 < fresh.Count ? here + (y ? 48 : 32) : 0).I32(0).U32(fresh[i].Name).U32(y ? 2u | 4u << 10 : 2u).Vec(fresh[i].Pos).I32(0); if (y) o.U16(0).U16(fresh[i].Yaw!.Value).U16(0).U16(0x1E26).Zero(8); }
         return o.Pad(16).ToArray();
     }
 

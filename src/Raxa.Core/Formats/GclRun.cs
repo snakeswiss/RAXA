@@ -50,7 +50,7 @@ public sealed class GclRun
     const uint PlacePos = 0x741BE8, PlaceTurn = 0x76A731, Dice = 0x2AAE52; int _dice;
 
     readonly Gcx _g; readonly Dictionary<int, Tok> _procs = []; Dictionary<long, Val> _mem = []; readonly HashSet<int> _done = []; readonly List<int> _later = []; readonly List<Ran.Step> _path = [];
-    readonly Dictionary<long, Val> _given; int _steps, _event; Val _last; bool _return;
+    readonly Dictionary<long, Val> _given; int _steps, _event; Val _last; public int Steps => _steps; bool _return;
     public readonly List<Ran> All = [];
     /// <summary>Saved variables that decide something, with the values the script compares them with.</summary>
     public readonly SortedDictionary<long, SortedSet<int>> Cases = [];
@@ -116,9 +116,9 @@ public sealed class GclRun
                     if (Reads(t.Args[0], f) is { } k) foreach (var (v, _) in keys) if (v.Known) Note(k, v.N);
                     if (!c.Known) { foreach (var (_, b) in keys) Block(b, f); return; }
                     foreach (var (v, b) in keys) if (v.Known && v.N == c.N) { Block(b, f); return; }
-                    if (t.Opts.FirstOrDefault(o => o.Kind == 0x50 && o.Raw[0] == 'd') is { } d && d.Args.Count > 0) Block(d.Args[^1], f); return;
+                    if (t.Opts.FirstOrDefault(o => o.Kind == 0x50 && o.Raw[0] == 'd') is { } d && d.Args.Count > 0) Block(d.Args[^1], f); else if (c.N == 0 && keys.Count > 1 && keys[0].V.N >= 10 && Reads(t.Args[0], f) != null) Block(keys[keys.Count / 2].B, f); return; // the difficulty: 20, 30 or 50, never 0
                 }
-            case Gcl.Return: _last = t.Args.Count > 0 ? Value(t.Args[0], f) : Val.Zero; _return = true; return;
+            case Gcl.Return: _last = Values(t.Args, f) is { Count: > 0 } rv ? rv[0] : Val.Zero; _return = true; return;
             case Print: return;
         }
         var r = new Ran { Statement = t, Cmd = t.Cmd, Path = [.. _path], Event = _event > 0 }; r.Args = Values(t.Args, f); if (t.Cmd is Command or Chara && r.Args.Count > 0 && r.Args[0].Kind == Val.Kinds.Name) r.Class = r.Args[0].Name;
@@ -140,7 +140,7 @@ public sealed class GclRun
         {
             if (r.Class == Dice && r.Args[1].N > 0) { _last = Val.Int(_dice++ % r.Args[1].N); return; }
             if (r.Class is PlacePos or PlaceTurn) Places.Add(r.Args[1].Name);
-            if (r.Class == PlacePos && t.Args.Count > 2 && Address(t.Args, 2, f) is { } at) { for (int i = 0; i < 3; i++) _mem[at + i] = new() { Kind = Val.Kinds.Place, N = (int)(r.Args[1].Name | (uint)i << 24) }; _last = Val.Zero; All.Add(r); return; }
+            if (r.Class == PlacePos && (t.Args.Count > 1 && t.Args[1].Kind is >= 0x20 and < 0x30 ? 4 : 2) is var to && t.Args.Count > to && Address(t.Args, to, f) is { } at) { for (int i = 0; i < 3; i++) _mem[at + i] = new() { Kind = Val.Kinds.Place, N = (int)(r.Args[1].Name | (uint)i << 24) }; _last = Val.Zero; All.Add(r); return; }
             if (r.Class == PlaceTurn) { _last = new() { Kind = Val.Kinds.Place, N = (int)(r.Args[1].Name | 3u << 24) }; return; }
         }
         _last = Val.Zero; bool acts = t.Cmd is Trap or Zone || r.Class == Delay;
@@ -160,7 +160,7 @@ public sealed class GclRun
     }
 
     void Later(int proc) { if (!_done.Contains(proc) && !_later.Contains(proc)) _later.Add(proc); }
-    int N(Tok t, char c, Frame f, int or) => t.Opt(c)?.Args is { Count: > 0 } a && Value(a[0], f) is { Known: true } v ? v.N : or;
+    int N(Tok t, char c, Frame f, int or) => t.Opt(c)?.Args is { Count: > 0 } a && Values(a, f) is [{ Known: true } v, ..] ? v.N : or;
     static bool Yes(Val v) => v.Known && v.N != 0;
 
     List<Val> Values(List<Tok> l, Frame f)

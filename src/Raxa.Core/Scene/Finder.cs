@@ -13,10 +13,13 @@ public sealed class Finder
     public readonly List<Vector3> Reach = [];
     readonly Dictionary<(int, int), List<int>> _near = [];
 
-    public Finder(MapDoc d, CancellationToken stop = default)
+    /// <summary>widest: when the start stands nowhere, as on a new map, take the largest ground there is.</summary>
+    public Finder(MapDoc d, CancellationToken stop = default, bool widest = false)
     {
-        _faces = d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces).ToList(); _hold = Solid.Of(_faces, Surface.Holds); var starts = d.All<PlaceObj>().Where(p => PlaceNames.Find(p.P.Name, out int l, out _) && PlaceNames.IsSpawn(l)).Select(p => p.P.Pos.F).ToList();
-        Flood(starts, d.All<LadderObj>().Select(l => (l.Base.F, (l.Base + Item.Way(l.Yaw!.Value) * 600 + new V3(0, l.Height, 0)).F)).ToList(), stop);
+        _faces = d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces).ToList(); _hold = Solid.Of(_faces, Surface.Holds); var ladders = d.All<LadderObj>().Select(l => (l.Base.F, (l.Base + Item.Way(l.Yaw!.Value) * 600 + new V3(0, l.Height, 0)).F)).ToList();
+        var spawns = d.All<PlaceObj>().Where(p => PlaceNames.Find(p.P.Name, out int l, out _) && PlaceNames.IsSpawn(l)).Select(p => p.P.Pos.F).ToList();
+        if (d.Mission is { } m) Flood(d.All<PlaceObj>().Where(p => p.P.Name == m.Start && m.Start != 0).Select(p => p.P.Pos.F).Concat(d.All<ThingObj>().Where(t => t.Kind == ThingKind.Start).Select(t => t.Pos.F)).ToList(), ladders, stop); else Flood(spawns, ladders, stop);
+        if (widest && Reach.Count < 200 && d.Mission != null) { Reach.Clear(); Flood(spawns, ladders, stop); } if (widest && Reach.Count < 200) Widest(ladders, stop);
         for (int i = 0; i < Reach.Count; i++) { var k = ((int)MathF.Floor(Reach[i].X / 500), (int)MathF.Floor(Reach[i].Z / 500)); if (!_near.TryGetValue(k, out var l)) _near[k] = l = []; l.Add(i); }
     }
 
@@ -24,6 +27,16 @@ public sealed class Finder
     public bool Near(Vector3 p, float r)
     {
         int x = (int)MathF.Floor(p.X / 500), z = (int)MathF.Floor(p.Z / 500); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (_near.TryGetValue((x + i, z + j), out var l)) foreach (var k in l) if (Vector3.DistanceSquared(Reach[k], p) < r * r) return true; return false;
+    }
+
+    void Widest(List<(Vector3 foot, Vector3 top)> ladders, CancellationToken stop)
+    {
+        var best = Reach.ToList(); var seen = new HashSet<(int, int, int)>(); (int, int, int) K(Vector3 p) => ((int)MathF.Floor(p.X / 1000), (int)MathF.Round(p.Y / 1000), (int)MathF.Floor(p.Z / 1000)); int tries = 0;
+        foreach (var f in _faces.Where(f => Surface.Holds(f.Mat)).Select(f => (f, n: (f.V[1] - f.V[0]).Cross(f.V[^1] - f.V[0]).F)).Where(x => MathF.Abs(x.n.Y) > .7f * x.n.Length()).OrderByDescending(x => x.n.Length()))
+        {
+            var c = f.f.V.Aggregate(V3.Zero, (a, b) => a + b) / f.f.V.Length; if (seen.Contains(K(c.F)) || ++tries > 40) continue; Reach.Clear(); Flood([c.F], ladders, stop); foreach (var p in Reach) seen.Add(K(p)); if (Reach.Count > best.Count) best = Reach.ToList(); if (best.Count > 20000) break;
+        }
+        Reach.Clear(); Reach.AddRange(best);
     }
 
     void Flood(List<Vector3> starts, List<(Vector3 foot, Vector3 top)> ladders, CancellationToken stop)
