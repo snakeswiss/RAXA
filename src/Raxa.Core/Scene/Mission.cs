@@ -94,6 +94,8 @@ public static partial class Mission
         }
         d.Mission = d.Mission with { Stock = d.All<GuardObj>().Count(), Kits = d.All<GuardObj>().Where(g => g.Type >= 0).Select(g => new Kit(g.Word, g.Unit, g.Type, g.Weapon)).Distinct().ToList() };
         if (was != null) { d.Mission.Kits.AddRange(was.Kits.Except(d.Mission.Kits)); } else MoreKits(sg, run, d.Mission, geomPlaces, routes);
+        // a stage without soldiers of its own takes some too when its script has the routines
+        if (d.Mission.Kits.Count == 0) try { Routines(sg); if (run.All.Any(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc) && d.Base?.Has("enemy.mtar") == true) d.Mission.Kits.Add(new Kit(Watcher, 0, 0, 5)); } catch (MapError) { }
         // the player start: a named place or numbers
         var start = run.All.Where(a => a.Class == StartClass && a.Opt('p') is { Count: > 2 } p && p[0].Known).ToList(); if (start.Find(a => a.Opt('p')![0].Kind == Val.Kinds.Place) is { } sp) d.Mission.Start = sp.Opt('p')![0].Name; Things(d, run, geomPlaces, routes);
         var (kinds, sec) = Rules(sc.G, n => d.Base?.Get(n) != null); if (was is { Kind: >= 0 }) kinds = was.Kinds; d.Mission = d.Mission with { Gears = [.. d.Mission.Gears, .. (was?.Gears ?? []).Where(x => !d.Mission.Gears.Exists(y => y.Kind == x.Kind))], Kinds = kinds, StockSeconds = was?.StockSeconds > 0 ? was.StockSeconds : sec, Kind = way, StockKind = was?.StockKind ?? way, Seconds = was?.Seconds ?? 0 };

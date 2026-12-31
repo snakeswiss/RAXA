@@ -36,7 +36,8 @@ static class Tex
 /// <summary>Picture that the 3D view is drawn into.</summary>
 sealed class Target : IDisposable
 {
-    public int W, H, Tex; int _fbo, _ms, _color, _depth; readonly int _samples; public Target(int samples) => _samples = samples;
+    /// <summary>What was drawn into it last, for pictures that are kept.</summary>
+    public object? Of; public int W, H, Tex; int _fbo, _ms, _color, _depth; readonly int _samples; public Target(int samples) => _samples = samples;
     public void Size(int w, int h)
     {
         w = Math.Clamp(w, 16, 8192); h = Math.Clamp(h, 16, 8192); if (w == W && h == H) return; Free(); W = w; H = h; Tex = GL.GenTexture(); GL.BindTexture(TextureTarget.Texture2D, Tex); GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, w, h, 0, PixelFormat.Rgba, PixelType.UnsignedByte, 0); GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear); GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);

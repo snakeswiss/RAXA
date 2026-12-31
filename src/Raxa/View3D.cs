@@ -73,7 +73,7 @@ sealed partial class App
 
     void Work3D(ImGuiIOPtr io, Vector2 m)
     {
-        bool placing = _tool is not (Tool.Select or Tool.Move or Tool.Turn or Tool.Scale); _at = null; if (_hover && placing && Hit(m, true) is { } h) { var p = h.p; if (Snapping && Snap > 0) p = SnapTo(p); _at = (p, h.n, h.item); }
+        bool placing = _tool is not (Tool.Select or Tool.Move or Tool.Turn or Tool.Scale); _at = null; if ((_hover || _drag is { kind: "cast" } && m.X > 0 && m.Y > 0 && m.X < _vs.X && m.Y < _vs.Y) && placing && Hit(m, true) is { } h) { var p = h.p; if (Snapping && Snap > 0) p = SnapTo(p); _at = (p, h.n, h.item); }
         if (_hover && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { _down = m; _moved = false; if (_grabHover >= 0 && !placing) StartGrab(m); }
         if (ImGui.IsMouseDown(ImGuiMouseButton.Left) && Vector2.Distance(_down, m) > 4) _moved = true; if (_grab >= 0) { if (ImGui.IsMouseDown(ImGuiMouseButton.Left)) DragGrab(m); else { EndGrab(); return; } }
         if (_hover && ImGui.IsMouseReleased(ImGuiMouseButton.Left) && !_moved && _grab < 0)

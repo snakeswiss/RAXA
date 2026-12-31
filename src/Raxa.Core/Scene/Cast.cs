@@ -86,7 +86,7 @@ public sealed class Figure(Mtar? motions)
     public readonly Soup Faces = new(); public readonly Dictionary<uint, Picture> Pictures = []; public Mtar? Motions => motions; readonly Dictionary<int, Mtar.Motion?> _m = [];
     public Mtar.Motion? Motion(int i) { if (motions == null) return null; if (!_m.TryGetValue(i, out var m)) _m[i] = m = motions.Get(i); return m; }
     /// <summary>Numbers of the motions for standing, walking and walking on stairs; frames to the second as measured in the game.</summary>
-    public int Idle { get; private set; } public int Walk { get; private set; } = -1; public int Slow { get; private set; } = -1; public const double Rate = 76.8;
+    public int Idle { get; private set; } public int Walk { get; private set; } = -1; public int Slow { get; private set; } = -1; public const double Rate = 60;
     public void Acts(uint idle, uint walk, uint slow) { if (motions == null) return; Idle = Math.Max(0, motions.Find(idle)); Walk = motions.Find(walk); Slow = motions.Find(slow); }
     /// <summary>Way of a motion in one second.</summary>
     public double Speed(int i) => Motion(i) is { Root.Length: > 1 } m ? Math.Abs(Mtar.At(m.Root, m.Frames).Z - Mtar.At(m.Root, 0).Z) * Puppet.Unit / m.Frames * Rate : 0;

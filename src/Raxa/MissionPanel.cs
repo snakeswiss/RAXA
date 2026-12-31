@@ -16,7 +16,6 @@ sealed partial class App
     public static bool Solo;
     int _soldiers = 6;
 
-    static string KitTitle(int unit, int type, int weapon) => L("Body {0}, weapon {1}, unit {2}", type, weapon, unit);
     public static string ThingTitle(ThingKind k) => k switch { ThingKind.Start => L("Player start"), ThingKind.Truck => L("Delivery truck"), ThingKind.Door => L("Door"), ThingKind.Crate => L("Breakable thing"), ThingKind.Pickup => L("Item"), ThingKind.Actor => L("Model"), ThingKind.Solid => L("Solid part"), ThingKind.Marker => L("Marker"), ThingKind.Goal => L("Goal"), ThingKind.Mine => L("Mine"), ThingKind.Claymore => L("Claymore"), ThingKind.Camera => L("Camera"), ThingKind.GunCamera => L("Gun camera"), ThingKind.Dog => L("Dog"), ThingKind.Boss => L("Boss"), _ => L("Thing") };
     static string KindTitle(int k) => k switch { 0 => L("Reach the goal"), 1 => L("Rescue the prisoner"), 3 => L("All soldiers out"), 4 => L("Alert from the start"), 5 => L("Hold out until the time is up"), 6 => L("Reach the goal in time"), 7 => L("No soldiers: gun cameras, claymores and a clock"), 8 => L("Not be seen"), 9 => L("All soldiers in stealth"), 10 => L("Boss: the men with the masks"), _ => L("As the game's own list says") };
     Gear? _gear;
@@ -37,13 +36,13 @@ sealed partial class App
         }
         W.Head(L("Soldiers")); W.Label(L("{0} of {1}", d.All<GuardObj>().Count(), MaxSoldiers), d.All<GuardObj>().Count() > MaxSoldiers ? Theme.Bad : null);
         W.Check(L("Show everybody on his round"), ref View.Play); if (TheCast() is { HasDisc: false }) { W.Hint(L("Weapons, the player and the claymore come from your game disc: add it to see them.")); if (W.Btn(L("Add a disc"))) PickDisc(); }
-        if (m.Own) W.Hint(L("The list of soldiers is yours: exactly these stand on the map.")); else { W.Hint(L("The script of the stage chooses its soldiers, some of them at random. RAXA shows one draw. Routes can be moved; to add, take away or arm soldiers make the list your own.")); if (W.Btn(L("Make the list my own"), true, -1, null, m.Kits.Count > 0)) Edit(L("Make the list my own"), () => d.Mission = m with { Own = true }); }
+        if (m.Own) W.Hint(L("The list of soldiers is yours: exactly these stand on the map.")); else { W.Hint(L("The script of the stage chooses its soldiers, some of them at random. RAXA shows one draw. Routes can be moved; to add, take away or arm soldiers make the list your own.")); if (W.Btn(L("Make the list my own"), true, -1, null, m.Kits.Count > 0)) MakeOwn(); }
         if (m.Own)
         {
-            if (W.Btn(L("New soldier: click where he stands"), true, -1, null, m.Kits.Count > 0 && d.All<GuardObj>().Count() < MaxSoldiers, _tool == Tool.Soldier)) UseTool(Tool.Soldier);
+            if (W.Btn(L("Choose somebody and place him"), true, -1, L("The row below the view has everybody and everything for a mission."), true)) { _lowTab = 3; _low3 = true; }
             W.Int(L("How many"), ref _soldiers, 1, MaxSoldiers); if (W.Btn(L("Suggest start, soldiers and routes"), false, -1, L("Spreads everything over the ground that can be walked on"))) SuggestMission();
         }
-        if (m.Own && m.Gears.Count > 0) { W.Head(L("Cameras, mines, dogs")); foreach (var g in m.Gears) { int n = d.All<ThingObj>().Count(t => t.Kind == g.Kind), most = Mission.Most(g.Kind); if (W.Btn($"{ThingTitle(g.Kind)}  {n} / {most}##g{g.Kind}", false, -1, g.Kind is ThingKind.Camera or ThingKind.GunCamera ? L("Click on a wall, about 2.5 m up") : L("Click where it goes"), n < most, _tool == Tool.Gear && _gear == g)) { _gear = g; UseTool(Tool.Gear); } } }
+        if (m.Gears.Count > 0) { W.Head(L("Cameras, mines, dogs")); foreach (var g in m.Gears) { int n = d.All<ThingObj>().Count(t => t.Kind == g.Kind), most = Mission.Most(g.Kind); if (W.Btn($"{ThingTitle(g.Kind)}  {n} / {most}##g{g.Kind}", false, -1, g.Kind is ThingKind.Camera or ThingKind.GunCamera ? L("Click on a wall, about 2.5 m up") : L("Click where it goes"), n < most, _tool == Tool.Gear && _gear == g)) { _gear = g; UseTool(Tool.Gear); } } }
         if (m.Kits.Count == 0) W.Hint(L("This stage brings no soldiers. Choose a base stage with soldiers to use them."));
         if (m.Cases.Count > 0)
         {
@@ -75,14 +74,20 @@ sealed partial class App
 
     void PutGear(V3 p, V3 n)
     {
-        var d = Doc!; if (_gear is not { } g || d.Mission is not { Own: true }) return; if (d.All<ThingObj>().Count(t => t.Kind == g.Kind) >= Mission.Most(g.Kind)) { Say(L("The game's own stages have no more of these."), Grade.Warning); return; }
+        var d = Doc!; if (_gear is not { } g || !MakeOwn()) return; if (d.All<ThingObj>().Count(t => t.Kind == g.Kind) >= Mission.Most(g.Kind)) { Say(L("The game's own stages have no more of these."), Grade.Warning); return; }
         bool wall = g.Kind is ThingKind.Camera or ThingKind.GunCamera; if (wall && Math.Abs(n.Y) > .5) { Say(L("Cameras hang on walls: click on a wall."), Grade.Warning); return; } int id = 0; var at = new V3(Math.Round(p.X), Math.Round(p.Y), Math.Round(p.Z)); var look = wall ? (n.Unit + new V3(0, -.4, 0)).Unit : Item.Way(Item.Wrap(Cam.Yaw + 180)); Edit(ThingTitle(g.Kind), () => id = Mission.AddGear(d, g, at + new V3(0, g.OnRoute ? 0 : 50, 0), look).Id); Sel.Set(id);
     }
 
+    /// <summary>A unit with a weapon that the game gives to it.</summary>
+    void Dress(GuardObj g, int unit, int weapon) { int game = GameOf(Doc!.Base); var a = Arsenal.Allowed(game, unit); g.Unit = unit; g.Type = Troops.Type(game, unit); g.Weapon = a.Contains(weapon) ? weapon : a[0]; }
+
+    /// <summary>From here on the soldiers are the user's own list; the ones that are seen stay.</summary>
+    bool MakeOwn() { var d = Doc!; if (d.Mission is not { Kits.Count: > 0 } m) return false; if (!m.Own) { Edit(L("Make the list my own"), () => d.Mission = m with { Own = true }); Say(L("The list of soldiers is yours now: exactly these stand on the map."), Grade.Info); } return true; }
+
     void PutSoldier(V3 p)
     {
-        var d = Doc!; if (d.Mission is not { Kits.Count: > 0 } m) return; var kit = (Chosen.FirstOrDefault() as GuardObj) is { } c ? new Kit(c.Word, c.Unit, c.Type, c.Weapon) : m.Kits[0]; int id = 0; var look = Item.Way(Item.Wrap(Cam.Yaw + 180));
-        Edit(L("New soldier"), () => { var at = new V3(Math.Round(p.X), Math.Round(p.Y), Math.Round(p.Z)); ColStop S(int act, int move, int time) => new() { Pos = at, Look = at + look * 10000 + new V3(0, 1500, 0), Act = act, Move = move, Time = time, Turn = (short)Math.Round(Math.Atan2(look.X, look.Z) * 32768 / Math.PI) }; id = SoloMake.AddSoldier(d, kit, new ColRoute { Stops = [S(0, 0, 0), S(1, 1, 300)] }).g.Id; }); Sel.Set(id);
+        var d = Doc!; if (!MakeOwn()) return; if (d.All<GuardObj>().Count() >= MaxSoldiers) { Say(L("The game takes no more than {0} soldiers.", MaxSoldiers), Grade.Warning); return; } int id = 0; var look = Item.Way(Item.Wrap(Cam.Yaw + 180));
+        Edit(L("New soldier"), () => { var at = new V3(Math.Round(p.X), Math.Round(p.Y), Math.Round(p.Z)); ColStop S(int act, int move, int time) => new() { Pos = at, Look = at + look * 10000 + new V3(0, 1500, 0), Act = act, Move = move, Time = time, Turn = (short)Math.Round(Math.Atan2(look.X, look.Z) * 32768 / Math.PI) }; var g = SoloMake.AddSoldier(d, d.Mission!.Kits[0], new ColRoute { Stops = [S(0, 0, 0), S(1, 1, 300)] }).g; Dress(g, _unit, _arm); id = g.Id; }); Sel.Set(id);
     }
     /// <summary>Next stop of the chosen route.</summary>
     void PutStop(V3 p)
@@ -96,9 +101,8 @@ sealed partial class App
     {
         var d = Doc!; var m = d.Mission!; int id = g.Id; if (!m.Own) W.Hint(L("Chosen by the script. Make the list your own to change him.")); else
         {
-            var kits = m.Kits.Select(k => new Kit(k.Word, k.Unit, k.Type, 0)).Distinct().ToList(); int i = kits.FindIndex(k => k.Word == g.Word && k.Unit == g.Unit && k.Type == g.Type); if (W.Combo(L("Body"), ref i, kits.ConvertAll(k => L("Body {0}, unit {1}", k.Type, k.Unit))) && i >= 0) { var k = kits[i]; int w = m.Kits.Find(x => x.Word == k.Word && x.Unit == k.Unit && x.Type == k.Type)!.Weapon; Edit(L("Body"), () => { var q = d.Own<GuardObj>(id)!; q.Word = k.Word; q.Unit = k.Unit; q.Type = k.Type; q.Weapon = w; }); }
-            var arms = m.Kits.Where(k => k.Word == g.Word && k.Unit == g.Unit && k.Type == g.Type).Select(k => k.Weapon).Distinct().Order().ToList(); int a = arms.IndexOf(g.Weapon); if (W.Combo(L("Weapon"), ref a, arms.ConvertAll(x => L("Weapon {0}", x)), L("Weapons that stock stages give to this body")) && a >= 0) Edit(L("Weapon"), () => d.Own<GuardObj>(id)!.Weapon = arms[a]);
-            int wn = g.Weapon; if (W.Int(L("Weapon number"), ref wn, 0, 30)) Edit(L("Weapon"), () => d.Own<GuardObj>(id)!.Weapon = wn, key + "w");
+            int game = GameOf(d.Base); var units = Arsenal.Units(game).Append(g.Unit).Distinct().ToList(); int i = units.IndexOf(g.Unit); if (W.Combo(L("Soldier"), ref i, units.ConvertAll(u => Troops.Name(game, u)), L("What the stage does not have comes from your disc")) && i >= 0) Edit(L("Soldier"), () => Dress(d.Own<GuardObj>(id)!, units[i], g.Weapon));
+            var arms = Arsenal.Allowed(game, g.Unit).Append(g.Weapon).Distinct().Order().ToList(); int a = arms.IndexOf(g.Weapon); if (W.Combo(L("Weapon"), ref a, arms.ConvertAll(Arms.Title), L("The weapons that the game gives to this soldier")) && a >= 0) Edit(L("Weapon"), () => d.Own<GuardObj>(id)!.Weapon = arms[a]);
             var rs = d.All<RouteObj>().ToList(); int ri = rs.FindIndex(r => r.R.Name == g.Route); if (W.Combo(L("Route"), ref ri, rs.ConvertAll(r => r.Name)) && ri >= 0) Edit(L("Route"), () => { var q = d.Own<GuardObj>(id)!; q.Route = rs[ri].R.Name; q.Start = 0; Mission.Seat(q, rs[ri].R); });
         }
         if (ChosenRoute() is { } mine) RouteStops(mine, key);

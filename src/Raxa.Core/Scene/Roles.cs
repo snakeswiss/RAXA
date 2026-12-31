@@ -21,6 +21,8 @@ public static class Arms
     public static int Item(int number) => number > 0 && number < Items.Length ? Items[number] : 0;
     /// <summary>Several numbers give the same weapon: the later ones add an ability, so the number stays in the name.</summary>
     public static string Name(int number) => Item(number) is > 0 and var i ? $"{All.First(a => a.item == i).name}  ({number})" : number == 0 ? Tr.T("no weapon") : number.ToString();
+    /// <summary>Name for lists: weapons that appear twice carry their number.</summary>
+    public static string Title(int number) => Plain(number) + (number == Arsenal.WithShield ? " + " + Tr.T("shield") : "") + (Items.Count(i => i == Item(number)) > 1 && number > 0 ? $"  ({number})" : "");
     public static string Plain(int number) => All.FirstOrDefault(a => a.item == Item(number)).name ?? Tr.T("no weapon");
     public static uint Model(int item) => Hashes.TryGetValue(item, out var h) ? h : All.FirstOrDefault(a => a.item == item).model is { Length: > 0 } n ? Hash.Str24(n) : 0;
     public static IEnumerable<uint> Models => All.Select(a => Model(a.item)).Where(h => h != 0);
@@ -57,6 +59,9 @@ public static class Troops
 
     /// <summary>Model of a unit, "" when it is not known. game: 1 = Portable Ops, 2 = Portable Ops Plus.</summary>
     public static string Model(int game, int unit) { var l = game == 1 ? First : Plus; return unit >= 0 && unit < l.Length ? l[unit] : ""; }
+    static readonly string[] Types = ["ene", "fox", "ene_f", "ind", "wor", "wor_f", "mnt", "vip", "gbs_p", "htc_p", "tng_p", "sel_p", "gnm", "rsn_f", "rsn_t_f"];
+    /// <summary>Body number that the scripts give together with a unit.</summary>
+    public static int Type(int game, int unit) => Math.Max(0, Array.IndexOf(Types, Model(game, unit)));
     static readonly int[] Bodies = [20, 24, 27, 30, 33, 36, 39, 50, 53];
     /// <summary>The scripts number all bodies in one row; those of one unit stand together.</summary>
     public static int Look(int body) { int f = Bodies.LastOrDefault(b => b <= body); return f > 0 && body - f < 4 ? body - f : 0; }

@@ -16,7 +16,7 @@ public sealed class Puppet
     }
 
     /// <summary>Unit of the hips' way in the motion files.</summary>
-    public const float Unit = 100;
+    public const float Unit = 128;
 
     static Vector3 Drift(Mtar.Motion m, float t) { if (m.Root.Length < 2) return default; var d = Mtar.At(m.Root, m.Frames) - Mtar.At(m.Root, 0); return new Vector3(d.X, 0, d.Z) * (t / m.Frames); }
 

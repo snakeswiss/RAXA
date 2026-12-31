@@ -199,7 +199,8 @@ sealed partial class App
     // ---------------------------------------------------------------- the user's discs and the real game
     sealed record DiscInfo(string Path, string Id, int Game, string Region, List<string> Stages, string? Error); readonly Dictionary<string, DiscInfo> _discs = [];
     /// <summary>What a disc holds, read once.</summary>
-    DiscInfo Look(string p) { if (_discs.TryGetValue(p, out var i)) return i; try { using var d = new Disc(p); i = new(p, d.Id, d.Game, d.Region, d.Stages(), null); } catch (Exception e) when (Known(e)) { i = new(p, "", 0, "", [], Tr.Why(e)); } return _discs[p] = i; }
+    DiscInfo Look(string p) { lock (_discs) return LookOnce(p); }
+    DiscInfo LookOnce(string p) { if (_discs.TryGetValue(p, out var i)) return i; try { using var d = new Disc(p); i = new(p, d.Id, d.Game, d.Region, d.Stages(), null); } catch (Exception e) when (Known(e)) { i = new(p, "", 0, "", [], Tr.Why(e)); } return _discs[p] = i; }
     List<DiscInfo> Discs(int game) => Set.Discs.Select(Look).Where(d => d.Error == null && (game == 0 || d.Game == game)).ToList();
     void AddDisc(string p) { var d = Look(p); if (d.Error != null) { _discs.Remove(p); Say(d.Error, Grade.Warning); return; } Set.Discs.RemoveAll(q => q == p || Look(q).Id == d.Id); Set.Discs.Add(p); Set.Save(); Say(L("{0} {1} is known now.", d.Game == 2 ? "MPO+" : "MPO", d.Region.ToUpperInvariant()), Grade.Good); }
     void PickDisc(Action? then = null) => Pick(L("Your game disc (ISO or CSO)"), Need.Any, p => { AddDisc(p); then?.Invoke(); }, "", [".iso", ".cso"]);
