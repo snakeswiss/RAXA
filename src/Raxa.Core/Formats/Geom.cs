@@ -47,7 +47,7 @@ public sealed class ColLine { public uint Id; public List<(V3 a, V3 b)> Points =
 /// <summary>Named place: spawn, goal, target, camera.</summary>
 public sealed class ColPlace { public uint Name; public V3 Pos; public int? Yaw; }
 
-public sealed class GeomException(string s) : Exception(s);
+public sealed class GeomException(string s, params object[] a) : MapError(s, a);
 
 /// <summary>Collision file (.geom) of MPO, MPO+, MGS3 and MGO1. docs/FORMATS.md describes it.</summary>
 public sealed partial class Geom

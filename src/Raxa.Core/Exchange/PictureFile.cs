@@ -16,7 +16,7 @@ public static class PictureFile
     public static Picture Read(byte[] b, string name = "")
     {
         Picture p; if (Dxt.IsDds(b)) p = Dxt.Dds(b); else if (b.Length > 3 && b[0] == 10 && b[1] <= 5 && b[2] == 1) p = Kmd.Pcx(b);
-        else { try { var i = ImageResult.FromMemory(b, StbImageSharp.ColorComponents.RedGreenBlueAlpha); p = new(i.Width, i.Height, i.Data); } catch (Exception e) when (e is not OutOfMemoryException) { throw new FormatException("this picture cannot be read: " + e.Message); } }
+        else { try { var i = ImageResult.FromMemory(b, StbImageSharp.ColorComponents.RedGreenBlueAlpha); p = new(i.Width, i.Height, i.Data); } catch (Exception e) when (e is not OutOfMemoryException) { throw new MapError("this picture cannot be read"); } }
         p.Name = name; return p;
     }
 

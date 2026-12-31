@@ -35,7 +35,7 @@ public sealed class StageScript(byte[] data)
         }
         List<Tok>? home = null; int at = 0;
         foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Class == Scenery) { if (home == null || b == home) { home = b; at = i + 1; } if (!keep.Contains(b[i])) { b.RemoveAt(i--); if (b == home) at = i + 1; } }
-        var fresh = want.Where(w => w.record < 0).Select(w => w.p).ToList(); if (fresh.Count == 0) return; if (home == null) throw new FormatException("the script has no scenery command to put a new one beside");
+        var fresh = want.Where(w => w.record < 0).Select(w => w.p).ToList(); if (fresh.Count == 0) return; if (home == null) throw new MapError("this script has no scenery command to put a new one beside");
         home.InsertRange(at, fresh.Select(p => new Tok
         {
             Kind = 0x60, Raw = BitConverter.GetBytes(Gcx.Command)[..3], Args = [Tok.Str(Scenery)],
@@ -70,7 +70,7 @@ public sealed class StageScript(byte[] data)
 
     public void SetCatches(IReadOnlyList<Hold> want)
     {
-        var calls = CatchCalls().ToList(); if (calls.Count == 0) { if (want.Count > 0) throw new FormatException("this script has no railing routine: use a stage of the n01kai kind as the base"); return; }
+        var calls = CatchCalls().ToList(); if (calls.Count == 0) { if (want.Count > 0) throw new MapError("this script has no railing routine: use a stage of the n01kai kind as the base"); return; }
         var proto = calls[^1].block[calls[^1].at]; var home = calls[^1].block; int at = calls[^1].at + 1; var left = want.ToDictionary(w => (w.Zone, w.Line)); var done = new HashSet<(uint, uint)>();
         Tok Make(Hold w) { var t = new Tok { Kind = 0x70, Raw = [.. proto.Raw] }; t.Args = [Tok.Int(w.Kind), Tok.Int(w.Yaw), Tok.Str(w.Zone), Tok.Str(w.Line), Tok.Int(w.Steps), .. proto.Args.Skip(5).Select(a => a.Clone())]; return t; }
         var dead = new List<Tok>();
@@ -97,14 +97,14 @@ public sealed class StageScript(byte[] data)
     (List<Tok>, int) After(int proc)
     {
         foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Kind == 0x70 && b[i].Call == proc && b[i].Args.Count <= 1) return (b, i + 1);
-        throw new FormatException("this script has no place for ladders");
+        throw new MapError("this script has no ladder routine");
     }
 
     public void SetLadders(IReadOnlyList<Rung> want, IReadOnlyList<V3> marks)
     {
         int p = LadderProc(); if (!Ladders().SequenceEqual(want))
         {
-            if (p == 0) throw new FormatException("this script has no ladder routine"); if (want.Count > MaxLadders) throw new FormatException($"the game takes {MaxLadders} ladders");
+            if (p == 0) throw new MapError("this script has no ladder routine"); if (want.Count > MaxLadders) throw new MapError("the game takes {0} ladders", MaxLadders);
             List<Tok>? home = null; int at = 0;
             foreach (var b in G.Blocks().ToList()) for (int i = 0; i < b.Count; i++) if (b[i].Kind == 0x70 && b[i].Call == p && b[i].Args.Count >= 8) { if (home == null) { home = b; at = i; } b.RemoveAt(i--); }
             if (home == null) (home, at) = After(p - 1);
@@ -115,7 +115,7 @@ public sealed class StageScript(byte[] data)
                 Args = [new Tok { Kind = 0xD, Raw = [0xD, (byte)w.Key, (byte)(w.Key >> 8), (byte)(w.Key >> 16), (byte)(w.Key >> 24)] }, Tok.Str(w.Foot), Tok.Str(w.Top), Tok.Int((int)Math.Round(w.Base.X)), Tok.Int((int)Math.Round(w.Base.Y)), Tok.Int((int)Math.Round(w.Base.Z)), Tok.Int(w.Height), Yaw(w.Yaw), Tok.End],
             }));
         }
-        if (Marks().SequenceEqual(marks)) return; if (marks.Count > MaxMarks) throw new FormatException($"the mini map takes {MaxMarks} ladder marks");
+        if (Marks().SequenceEqual(marks)) return; if (marks.Count > MaxMarks) throw new MapError("the mini map takes {0} ladder marks", MaxMarks);
         List<Tok>? mh = null; int ma = 0; foreach (var b in G.Blocks().ToList()) for (int i = 0; i < b.Count; i++) if (b[i].Class == MarkCmd) { if (mh == null) { mh = b; ma = i; } b.RemoveAt(i--); }
         if (mh == null) { int mp = 0; foreach (var b in G.Body) if (b.Kind == 0x80 && b.Args.Any(t => t.Class == MapCmd)) mp = G.ProcOf(b); if (mp == 0) return; (mh, ma) = After(mp); }
         mh.InsertRange(ma, marks.Select(m => new Tok { Kind = 0x60, Raw = BitConverter.GetBytes(Gcx.Command)[..3], Args = [Tok.Str(MarkCmd)], Opts = [Tok.Option('p', (int)Math.Round(m.X), (int)Math.Round(m.Y), (int)Math.Round(m.Z)), Tok.End] }));

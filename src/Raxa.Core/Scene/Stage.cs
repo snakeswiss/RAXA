@@ -28,7 +28,7 @@ public sealed class Stage
         if (Files.TryGetValue("cache.dar", out var d)) { try { Dar = Formats.Dar.Read(d, out _tail); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { Encrypted("cache.dar", e); } }
         if (Files.TryGetValue("cache.qar", out var q)) { try { Qar = Formats.Qar.Read(q); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { Encrypted("cache.qar", e); } }
     }
-    static void Encrypted(string n, Exception e) => throw new FormatException($"{n}: {e.Message}. A file straight from the game disc can be packed or encrypted: extract it first.");
+    static void Encrypted(string n, Exception e) => throw new MapError("{0} cannot be opened. A file straight from the game disc can be packed or encrypted: extract it first.", n);
 
     /// <summary>Every file of the stage with its contents, archives opened.</summary>
     public IEnumerable<(string name, byte[] data)> All()

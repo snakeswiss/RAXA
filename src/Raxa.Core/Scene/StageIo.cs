@@ -13,17 +13,17 @@ public static class StageIo
 
     public static MapDoc Load(Stage st, List<string> notes)
     {
-        var d = new MapDoc { Base = st, Title = st.Name }; bool Try(string what, Action a) { try { a(); return true; } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or InvalidDataException or OverflowException or GeomException) { notes.Add($"{what}: {e.Message}"); return false; } }
+        var d = new MapDoc { Base = st, Title = st.Name }; bool Try(string what, Action a) { try { a(); return true; } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or InvalidDataException or OverflowException) { notes.Add($"{what}: {Tr.Why(e)}"); return false; } }
         foreach (var (n, b) in st.All()) if (n.EndsWith(".txp")) Try(n, () => { foreach (var (c, p) in Txp.Read(b)) d.Textures.TryAdd(c, new TexEntry { Code = c, Pic = p, Name = c.ToString("x6"), File = n, Colors = Colours(p) }); });
         if (st.LevelName is { } lv) Try(lv, () => { var m = new Mdp(st.Get(lv)!); d.Load(new MeshObj { Name = LevelKey, Mesh = m.Faces, Role = Role.Level, Original = true, Collide = ColMode.None, Model = lv[..^4] }); });
         if (st.LightName is { } lt) Try(lt, () => { var s = LightSet.Read(st.Get(lt)!); d.Sun = new LightSet { SunDir = s.SunDir, Sun = s.Sun, Ambient = s.Ambient }; int k = 0; foreach (var l in s.Lights) d.Load(new LightObj { L = l, Name = $"{l.Kind} {++k}" }); });
-        StageScript? sc = null; foreach (var n in st.Scripts) if (Try(n, () => { var x = new StageScript(st.Files[n]); if (x.G.ReadOnly) throw new FormatException("only a part of it can be read"); sc = x; })) break;
+        StageScript? sc = null; foreach (var n in st.Scripts) if (Try(n, () => { var x = new StageScript(st.Files[n]); if (x.G.ReadOnly) throw new MapError("only a part of this script can be read"); sc = x; })) break;
         if (sc != null)
         {
             Try("look", () => d.Look = sc.ReadLook()); int r = -1; var models = st.All().Where(f => f.name.EndsWith(".mdp")).GroupBy(f => Hash.Str24(f.name[..^4])).ToDictionary(g => g.Key, g => g.First()); var cache = new Dictionary<uint, Soup>();
             foreach (var p in sc.Props())
             {
-                r++; if (!models.TryGetValue(p.Model, out var f)) { notes.Add($"scenery {r}: model {p.Model:x6} is not in the stage"); d.Load(new MeshObj { Name = p.Model.ToString("x6"), Role = p.Sky ? Role.Sky : Role.Prop, Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale }); continue; }
+                r++; if (!models.TryGetValue(p.Model, out var f)) { notes.Add(Tr.T("scenery: model {0} is not in the stage", p.Model.ToString("x6"))); d.Load(new MeshObj { Name = p.Model.ToString("x6"), Role = p.Sky ? Role.Sky : Role.Prop, Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale }); continue; }
                 Try(f.name, () => { if (!cache.TryGetValue(p.Model, out var s)) cache[p.Model] = s = new Mdp(f.data).Faces; d.Load(new MeshObj { Name = f.name[..^4], Mesh = s, Role = p.Sky ? Role.Sky : Role.Prop, Model = f.name[..^4], Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale }); });
             }
         }
@@ -97,7 +97,7 @@ public static class StageIo
     {
         var st = d.Base?.Copy() ?? new Stage { Name = d.Title }; bool fresh = d.Base == null; var dirty = fresh ? (Part)0xFF : d.Dirty; var used = new HashSet<uint>(); foreach (var m in d.All<MeshObj>()) if (m.Role == Role.Level) for (int t = 0; t < m.Mesh.Count; t++) used.Add(m.Mesh.Tex[t]);
         string level = st.LevelName ?? "level_ground01.mdp"; uint nameHash = st.Get(level) is { } old ? new Mdp(old).NameHash : Hash.Str24("level_ground01"); bool model = (dirty & Part.Model) != 0;
-        if (model) { var s = d.LevelSoup(); if (s.Count == 0) throw new FormatException("the map has no level faces"); var r = MdpWriter.Write(s, nameHash, opt.Level); st.Put(level, r.Mdp); st.Put(level + "b", r.Mdpb); notes.Add($"{level}: {s.Count} faces, {r.Meshes} meshes, {r.Strips} strips, {r.Mdp.Length + r.Mdpb.Length} bytes"); }
+        if (model) { var s = d.LevelSoup(); if (s.Count == 0) throw new MapError("the map has no level model yet"); var r = MdpWriter.Write(s, nameHash, opt.Level); st.Put(level, r.Mdp); st.Put(level + "b", r.Mdpb); notes.Add(level + ": " + Tr.T("{0} faces, {1} meshes, {2} strips, {3} bytes", s.Count, r.Meshes, r.Strips, r.Mdp.Length + r.Mdpb.Length)); }
         if (model || (dirty & Part.Textures) != 0)
         {
             string home = st.TexturesOf(nameHash) ?? "level_ground01.txp"; var files = d.Textures.Values.Where(t => t.Changed && t.File != null).Select(t => t.File!).ToHashSet(); var have = d.Textures.Values.Where(t => t.File == home).Select(t => t.Code).ToHashSet();
@@ -106,18 +106,18 @@ public static class StageIo
             {
                 var l = d.Textures.Values.Where(t => t.File == f || f == home && used.Contains(t.Code) && (t.File == null || t.File != f)).Where(t => f != home || !model || used.Contains(t.Code)).OrderBy(t => t.Code).ToList(); if (l.Count == 0) continue;
                 var data = Txp.Write(l.Select(t => { int bpp = t.Colors > 16 ? 8 : 4; bool ok = BitOperations.IsPow2(t.Pic.W) && BitOperations.IsPow2(t.Pic.H) && t.Pic.W >= (bpp == 4 ? 32 : 16) && t.Pic.H >= 8 && Math.Max(t.Pic.W, t.Pic.H) <= 512; var (w, h) = ok ? (t.Pic.W, t.Pic.H) : Txp.Fit(t.Pic.W, t.Pic.H, Math.Clamp(Math.Max(t.Pic.W, t.Pic.H), 32, 256), bpp); var p = t.Pic.Resized(w, h); p.Tiles = t.Pic.Tiles; return new Txp.Item(t.Code, p, bpp); }).ToList());
-                st.Put(f, data); notes.Add($"{f}: {l.Count} pictures, {data.Length} bytes");
+                st.Put(f, data); notes.Add(f + ": " + Tr.T("{0} pictures, {1} bytes", l.Count, data.Length));
             }
         }
-        if ((dirty & Part.Light) != 0) { string n = st.LightName ?? "level_d.lt2"; var b = d.Lights().Write(); st.Put(n, b); notes.Add($"{n}: {d.All<LightObj>().Count()} lights, {b.Length} bytes"); }
+        if ((dirty & Part.Light) != 0) { string n = st.LightName ?? "level_d.lt2"; var b = d.Lights().Write(); st.Put(n, b); notes.Add(n + ": " + Tr.T("{0} lights, {1} bytes", d.All<LightObj>().Count(), b.Length)); }
         if ((dirty & Part.Collision) != 0) { string n = st.GeomName ?? "n01kai.geom"; var b = BuildGeom(d, opt.Collision); st.Put(n, b); notes.Add($"{n}: {opt.Collision.Log[^1]}"); }
-        else if ((dirty & Part.Places) != 0 && st.GeomName is { } g) { st.Put(g, new Geom(st.Files[g]).WithPlaces(d.All<PlaceObj>().Select(p => p.P).ToList())); notes.Add($"{g}: places moved"); }
+        else if ((dirty & Part.Places) != 0 && st.GeomName is { } g) { st.Put(g, new Geom(st.Files[g]).WithPlaces(d.All<PlaceObj>().Select(p => p.P).ToList())); notes.Add(g + ": " + Tr.T("places moved")); }
         if (!fresh && ((dirty & (Part.Script | Part.Look)) != 0 || d.Texts.Count > 0))
         {
             Look? was = null;
             foreach (var n in st.Scripts)
             {
-                StageScript s; try { s = new StageScript(st.Files[n]); if (s.G.ReadOnly) throw new FormatException("this kind of script can only be read"); } catch (FormatException e) { notes.Add($"{n}: not changed, {e.Message}"); continue; }
+                StageScript s; try { s = new StageScript(st.Files[n]); if (s.G.ReadOnly) throw new MapError("only a part of this script can be read"); } catch (FormatException e) { notes.Add(n + ": " + Tr.Why(e)); continue; }
                 if (d.Texts.TryGetValue(n, out var text)) { s.G.Apply(text); s = new StageScript(s.G.Write()); }
                 if ((dirty & Part.Script) != 0)
                 {
@@ -126,13 +126,13 @@ public static class StageIo
                     var lad = d.All<LadderObj>().ToList(); if (s.CanLadder || lad.Count > 0) s.SetLadders(lad.Select(l => new StageScript.Rung(l.Key, l.FootZone, l.TopZone, l.Base, l.Height, l.Turn16)).ToList(), lad.Any(l => l.OldFoot == null) || lad.Count == 0 ? lad.Where(l => l.OnMap).Take(StageScript.MaxMarks).Select(l => l.Base).ToList() : s.Marks());
                 }
                 if ((dirty & Part.Look) != 0) s.WriteLook(was ?? s.ReadLook(), d.Look);
-                var b = s.G.Write(); if (!b.AsSpan().SequenceEqual(st.Files[n])) { st.Put(n, b); notes.Add($"{n}: {b.Length} bytes"); }
+                var b = s.G.Write(); if (!b.AsSpan().SequenceEqual(st.Files[n])) { st.Put(n, b); notes.Add(n + ": " + Tr.T("{0} bytes", b.Length)); }
             }
         }
         foreach (var m in d.All<MeshObj>().Where(m => m.Role is Role.Prop or Role.Sky && m.Model != null && m.Mesh.Count > 0 && !st.Has(m.Model + ".mdp")).GroupBy(m => m.Model).Select(g => g.First()))
         {
             var r = MdpWriter.Write(m.Mesh, Hash.Str24(m.Model!)); st.Put(m.Model + ".mdp", r.Mdp); st.Put(m.Model + ".mdpb", r.Mdpb); var codes = Enumerable.Range(0, m.Mesh.Count).Select(t => m.Mesh.Tex[t]).Distinct().Where(d.Textures.ContainsKey).ToList();
-            if (codes.Count > 0) st.Put(m.Model + ".txp", Txp.Write(codes.Select(c => { var t = d.Textures[c]; int bpp = t.Colors > 16 ? 8 : 4; var (w, h) = Txp.Fit(t.Pic.W, t.Pic.H, 128, bpp); return new Txp.Item(c, t.Pic.Resized(w, h), bpp); }).ToList())); notes.Add($"{m.Model}.mdp: {m.Mesh.Count} faces");
+            if (codes.Count > 0) st.Put(m.Model + ".txp", Txp.Write(codes.Select(c => { var t = d.Textures[c]; int bpp = t.Colors > 16 ? 8 : 4; var (w, h) = Txp.Fit(t.Pic.W, t.Pic.H, 128, bpp); return new Txp.Item(c, t.Pic.Resized(w, h), bpp); }).ToList())); notes.Add(m.Model + ".mdp: " + Tr.T("{0} faces", m.Mesh.Count));
         }
         return st;
     }
@@ -141,7 +141,7 @@ public static class StageIo
     /// <summary>Saves into a folder; the document then stands on the new files.</summary>
     public static List<string> Save(MapDoc d, string dir, SaveOptions? opt = null)
     {
-        var notes = new List<string>(); var st = Apply(d, opt ?? new(), notes); var files = st.Save(dir); foreach (var f in files) notes.Add("written: " + f);
+        var notes = new List<string>(); var st = Apply(d, opt ?? new(), notes); var files = st.Save(dir); foreach (var f in files) notes.Add(Tr.T("written: {0}", f));
         return notes;
     }
 

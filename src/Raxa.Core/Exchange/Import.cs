@@ -66,7 +66,7 @@ public sealed class Imported
                     case ".txp": foreach (var (c, p) in Txp.Read(d)) AddPicture(c, p, c.ToString("x6")); break;
                     case ".tri": foreach (var (c, p) in Tri.Read(d)) AddPicture(c, p, c.ToString("x6")); break;
                     case ".pcx": { var nm = Path.GetFileNameWithoutExtension(n); var p = PictureFile.Read(d, nm); uint c = Hash.Str24(nm); AddPicture(c, p, nm); by16[Kmd.NameHash(nm)] = c; break; }
-                    case ".dlz": if (Mgs4.IsSegs(d)) blobs.AddRange(Mgs4.Dld(Mgs4.Unpack(d), d[0] == 's')); else throw new FormatException("still encrypted: decrypt the stage first (Haven can do it)"); break;
+                    case ".dlz": if (Mgs4.IsSegs(d)) blobs.AddRange(Mgs4.Dld(Mgs4.Unpack(d), d[0] == 's')); else throw new MapError("still encrypted: decrypt the stage first"); break;
                     case ".dld": blobs.AddRange(Mgs4.Dld(d, d.Length > 0x20 && new Bin(d, true).I32(16) is > 0 and < 1 << 27)); break;
                     case ".txn": lists.Add((n, d)); break;
                 }
@@ -81,7 +81,7 @@ public sealed class Imported
                 if (Mdp.Is(d)) s = new Mdp(d).Faces; else if (Ps2Model.IsMdl(d)) s = Ps2Model.Mdl(d); else if (Mgs4.IsMdn(d)) s = Mgs4.Mdn(d); else if (x == ".kms" && Ps2Model.IsKms(d)) s = Ps2Model.Kms(d); else if (x == ".rcm" && Ps2Model.IsRcm(d)) s = Ps2Model.Rcm(d);
                 else if (x == ".kmd" && Kmd.Is(d)) { s = Kmd.Read(d); for (int t = 0; t < s.Count; t++) if (by16.TryGetValue(s.Tex[t], out var c)) s.Tex[t] = c; }
                 else if (Geom.Is(d)) { var g = new Geom(d); foreach (var f in g.Faces) Collision.Add((Path.GetFileNameWithoutExtension(n), f)); Zones.AddRange(g.Zones); if (Sounds.Count == 0) Sounds = [.. g.Sounds]; }
-                else if (x == ".lt2") Lights ??= LightSet.Read(d); else if (GameEndings.Contains(x) && x is ".mdn" or ".mdl" or ".kms" or ".kmd" or ".geom" or ".mdp") throw new FormatException("this file is encrypted or of another kind");
+                else if (x == ".lt2") Lights ??= LightSet.Read(d); else if (GameEndings.Contains(x) && x is ".mdn" or ".mdl" or ".kms" or ".kmd" or ".geom" or ".mdp") throw new MapError("still encrypted, or of a kind that RAXA does not know");
                 if (s is { Count: > 0 }) Models.Add(new Model { Name = Path.GetFileNameWithoutExtension(n), Mesh = s });
             });
         if (Models.Count > 1) { int top = Models.Max(m => m.Mesh.Count); foreach (var m in Models) m.Take = m.Mesh.Count * 20 >= top || Models.Count < 6; }
@@ -95,10 +95,10 @@ public sealed class Imported
     {
         foreach (var f in Ext(n) == ".qar" ? new Func<List<Member>>[] { () => Qar.Read(d), () => Qar.Read(d, true) } : [() => Dar.Read(d, out _), () => Dar.Read(d, out _, true), () => PcDar.Read(d)])
             try { var l = f(); if (l.Count > 0) return l; } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { }
-        Notes.Add($"{n}: this archive cannot be opened, it may still be encrypted"); return null;
+        Notes.Add(n + ": " + Tr.T("still encrypted, or of a kind that RAXA does not know")); return null;
     }
 
-    void Try(string n, Action a) { try { a(); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or InvalidDataException or OverflowException) { Notes.Add($"{n}: {e.Message}"); } }
+    void Try(string n, Action a) { try { a(); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or InvalidDataException or OverflowException) { Notes.Add(n + ": " + Tr.Why(e)); } }
 
     // ---------------------------------------------------------------- Blender, FBX, glTF ...
     /// <summary>The Blender program on this computer, or null.</summary>
@@ -112,13 +112,13 @@ public sealed class Imported
 
     void Blend(string path, string? blender)
     {
-        blender ??= FindBlender(); if (blender == null) throw new FormatException("a .blend file needs Blender on this computer. Install it, choose blender in the settings, or export a .glb from Blender (File, Export, glTF 2.0) and open that");
+        blender ??= FindBlender(); if (blender == null) throw new MapError("A .blend file needs Blender on this computer. Install it or choose it in the settings, or export a .glb from Blender (File, Export, glTF 2.0) and open that.");
         var tmp = Path.Combine(Path.GetTempPath(), $"raxa_{Guid.NewGuid():N}.glb"); var py = "import bpy,sys\nbpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB', export_apply=True)\n"; var script = tmp + ".py"; File.WriteAllText(script, py);
         try
         {
             var i = new ProcessStartInfo(blender) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true }; foreach (var a in new[] { "--background", "--factory-startup", path, "--python-exit-code", "3", "--python", script, "--", tmp }) i.ArgumentList.Add(a);
-            using var p = Process.Start(i)!; var log = p.StandardOutput.ReadToEndAsync(); var err = p.StandardError.ReadToEndAsync(); if (!p.WaitForExit(300000)) { p.Kill(true); throw new FormatException("Blender took too long"); }
-            if (!File.Exists(tmp)) throw new FormatException("Blender could not export the file: " + (err.Result + log.Result).Trim().Split('\n').LastOrDefault()); Scene(tmp);
+            using var p = Process.Start(i)!; var log = p.StandardOutput.ReadToEndAsync(); var err = p.StandardError.ReadToEndAsync(); if (!p.WaitForExit(300000)) { p.Kill(true); throw new MapError("Blender took too long"); }
+            if (!File.Exists(tmp)) throw new MapError("Blender could not export the file: {0}", (err.Result + log.Result).Trim().Split('\n').LastOrDefault() ?? ""); Scene(tmp);
         }
         finally { File.Delete(tmp); File.Delete(script); }
     }
@@ -129,14 +129,14 @@ public sealed class Imported
         var props = ai.CreatePropertyStore(); ai.SetImportPropertyInteger(props, "AI_CONFIG_PP_SBP_REMOVE", 3); ai.SetImportPropertyInteger(props, "AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS", 0);
         var s = ai.ImportFileExWithProperties(path, (uint)(PostProcessSteps.Triangulate | PostProcessSteps.SortByPrimitiveType | PostProcessSteps.GenerateSmoothNormals), null, props); ai.ReleasePropertyStore(props);
         if (s != null && x == ".fbx" && s->MMetaData != null) for (uint i = 0; i < s->MMetaData->MNumProperties; i++) if (s->MMetaData->MKeys[i].AsString == "UnitScaleFactor") { var v = s->MMetaData->MValues[i]; double f = v.MType == MetadataType.Float ? *(float*)v.MData : v.MType == MetadataType.Double ? *(double*)v.MData : 0; if (f > 1e-6) Scale = 10 * f; }
-        if (s == null || s->MRootNode == null) { var m = ai.GetErrorStringS(); if (s != null) ai.ReleaseImport(s); throw new FormatException(string.IsNullOrEmpty(m) ? "the file cannot be read" : m); }
+        if (s == null || s->MRootNode == null) { if (s != null) ai.ReleaseImport(s); throw new MapError("this file is damaged or of a kind that RAXA does not know"); }
         try
         {
             var dir = Path.GetDirectoryName(Path.GetFullPath(path))!; var codes = new uint[s->MNumMaterials]; var modes = new Draw[codes.Length]; var names = new string[codes.Length]; var alpha = new float[codes.Length];
             for (int i = 0; i < codes.Length; i++) Material(ai, s, s->MMaterials[i], dir, i, out codes[i], out modes[i], out names[i], out alpha[i]); Node(s, s->MRootNode, Matrix4x4.Identity, codes, modes, names);
         }
         finally { ai.ReleaseImport(s); }
-        if (Models.Count == 0 && Collision.Count == 0 && Zones.Count == 0) throw new FormatException("there is no model in the file");
+        if (Models.Count == 0 && Collision.Count == 0 && Zones.Count == 0) throw new MapError("there is no model in this file");
     }
 
     unsafe void Material(Assimp ai, Silk.NET.Assimp.Scene* s, Material* m, string dir, int index, out uint code, out Draw mode, out string name, out float alpha)
@@ -155,9 +155,9 @@ public sealed class Imported
                     if (e->MHeight == 0) p = PictureFile.Read(new ReadOnlySpan<byte>(e->PcData, (int)e->MWidth).ToArray()); else { var px = new byte[4 * e->MWidth * e->MHeight]; for (int i = 0; i < px.Length / 4; i++) { var c = e->PcData[i]; px[4 * i] = c.R; px[4 * i + 1] = c.G; px[4 * i + 2] = c.B; px[4 * i + 3] = c.A; } p = new((int)e->MWidth, (int)e->MHeight, px); }
                     var fn = Path.GetFileNameWithoutExtension(e->MFilename.AsString); if (plus < 0 && fn.Length > 0 && !name.StartsWith('x')) pn = fn;
                 }
-                else { var f = file.Replace('\\', '/'); var hit = new[] { Path.Combine(dir, f), f, Path.Combine(dir, Path.GetFileName(f)), Path.Combine(dir, "textures", Path.GetFileName(f)) }.FirstOrDefault(File.Exists); if (hit == null) Notes.Add($"{name}: picture {Path.GetFileName(f)} was not found"); else { p = PictureFile.Read(hit); if (plus < 0 && !name.StartsWith('x')) pn = Path.GetFileNameWithoutExtension(hit); } }
+                else { var f = file.Replace('\\', '/'); var hit = new[] { Path.Combine(dir, f), f, Path.Combine(dir, Path.GetFileName(f)), Path.Combine(dir, "textures", Path.GetFileName(f)) }.FirstOrDefault(File.Exists); if (hit == null) Notes.Add(Tr.T("{0}: the picture {1} was not found", name, Path.GetFileName(f))); else { p = PictureFile.Read(hit); if (plus < 0 && !name.StartsWith('x')) pn = Path.GetFileNameWithoutExtension(hit); } }
             }
-            catch (FormatException ex) { Notes.Add($"{name}: {ex.Message}"); }
+            catch (FormatException ex) { Notes.Add(name + ": " + Tr.Why(ex)); }
         }
         if (p == null)
         {

@@ -19,6 +19,6 @@ static class ModelLibrary
         if (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") is string s) dirs.AddRange(s.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
         foreach (var n in names) foreach (var d in dirs) { var p = Path.Combine(d, n); if (System.IO.File.Exists(p) && NativeLibrary.TryLoad(p, out var h)) return new Assimp(new LamdaNativeContext(x => NativeLibrary.TryGetExport(h, x, out var a) ? a : 0)); }
         foreach (var n in names) if (NativeLibrary.TryLoad(n, out var h)) return new Assimp(new LamdaNativeContext(x => NativeLibrary.TryGetExport(h, x, out var a) ? a : 0));
-        throw new FormatException("the model library (Assimp) is missing: unpack the whole RAXA archive again");
+        throw new MapError("the model library (Assimp) is missing: unpack the whole RAXA archive again");
     }
 }
