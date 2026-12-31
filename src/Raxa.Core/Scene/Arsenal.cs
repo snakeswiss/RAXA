@@ -14,12 +14,19 @@ public static class Arsenal
     /// <summary>The weapon number with a shield in the other hand.</summary>
     public const int WithShield = 7;
 
-    /// <summary>Opens a stage of the user's disc of a game (1 or 2), or null when there is none.</summary>
-    public static Func<int, string, Stage?>? Source { get; set; }
+    /// <summary>Opens a stage of the user's disc of a game (1 or 2) and a region ("" = any), or null when there is none.</summary>
+    public static Func<int, string, string, Stage?>? Source { get; set; }
 
     /// <summary>A stage that has each body.</summary>
     static readonly Dictionary<string, string> FirstBodies = new() { ["ene"] = "st01", ["ene_f"] = "st05", ["fox"] = "st06", ["ind"] = "st01", ["mnt"] = "st10", ["vip"] = "st1502", ["wor"] = "st08", ["wor_f"] = "st09" };
     static readonly Dictionary<string, string> PlusBodies = new() { ["ene"] = "trneko0200", ["ene_f"] = "trneko0301", ["fox"] = "trneko0100", ["gbs_p"] = "trneko0202", ["gnm"] = "trneko0802", ["htc_p"] = "trneko0101", ["ind"] = "trneko0103", ["mnt"] = "trneko0100", ["rsn_f"] = "trneko0102", ["rsn_t_f"] = "trneko0302", ["sel_p"] = "trneko0503", ["tng_p"] = "trneko0104", ["vip"] = "trneko0500", ["wor"] = "trneko0800", ["wor_f"] = "trneko0900" };
+
+    /// <summary>Every stage that bodies or motions are taken from.</summary>
+    public static IEnumerable<string> Stages(int game) => (game == 1 ? First : Plus).Concat((game == 1 ? FirstBodies : PlusBodies).Values).Distinct();
+    /// <summary>Only the bodies and motions of a stage: what the program keeps in memory.</summary>
+    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.Contains("_def") || f.name.Contains("_lod")));
+    /// <summary>Units to choose from: one for each body.</summary>
+    public static IEnumerable<int> Units(int game) => Enumerable.Range(0, 32).Where(u => Troops.Model(game, u).Length > 0).GroupBy(u => Troops.Model(game, u)).Select(g => g.First()).Where(u => (game == 1 ? FirstBodies : PlusBodies).ContainsKey(Troops.Model(game, u)));
 
     /// <summary>Weapon numbers a unit can have, by the lists that every script of the games holds.</summary>
     public static int[] Allowed(int game, int unit) => (game, unit) switch
@@ -40,7 +47,7 @@ public static class Arsenal
         var open = Strange(st, game, units); if (Source == null) return open;
         foreach (var n in open)
         {
-            if (!(game == 1 ? FirstBodies : PlusBodies).TryGetValue(n, out var at) || Source(game, at) is not { } from || !from.Has(n + "_def.mdp")) continue; int size = 0;
+            if (!(game == 1 ? FirstBodies : PlusBodies).TryGetValue(n, out var at) || Source(game, "", at) is not { } from || !from.Has(n + "_def.mdp")) continue; int size = 0;
             foreach (var f in new[] { "_def.mdp", "_def.mdpb", "_def_bc.txp", "_lod.mdp", "_lod.mdpb", "_lod.txp" }) if (from.Get(n + f) is { } b) { if (st.Has(n + f)) continue; st.Put(n + f, b); size += b.Length; }
             notes.Add(Tr.T("Body {0} added, {1} bytes", n, size));
         }
@@ -60,26 +67,35 @@ public static class Arsenal
     }
 
     static (int from, int to)[] Of(int number) => number == WithShield ? Shield : Arms.Item(number) switch { 3 => Revolver, 4 or 5 => Short, 9 or 10 => Pump, 12 or 13 => Long, 14 => Rocket, 18 => Launcher, _ => [] };
-    static IEnumerable<int> Slots(int number, int count) => Of(number).SelectMany(r => Enumerable.Range(r.from, r.to - r.from + 1)).Where(i => i < count);
+    /// <summary>The European Portable Ops Plus numbers its motions differently and has some fewer.</summary>
+    const int European = 409;
+    static IEnumerable<int> Slots(int number, int count) => Of(number).SelectMany(r => Enumerable.Range(r.from, r.to - r.from + 1)).Select(i => count != European ? i : i < 412 ? i - 36 : i >= 434 ? i - 58 : -1).Where(i => i >= 0 && i < count);
+    static List<int> Lacks(byte[] mtar, IEnumerable<int> numbers) { var m = new Mtar(mtar); return numbers.Distinct().Where(n => Slots(n, m.Count).Any(i => m.NameOf(i) == 0)).Order().ToList(); }
+    static string Layout(byte[] mtar) => new Mtar(mtar).Count == European ? "eu" : "";
 
     /// <summary>Weapon numbers of soldiers whose motions the stage does not have. In the game such a soldier stands with his arms out.</summary>
     public static List<int> Missing(Stage st, IEnumerable<int> numbers)
     {
-        if (st.Get("enemy.mtar") is not { } b) return []; var m = new Mtar(b); return numbers.Distinct().Where(n => Slots(n, m.Count).Any(i => m.NameOf(i) == 0)).Order().ToList();
+        var l = numbers.Distinct().ToList(); var o = st.Get("enemy.mtar") is { } b ? Lacks(b, l) : []; foreach (var f in st.Local.Values) if (f.TryGetValue("enemy.mtar", out var m)) o.AddRange(Lacks(m, l)); return o.Distinct().Order().ToList();
     }
 
     /// <summary>Adds the motions from other stages of the disc. Returns the weapons that still lack them.</summary>
-    public static List<int> Fill(Stage st, int game, IEnumerable<int> numbers, List<string> notes)
+    public static List<int> Fill(Stage st, int game, IReadOnlyCollection<int> numbers, List<string> notes)
     {
-        var open = Missing(st, numbers); if (open.Count == 0 || Source == null) return open;
-        byte[] a = st.Get("enemy.mtar")!, e = st.Get("enemy.mtsq") ?? []; int before = a.Length + e.Length; var m = new Mtar(a); var want = open.SelectMany(n => Slots(n, m.Count)).Distinct().Where(i => m.NameOf(i) == 0).Order().ToList();
+        if (st.Get("enemy.mtar") is not { } a) return []; if (More(a, st.Get("enemy.mtsq"), game, numbers, out var x, out var e) is > 0 and var n) { var had = Lacks(a, numbers).Except(Lacks(x, numbers)).Select(Arms.Plain).Distinct(); st.Put("enemy.mtar", x); if (e != null) st.Put("enemy.mtsq", e); notes.Add(Tr.T("Motions for {0} added, {1} bytes", string.Join(", ", had), n)); }
+        foreach (var r in st.Local.Keys.ToList()) if (st.Local[r].TryGetValue("enemy.mtar", out var m) && More(m, st.Local[r].GetValueOrDefault("enemy.mtsq"), game, numbers, out x, out e) > 0) { st.PutLocal(r, "enemy.mtar", x); if (e != null) st.PutLocal(r, "enemy.mtsq", e); }
+        return Missing(st, numbers);
+    }
+
+    static int More(byte[] mtar, byte[]? events, int game, IEnumerable<int> numbers, out byte[] a, out byte[]? e)
+    {
+        a = mtar; e = events; var m = new Mtar(a); var want = Lacks(a, numbers).SelectMany(n => Slots(n, m.Count)).Distinct().Where(i => m.NameOf(i) == 0).ToList(); if (want.Count == 0 || Source == null) return 0;
         foreach (var name in game == 1 ? First : Plus)
         {
-            if (want.Count == 0) break; if (Source(game, name) is not { } from || from.Get("enemy.mtar") is not { } b) continue; var o = new Mtar(b); if (o.Count != m.Count || !o.Joints.SequenceEqual(m.Joints)) continue;
-            var take = want.Where(i => o.NameOf(i) != 0).ToHashSet(); if (take.Count == 0) continue; a = Mtar.Merge(a, b, take); if (e.Length > 0 && from.Get("enemy.mtsq") is { } q) e = Mtar.MergeEvents(e, q, take); want.RemoveAll(take.Contains);
+            if (want.Count == 0) break; if (Source(game, Layout(mtar), name) is not { } from || from.Get("enemy.mtar") is not { } b) continue; var o = new Mtar(b); if (o.Count != m.Count || !o.Joints.SequenceEqual(m.Joints)) continue;
+            var take = want.Where(i => o.NameOf(i) != 0).ToHashSet(); if (take.Count == 0) continue; a = Mtar.Merge(a, b, take); if (e != null && from.Get("enemy.mtsq") is { } q) e = Mtar.MergeEvents(e, q, take); want.RemoveAll(take.Contains);
         }
-        if (a.Length + e.Length != before) { st.Put("enemy.mtar", a); if (e.Length > 0) st.Put("enemy.mtsq", e); notes.Add(Tr.T("Motions for {0} added, {1} bytes", string.Join(", ", open.Except(Missing(st, open)).Select(Arms.Plain).Distinct()), a.Length + e.Length - before)); }
-        return Missing(st, open);
+        return a.Length + (e?.Length ?? 0) - mtar.Length - (events?.Length ?? 0);
     }
 
     const uint Loader = 0x44C809, LoaderName = 0xB38176;

@@ -42,8 +42,8 @@ public static class Exporter
         foreach (var (label, st) in o.Others) { notes.Add(label + ":"); One(StageIo.Apply(d, new StageIo.SaveOptions(), notes, st), Path.Combine(dir, label)); } return made;
     }
 
-    /// <summary>In the order of data.cnf, which names what the game loads.</summary>
-    static List<KeyValuePair<string, byte[]>> Order(Dictionary<string, byte[]> f)
+    /// <summary>In the order of data.cnf: the game reads the archive in one go, in another order it waits forever.</summary>
+    public static List<KeyValuePair<string, byte[]>> Order(IReadOnlyDictionary<string, byte[]> f)
     {
         var cnf = f.TryGetValue("data.cnf", out var c) ? System.Text.Encoding.Latin1.GetString(c).Split('\n').Select(l => l.Trim().TrimStart('@', '?', '.')).ToList() : []; return f.OrderBy(x => x.Key == "data.cnf" ? -1 : cnf.IndexOf(x.Key) is var i && i < 0 ? 999 : i).ThenBy(x => x.Key, StringComparer.Ordinal).ToList();
     }

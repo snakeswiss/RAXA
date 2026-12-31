@@ -61,7 +61,7 @@ public static class ProjectFile
             for (int i = 0; i < s.All.Count; i++) Put($"models/{i}.bin", Pack(s.All[i])); foreach (var t in d.Textures.Values) Put($"pictures/{t.Code:x6}.png", PictureFile.Png(t.Pic), false);
             var h = new Head { Version = Version, Title = d.Title, Dirty = d.Dirty, Sun = new() { Dir = d.Sun.SunDir, Sun = d.Sun.Sun, Ambient = d.Sun.Ambient }, Look = d.Look, Fx = d.Fx, Mission = d.Mission, Cases = d.Cases, Cells = d.Cells, Sounds = d.Sounds, Texts = d.Texts, Models = s.All.Count, Base = d.Base?.Name };
             h.Lines = d.Lines.ConvertAll(l => new LineHead { Id = l.Id, P = [.. l.Points.SelectMany(p => new[] { p.a, p.b })] }); h.Pictures = d.Textures.Values.Select(t => new PicHead { Code = t.Code, Name = t.Name, File = t.File, Colors = t.Colors, Changed = t.Changed, Tiles = t.Pic.Tiles }).ToList(); Put("map.json", JsonSerializer.SerializeToUtf8Bytes(h, o));
-            if (d.Base != null) foreach (var f in d.Base.Files) Put("base/" + f.Key, f.Value);
+            d.Base?.Pack(); if (d.Base != null) foreach (var f in d.Base.Files) Put("base/" + f.Key, f.Value);
         }
         File.Move(tmp, path, true);
     }

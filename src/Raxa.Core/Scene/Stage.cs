@@ -41,7 +41,16 @@ public sealed class Stage
     public void AddRegion(Stage o, string r)
     {
         if (o.Module != Module) throw new MapError("the other stage uses the module {0}, this one {1}", o.Module ?? "?", Module ?? "?"); if (Plain) SetRegion(GuessRegion() == r ? Regions.First(x => x != r) : GuessRegion()); int n = 0;
-        foreach (var f in o.Files) { var nm = f.Key; if (Regional(nm)) nm += "_" + r; else if (RegionOf(nm) != r) continue; Files[nm] = f.Value; _changed.Add(nm); n++; } if (n == 0) throw new MapError("there is no file of this region in the folder");
+        foreach (var f in o.Files) { var nm = f.Key; if (Regional(nm)) nm += "_" + r; else if (RegionOf(nm) != r) continue; Files[nm] = f.Value; _changed.Add(nm); n++; } if (n == 0) throw new MapError("there is no file of this region in the folder"); TakeLocal(o.All(), r);
+    }
+
+    /// <summary>Motion files that one region has in another order: the European Portable Ops Plus counts its motions differently. They stand in that region's cache.dar.</summary>
+    public readonly SortedDictionary<string, SortedDictionary<string, byte[]>> Local = [];
+    public void PutLocal(string r, string name, byte[] data) { if (!Local.TryGetValue(r, out var l)) Local[r] = l = new(StringComparer.Ordinal); l[name] = data; _changed.Add("cache.dar"); }
+    void TakeLocal(IEnumerable<(string name, byte[] data)> from, string r)
+    {
+        if (Dar == null) return; var o = from.Where(f => f.name.EndsWith(".mtar") || f.name.EndsWith(".mtsq")).GroupBy(f => f.name).ToDictionary(g => g.Key, g => g.First().data);
+        foreach (var (n, b) in o) if (n.EndsWith(".mtar") && Dar.Find(m => m.Name == n) is { } mine && Mtar.Is(b) && Mtar.Is(mine.Data) && new Mtar(b).Count != new Mtar(mine.Data).Count) { PutLocal(r, n, b); var q = n[..^5] + ".mtsq"; if (o.TryGetValue(q, out var e)) PutLocal(r, q, e); }
     }
 
     static readonly HashSet<string> Kinds = [".cnf", ".dar", ".qar", ".fcx", ".gcx", ".geom", ".nav", ".zon", ".rlc"];
@@ -51,7 +60,8 @@ public sealed class Stage
     /// <summary>Files for one region, or all; plain = names without an ending, as on the disc.</summary>
     public Dictionary<string, byte[]> ForRegion(string? region, bool plain)
     {
-        Pack(); var o = new Dictionary<string, byte[]>(); foreach (var (n, d) in Files) { var r = RegionOf(n); if (n == "_zar" || !Belongs(n)) continue; if (r != null && region != null && r != region) continue; o[plain && r != null ? n[..^3] : n] = d; } return o;
+        Pack(); var o = new Dictionary<string, byte[]>();
+        foreach (var (n, d) in Files) { var r = RegionOf(n); if (n == "_zar" || !Belongs(n)) continue; if (r != null && region != null && r != region) continue; bool own = r != null && n.StartsWith("cache."); if (!own && region != null && n.StartsWith("cache.") && Files.ContainsKey(n + "_" + region)) continue; o[r != null && (plain || own && region != null) ? n[..^3] : n] = d; } return o;
     }
 
     public static Stage Open(string path)
@@ -71,14 +81,15 @@ public sealed class Stage
     void Unpack()
     {
         if (Files.TryGetValue("cache.dar", out var d)) { try { Dar = Formats.Dar.Read(d, out _tail); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { Encrypted("cache.dar", e); } }
-        if (Files.TryGetValue("cache.qar", out var q)) { try { Qar = Formats.Qar.Read(q); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { Encrypted("cache.qar", e); } }
+        bool had = _changed.Contains("cache.dar"); foreach (var r in Regions) if (Files.TryGetValue("cache.dar_" + r, out var x)) { try { TakeLocal(Formats.Dar.Read(x, out _).Select(m => (m.Name, m.Data)), r); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { Encrypted("cache.dar_" + r, e); } }
+        if (!had) _changed.Remove("cache.dar"); if (Files.TryGetValue("cache.qar", out var q)) { try { Qar = Formats.Qar.Read(q); } catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException) { Encrypted("cache.qar", e); } }
     }
     static void Encrypted(string n, Exception e) => throw new MapError("{0} cannot be opened. A file straight from the game disc can be packed or encrypted: extract it first.", n);
 
     /// <summary>Every file of the stage with its contents, archives opened.</summary>
     public IEnumerable<(string name, byte[] data)> All()
     {
-        foreach (var f in Files) if (f.Key is not ("cache.dar" or "cache.qar")) yield return (f.Key, f.Value);
+        foreach (var f in Files) if (!f.Key.StartsWith("cache.dar") && f.Key != "cache.qar") yield return (f.Key, f.Value);
         if (Dar != null) foreach (var m in Dar) yield return (m.Name, m.Data); if (Qar != null) foreach (var m in Qar) yield return (m.Name, m.Data);
     }
 
@@ -160,10 +171,10 @@ public sealed class Stage
         Folder = dir; return o;
     }
 
-    void Pack() { if (_changed.Contains("cache.dar") && Dar != null) Files["cache.dar"] = Formats.Dar.Write(Dar, _tail); if (_changed.Contains("cache.qar") && Qar != null) Files["cache.qar"] = Formats.Qar.Write(Qar); }
+    public void Pack() { if (_changed.Contains("cache.dar") && Dar != null) { Files["cache.dar"] = Formats.Dar.Write(Dar, _tail); foreach (var (r, l) in Local) Files["cache.dar_" + r] = Formats.Dar.Write(Dar.ConvertAll(m => l.TryGetValue(m.Name, out var b) ? new Member(m.Name, b, m.Word) : m), _tail); } if (_changed.Contains("cache.qar") && Qar != null) Files["cache.qar"] = Formats.Qar.Write(Qar); }
 
     public Stage Copy()
     {
-        var s = new Stage { Name = Name, Folder = Folder, _tail = _tail, Dar = Dar?.ConvertAll(m => new Member(m.Name, m.Data, m.Word)), Qar = Qar?.ConvertAll(m => new Member(m.Name, m.Data, m.Word)) }; foreach (var f in Files) s.Files[f.Key] = f.Value; foreach (var c in _changed) s._changed.Add(c); return s;
+        var s = new Stage { Name = Name, Folder = Folder, _tail = _tail, Dar = Dar?.ConvertAll(m => new Member(m.Name, m.Data, m.Word)), Qar = Qar?.ConvertAll(m => new Member(m.Name, m.Data, m.Word)) }; foreach (var f in Files) s.Files[f.Key] = f.Value; foreach (var c in _changed) s._changed.Add(c); foreach (var (r, l) in Local) s.Local[r] = new(l, StringComparer.Ordinal); return s;
     }
 }

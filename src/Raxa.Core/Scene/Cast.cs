@@ -8,13 +8,21 @@ namespace Raxa.Core.Scene;
 public sealed class DiscModels
 {
     public readonly Dictionary<uint, byte[]> Models = [], Pictures = []; public readonly Dictionary<string, byte[]> Motions = [];
+    /// <summary>Bodies and motions of the stages in <see cref="Arsenal.Stages"/>.</summary>
+    public readonly Dictionary<string, Stage> Stages = [];
     public static readonly uint Player = Hash.Str24("sna_def");
 
     public static DiscModels Read(Disc d, CancellationToken stop = default)
     {
         var o = new DiscModels();
         if (d.Read(Disc.StageDir + "r_main01/_zar") is { } z) foreach (var m in Zar.Read(z, out _)) { stop.ThrowIfCancellationRequested(); if (m.Name == "resident.dar") foreach (var x in Dar.Read(m.Data, out _)) o.Take(x); else if (m.Name == "resident.qar") foreach (var x in Qar.Read(m.Data)) o.Take(x); }
-        if (d.Read("psp_game/usrdir/slot.dat") is { } b) { stop.ThrowIfCancellationRequested(); o.Slots(b, [.. Arms.Models, Player]); } return o;
+        if (d.Read("psp_game/usrdir/slot.dat") is { } b) { stop.ThrowIfCancellationRequested(); o.Slots(b, [.. Arms.Models, Player]); }
+        foreach (var n in Arsenal.Stages(d.Game))
+        {
+            stop.ThrowIfCancellationRequested(); if (d.Open(n) is not { } st) continue; st = o.Stages[n] = Arsenal.Part(st); foreach (var (f, b2) in st.All()) if (!f.EndsWith(".mtar")) o.Take(new(f, b2));
+            if (st.Get("enemy.mtar") is { } m) { if (!o.Motions.TryGetValue("enemy", out var had)) o.Motions["enemy"] = m; else { var x = new Mtar(had); var y = new Mtar(m); if (x.Count == y.Count) { var more = Enumerable.Range(0, x.Count).Where(i => x.NameOf(i) == 0 && y.NameOf(i) != 0).ToHashSet(); if (more.Count > 0) o.Motions["enemy"] = Mtar.Merge(had, m, more); } } }
+        }
+        return o;
     }
     void Take(Member m) { if (m.Name.EndsWith(".mdp")) Models[Hash.Str24(m.Name[..^4])] = m.Data; else if (m.Name.EndsWith(".txp")) Pictures[Hash.Str24(m.Name[..^4])] = m.Data; else if (m.Name.EndsWith(".mtar")) Motions[m.Name[..^5]] = m.Data; }
 
@@ -43,7 +51,7 @@ public sealed class Cast
     {
         _game = Memory.GameOf(st) is > 0 and var g ? g : 2; HasDisc = disc != null;
         if (st != null) foreach (var (n, b) in st.All()) if (n.EndsWith(".mdp")) _mdp.TryAdd(Hash.Str24(n[..^4]), b); else if (n.EndsWith(".txp")) _txp.TryAdd(Hash.Str24(n[..^4]), b); else if (n.EndsWith(".mtar")) _mtar.TryAdd(n[..^5], b);
-        if (disc != null) { foreach (var (k, b) in disc.Models) _mdp.TryAdd(k, b); foreach (var (k, b) in disc.Pictures) _txp.TryAdd(k, b); foreach (var (k, b) in disc.Motions) _mtar.TryAdd(k, b); }
+        if (disc != null) { foreach (var (k, b) in disc.Models) _mdp.TryAdd(k, b); foreach (var (k, b) in disc.Pictures) _txp.TryAdd(k, b); foreach (var (k, b) in disc.Motions) if (k == "enemy") _mtar[k] = b; else _mtar.TryAdd(k, b); }
     }
 
     Mtar? Motions(string n) { if (!_motions.TryGetValue(n, out var m)) { m = null; try { if (_mtar.TryGetValue(n, out var b)) m = new Mtar(b); } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException) { } _motions[n] = m; } return m; }
