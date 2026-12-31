@@ -10,7 +10,7 @@ static unsafe class Theme
 {
     static Vector4 C(uint rgb, float a = 1) => new((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, a);
     public static readonly Vector4 Bg = C(0x141316), Panel = C(0x1D1B20), Raised = C(0x2A272E), High = C(0x3A353F), Border = C(0x38333C), Text = C(0xECE6DC), Muted = C(0x9B948B), Accent = C(0xE4572E), Warm = C(0xF2A65A), Good = C(0x6CC17B), Info = C(0x6AA9E8), Bad = C(0xEF5350), View = C(0x232128);
-    public static float S = 1; public static ImFontPtr Body, Bold, Title, Small, Mono; static readonly List<nint> _keep = []; static string _lang = ""; static float _scale;
+    public static float S = 1; public static ImFontPtr Body, Bold, Title, Huge, Small, Mono; static readonly List<nint> _keep = []; static string _lang = ""; static float _scale;
     public static uint U(Vector4 c, float a = 1) => ImGui.ColorConvertFloat4ToU32(c with { W = c.W * a });
 
     public static void Style()
@@ -33,9 +33,9 @@ static unsafe class Theme
         ImFontPtr Font(string file, float px, bool all)
         {
             var cfg = ImGuiNative.ImFontConfig_ImFontConfig(); cfg->FontDataOwnedByAtlas = 0; cfg->OversampleH = 2; cfg->OversampleV = 1; cfg->PixelSnapH = 1; var d = Data(file, out int n); var f = io.Fonts.AddFontFromMemoryTTF(d, n, MathF.Round(px * scale), cfg, latin); if (all) { cfg->MergeMode = 1; cfg->OversampleH = 1;
-                void Merge(string fn, nint r, float k) { var q = Data(fn, out int m); io.Fonts.AddFontFromMemoryTTF(q, m, MathF.Round(px * scale * k), cfg, r); } foreach (var (code, fn) in new[] { ("ja", "ja.otf"), ("ko", "ko.otf"), ("zh", "zh.otf") }) { if (code == lang) { Merge(fn, cjk, 1); continue; } var own = Loc.All.First(a => a.code == code).name.SelectMany(c => new ushort[] { c, c }).Append((ushort)0).ToArray(); if (lang is not ("ja" or "zh")) Merge(fn, Range(own), 1); } Merge("ar.ttf", arab, 1.05f); }
+                void Merge(string fn, nint r, float k) { var q = Data(fn, out int m); io.Fonts.AddFontFromMemoryTTF(q, m, MathF.Round(px * scale * k), cfg, r); } foreach (var (code, fn) in new[] { ("ja", "ja.otf"), ("ko", "ko.otf"), ("zh", "zh.otf") }) { if (code == lang) { Merge(fn, cjk, 1); continue; } var own = Loc.All.First(a => a.code == code).name.SelectMany(c => new ushort[] { c, c }).Append((ushort)0).ToArray(); if (lang is not ("ja" or "zh")) Merge(fn, Range(own), 1); } Merge("ar.ttf", arab, 1.3f); }
             ImGuiNative.ImFontConfig_destroy(cfg); return f;
         }
-        Body = Font("ui.ttf", 16, true); Bold = Font("ui_bold.ttf", 16, true); Title = Font("title.ttf", 26, lang is "ru" or "ja" or "ko" or "zh" or "ar"); Small = Font("ui.ttf", 13.5f, true); Mono = Font("mono.ttf", 14.5f, false); io.Fonts.Flags |= ImFontAtlasFlags.NoPowerOfTwoHeight; io.Fonts.TexDesiredWidth = lang is "ja" or "ko" or "zh" ? 4096 : 2048; return true;
+        Body = Font("ui.ttf", 16, true); Bold = Font("ui_bold.ttf", 16, true); Title = Font("title.ttf", 26, lang is "ru" or "ja" or "ko" or "zh" or "ar"); Small = Font("ui.ttf", 13.5f, true); Huge = Font("title.ttf", 50, false); Mono = Font("mono.ttf", 14.5f, false); io.Fonts.Flags |= ImFontAtlasFlags.NoPowerOfTwoHeight; io.Fonts.TexDesiredWidth = lang is "ja" or "ko" or "zh" ? 4096 : 2048; return true;
     }
 }

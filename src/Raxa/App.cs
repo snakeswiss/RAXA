@@ -49,7 +49,7 @@ sealed partial class App
     public App(NativeWindow w)
     {
         _w = w; Set = Settings.Load(); Loc.Set(Set.Lang.Length > 0 ? Set.Lang : Loc.System()); _gui = new ImGuiLayer(w); Theme.Style(); for (int i = 0; i < 9; i++) Views[i] = new(); Views[2].Collision = true; Views[2].Shade = Shade.Plain; Views[3].Moves = Views[3].Corners = true; Views[3].Shade = Shade.Bright; Views[4].Zones = true; Views[4].Shade = Shade.Bright; Views[5].Places = true; Views[5].Shade = Shade.Bright; Views[6].Lights = true; Views[1].Shade = Shade.Bright; Views[8].Places = false; Views[8].Grid = false; Views[7].Grid = false;
-        var l = PictureFile.Read(Loc.Asset("raxa.png")); _logo = Tex.Make(l, true, false); (_logoW, _logoH) = (l.W, l.H); var r = PictureFile.Read(Loc.Asset("redcode.png")); _rci = Tex.Make(r, true, false); (_rciW, _rciH) = (r.W, r.H);
+        var l = Trim(PictureFile.Read(Loc.Asset("raxa.png"))); _logo = Tex.Make(l, true, false); (_logoW, _logoH) = (l.W, l.H); var r = PictureFile.Read(Loc.Asset("redcode.png")); _rci = Tex.Make(r, true, false); (_rciW, _rciH) = (r.W, r.H);
         w.FileDrop += e => { foreach (var f in e.FileNames.Take(8)) Later(() => OpenAny(f)); }; w.Closing += e => { if (Doc is { Unsaved: true } && !_quit) { e.Cancel = true; Ask(L("There are changes that are not saved."), L("Save and quit"), () => SaveProject(false, () => { _quit = true; _w.Close(); }), L("Quit without saving"), () => { _quit = true; _w.Close(); }); } }; _crash = File.Exists(Settings.At("autosave.raxa")) ? Settings.At("autosave.raxa") : null;
     }
     bool _quit; public static string L(string s, params object[] a) => T(s, a);
@@ -99,7 +99,9 @@ sealed partial class App
     public void Go(Step s) { Step = s; if (Sel.InFaces && s is not (Step.Model or Step.Pictures or Step.Collision)) Sel.InFaces = false; UseTool(_tool is Tool.Select or Tool.Move or Tool.Turn or Tool.Scale ? _tool : Tool.Select); }
 
     // ---------------------------------------------------------------- files
-    public void Show(MapDoc d, bool fresh = false) { Doc = d; Sel.Clear(); Sel.InFaces = false; _picks.Clear(); _report = null; _finds = null; _miniPics = null; Step = Step.Model; Cam.W = 1000; Cam.H = 700; Cam.Frame(fresh && d.All<MeshObj>().All(m => m.Role != Role.Level) ? new Box(new(-6000, 0, -6000), new(6000, 2000, 6000)) : d.Bounds(), 35, 32); Cam.Jump(); _tool = Tool.Select; }
+    /// <summary>The part of the map that is played on, without the scenery far away.</summary>
+    static Box Middle(MapDoc d) { var b = Box.Empty; int n = 0; foreach (var p in d.All<PlaceObj>()) if (!p.Hidden) { b.Add(p.P.Pos); n++; } var all = d.Bounds(); if (n < 8 || b.Size.X + b.Size.Z < 8000) return all; b.Lo -= new V3(7000, 2000, 7000); b.Hi += new V3(7000, 5000, 7000); return b; }
+    public void Show(MapDoc d, bool fresh = false) { Doc = d; Sel.Clear(); Sel.InFaces = false; _picks.Clear(); _report = null; _finds = null; _miniPics = null; _mini = null; _plan = null; Step = Step.Model; Cam.W = 1000; Cam.H = 700; Cam.Frame(fresh && d.All<MeshObj>().All(m => m.Role != Role.Level) ? new Box(new(-6000, 0, -6000), new(6000, 2000, 6000)) : Middle(d), 35, 32); Cam.Jump(); _tool = Tool.Select; }
 
     public void Guard(Action go) { if (Doc is { Unsaved: true }) Ask(L("There are changes that are not saved."), L("Save"), () => SaveProject(false, go), L("Go on without saving"), go); else go(); }
 

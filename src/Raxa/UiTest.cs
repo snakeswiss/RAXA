@@ -17,7 +17,7 @@ sealed class UiTest(string[] lines)
 
     public void Before(App a, ImGuiLayer g)
     {
-        g.Fake = true; var io = ImGui.GetIO(); if (_acts.TryDequeue(out var act)) { act(io); return; } if (_wait > 0) { _wait--; return; } if (a.Working) return; if (!_q.TryDequeue(out var l)) return; int s = l.IndexOf(' '); var c = s < 0 ? l : l[..s]; var r = s < 0 ? "" : l[(s + 1)..].Trim(); float F(string x) => float.Parse(x, CultureInfo.InvariantCulture);
+        g.Fake = true; var io = ImGui.GetIO(); if (_acts.TryDequeue(out var act)) { act(io); return; } if (_shot != null) return; if (_wait > 0) { _wait--; return; } if (a.Working) return; if (!_q.TryDequeue(out var l)) return; int s = l.IndexOf(' '); var c = s < 0 ? l : l[..s]; var r = s < 0 ? "" : l[(s + 1)..].Trim(); float F(string x) => float.Parse(x, CultureInfo.InvariantCulture);
         try
         {
             switch (c)
