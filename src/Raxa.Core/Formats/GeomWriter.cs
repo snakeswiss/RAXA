@@ -8,6 +8,8 @@ public sealed partial class Geom
         public int Cell = 7000, LeafMax = 12, MaxChain = 6720, MaxSize = 1310720;
         public double Warp = 20, MaxExtent = 60000;
         public Grid? Grid;
+        /// <summary>The cells noted in the faces are cells of this grid.</summary>
+        public bool CellsKnown;
         public List<string> Log = [];
     }
 
@@ -26,7 +28,7 @@ public sealed partial class Geom
         if (sounds.Count > 15 || sounds.Contains(0u)) throw new GeomException("a map takes up to 15 step sounds");
         foreach (var g in corners.GroupBy(c => c.Id).Where(g => g.Count() > 1).Take(4)) opt.Log.Add(Tr.T("corner number {0} is used {1} times", g.Key.ToString("x"), g.Count()));
         var F = Clean(faces, opt); if (F.Count == 0) throw new GeomException("the map has no collision");
-        V3 bas; int[] step, n; bool own = opt.Grid is { } g0 && g0.Base == Cells.Base && g0.Step.SequenceEqual(Cells.Step) && g0.N.SequenceEqual(Cells.N);
+        V3 bas; int[] step, n; bool own = opt.Grid != null && (opt.CellsKnown || opt.Grid == Cells);
         if (opt.Grid is { } gr && Fits(F, gr)) (bas, step, n) = (gr.Base, gr.Step, gr.N); else { (bas, step, n) = Plan(F, corners, opt.Cell); own = false; }
         int c1 = 0; byte[] grid = [];
         for (int pass = 0; pass < 2; pass++)
@@ -171,7 +173,7 @@ public sealed partial class Geom
         for (int i = 0; i < F.Count; i++) { var cs = own && F[i].Cells is { } fc ? [.. fc.Order()] : FaceCells(F[i], bas, st, n); if (cs.Count == 0) throw new GeomException("a collision face lies outside the grid"); foreach (var k in cs) P(k).f.Add(i); }
         for (int i = 0; i < zones.Count; i++) { var (a, b) = ZoneBounds(zones[i]); foreach (var k in own && zones[i].Cells is { } zc ? [.. zc.Order()] : BoxCells(a, b, bas, st, n)) P(k).z.Add(i); }
         for (int i = 0; i < corners.Count; i++) { var (a, b) = CornerBounds(corners[i]); foreach (var k in own && corners[i].Cells is { } cc ? [.. cc.Order()] : BoxCells(a, b, bas, st, n)) P(k).c.Add(i); }
-        for (int i = 0; i < _objects.Count; i++) { var (a, b) = ObjBounds(_objects[i]); foreach (var k in own ? [.. _objects[i].Cells.Order()] : BoxCells(a, b, bas, st, n)) P(k).o.Add(i); }
+        for (int i = 0; i < _objects.Count; i++) { var (a, b) = ObjBounds(_objects[i]); foreach (var k in own && !opt.CellsKnown ? [.. _objects[i].Cells.Order()] : BoxCells(a, b, bas, st, n)) P(k).o.Add(i); }
         var zn = zones.Select(ZoneNode).ToArray(); var cn = corners.Select(CornerNode).ToArray(); var on = _objects.Select(o => ObjNode(o, c1)).ToArray();
         var res = new List<(int, List<Desc>)>(); int total = n[0] * n[1] * n[2];
         foreach (var (k, (fs, zs, cs, os)) in per)

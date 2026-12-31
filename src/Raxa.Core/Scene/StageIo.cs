@@ -86,7 +86,7 @@ public static class StageIo
     /// <summary>Collision file from the items of the document.</summary>
     public static byte[] BuildGeom(MapDoc d, Geom.BuildOptions opt, Stage? on = null)
     {
-        on ??= d.Base; var bas = on?.GeomName is { } g ? new Geom(on.Files[g]) : Geom.Blank(d.All<PlaceObj>().Select(p => p.P)); opt.Grid ??= on != null && on == d.Base && bas.Cells.N.Aggregate(1, (a, b) => a * b) < 40000 && bas.Faces.Count > 0 ? bas.Cells : null;
+        on ??= d.Base; var bas = on?.GeomName is { } g ? new Geom(on.Files[g]) : Geom.Blank(d.All<PlaceObj>().Select(p => p.P)); if (opt.Grid == null && d.Base?.GeomName is { } own) { var src = on == d.Base ? bas : new Geom(d.Base.Files[own]); if (src.Faces.Count > 0 && src.Cells.N.Aggregate(1L, (a, b) => a * b) < 40000) { opt.Grid = src.Cells; opt.CellsKnown = src != bas; } }
         var faces = d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces).ToList(); var zones = d.All<ZoneObj>().Select(z => z.Z).ToList(); var lines = d.Lines.ToList();
         foreach (var c in d.All<CatchObj>()) { var (z, l, rim) = Dress(c); zones.Add(z); lines.Add(l); faces.AddRange(rim); }
         foreach (var l in d.All<LadderObj>()) { var (f, t) = Dress(l); zones.Add(f); zones.Add(t); }
@@ -126,14 +126,15 @@ public static class StageIo
         bool fx = d.Fx.WeatherNew || d.Fx.BreathNew || d.Fx.MapNew || d.Fx.Commands.Length > 0 || foreign && (d.Fx.Weather != null || d.Fx.Breath != null);
         if (!fresh && ((dirty & (Part.Script | Part.Look)) != 0 || d.Texts.Count > 0 || fx))
         {
-            var list = new List<(string name, StageScript s)>();
+            var list = new List<(string name, StageScript s)>(); var placed = new HashSet<uint>();
             foreach (var n in st.Scripts)
             {
                 StageScript s; try { s = new StageScript(st.Files[n]); if (s.G.ReadOnly) throw new MapError("only a part of this script can be read"); } catch (FormatException e) { notes.Add(n + ": " + Tr.Why(e)); continue; }
                 if (d.Texts.TryGetValue(n, out var text) && !foreign) { s.G.Apply(text); s = new StageScript(s.G.Write()); }
                 if ((dirty & Part.Script) != 0)
                 {
-                    s.SetProps(props.Where(m => m.Drift == null).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0, foreign);
+                    foreach (var p in s.Props()) placed.Add(p.Model);
+                    s.SetProps(props.Where(m => m.Drift == null).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0);
                     s.SetMovingPictures(props.Where(m => m.Drift != null).Select(m => new StageScript.MovingPicture(Hash.Str24(m.Model!), m.Pos, m.Drift!.U, m.Drift.V)).ToList(), h => FallCodes.Contains(h));
                     Part2(d, s, n, foreign, notes);
                 }
@@ -142,6 +143,11 @@ public static class StageIo
             var gs = list.ConvertAll(l => (l.name, l.s.G)); if (d.Fx.WeatherNew || foreign && d.Fx.Weather != null) Effects.SetWeather(st, d, d.Fx.Weather, gs); if (d.Fx.BreathNew || foreign && d.Fx.Breath != null) Effects.SetBreath(st, d.Fx.Breath, gs);
             if (d.Fx.MapNew && d.Fx.Map != null) { var mm = MiniMap.Make(d, d.Fx.Map, new Finder(d).Reach); mm.Put(st, gs.Select(x => x.G)); notes.Add(Tr.T("mini map: {0} x {1}, {2} storeys", mm.W, mm.H, mm.Storeys.Count)); }
             if (d.Fx.Commands.Trim().Length > 0) foreach (var (_, x) in gs) Effects.AddText(x, d.Fx.Commands);
+            // models that no script names any more
+            foreach (var f in st.All().Where(f => f.name.EndsWith(".mdp") && placed.Contains(Hash.Str24(f.name[..^4]))).ToList())
+            {
+                uint h = Hash.Str24(f.name[..^4]); if (f.name == level || list.Exists(l => l.s.Names(h))) continue; var tx = st.TexturesOf(new Mdp(f.data).NameHash); st.Drop(f.name); st.Drop(f.name + "b"); if (tx != null && !st.All().Any(q => q.name.EndsWith(".mdp") && Mdp.Is(q.data) && new Bin(q.data).U32(16) == Hash.Str24(tx[..^4]))) st.Drop(tx);
+            }
             foreach (var (n, s) in list) { var b = s.G.Write(); if (!b.AsSpan().SequenceEqual(st.Files[n])) { st.Put(n, b); notes.Add(n + ": " + Tr.T("{0} bytes", b.Length)); } }
         }
         return st;

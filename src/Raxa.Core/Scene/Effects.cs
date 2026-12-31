@@ -115,7 +115,7 @@ public static class Effects
         return new Tok { Kind = 0x30, Raw = b.U8(0xA0).ToArray() };
     }
     static Tok State(int bit) => Block([Cmd(Gcx.Command, [Tok.Str(0xA0B247), Tok.Int(bit)])]);
-    static Tok Msg(string name, params object[] a) => Cmd(Send, [Tok.Str(H(name)), .. a.Select(x => x as Tok ?? Tok.Int((int)x))]);
+    static Tok Msg(string name, int code, params object[] a) => Cmd(Send, [Tok.Str(H(name)), Tok.Str((uint)code), .. a.Select(x => x as Tok ?? Tok.Int((int)x))]);
     static Tok When(Tok cond, params IEnumerable<Tok> l) => Cmd(If, [cond, Block(l)]);
 
     static Tok BreathStep(int period)
@@ -126,7 +126,7 @@ public static class Effects
             put.AddRange([Msg(n, 3, 25, 25, 25, 1), Msg(n, 8, 0, X("$6"), 0, 1), Msg(n, 2, X("$1", "$4", "F", "*", 100, "/", "+"), X("$2", "H", "+"), X("$3", "$5", "F", "*", 100, "/", "+"), 1)]);
             go.AddRange([Msg(n, 9, X("$4"), 5, X("$5"), 10), Msg(n, 3, 95, 95, 95, 10)]); slow.AddRange([Msg(n, 9, X("$4", 2, "*"), 120, X("$5", 2, "*"), 34), Msg(n, 3, 175, 175, 175, 34)]);
         }
-        var pose = new List<Tok> { X("H", 765, "="), X("F", 215, "=") }; foreach (var (bit, h, f) in new[] { (2, 285, 330), (3, 45, 670) }) pose.Add(When(State(bit), X("H", h, "="), X("F", f, "=")));
+        var pose = new List<Tok> { X("H", 765, "="), X("F", 215, "=") }; foreach (var (bit, h, f) in new[] { (2, 285, 330), (3, 45, 670) }) pose.Add(When(X(State(bit)), X("H", h, "="), X("F", f, "=")));
         var start = Cmd(If, [X(State(0), State(0xBA), 0, "==", "&&"), Block([.. pose, .. put])], Tok.Option('e', Block([X("T", period - 8 * calls, "=")]))); var o = new List<Tok> { When(X("T", 0, "=="), start), When(X("T", 13 * calls, "=="), slow) }; int? was = null;
         foreach (var (tick, now) in Levels) { var m = new List<Tok>(); if (tick == Levels[0].tick) m.AddRange(go); if (was is { } w) m.Add(Msg(Puffs[w], 0)); if (now is { } k) m.Add(Msg(Puffs[k], 1)); o.Add(When(X("T", tick * calls, "=="), m)); was = now; }
         return Block([X("T", "T", 1, "+", period, "%", "="), When(X("T", Levels[^1].tick * calls + 1, "<"), o)]);

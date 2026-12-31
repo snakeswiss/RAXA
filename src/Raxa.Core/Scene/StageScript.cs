@@ -34,7 +34,7 @@ public sealed class StageScript(byte[] data)
     }
 
     /// <summary>want: record number (-1 = new) with its place; records that are missing are taken out.</summary>
-    public void SetProps(List<(int record, Placed p)> want, uint levelLight, bool keepOld = false)
+    public void SetProps(List<(int record, Placed p)> want, uint levelLight)
     {
         var all = G.Commands(Scenery).ToList(); var keep = new HashSet<Tok>();
         static int[] I(Vector3 v) => [(int)MathF.Round(v.X), (int)MathF.Round(v.Y), (int)MathF.Round(v.Z)];
@@ -45,7 +45,7 @@ public sealed class StageScript(byte[] data)
             if (now.Pos != p.Pos) t.SetOpt('p', I(p.Pos)); if (now.Rot != p.Rot) t.SetOpt('r', I(p.Rot)); if (now.Scale != p.Scale) t.SetOpt('s', I(p.Scale * 100));
         }
         List<Tok>? home = null; int at = 0;
-        foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Class == Scenery) { if (home == null || b == home) { home = b; at = i + 1; } if (!keepOld && !keep.Contains(b[i])) { b.RemoveAt(i--); if (b == home) at = i + 1; } }
+        foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Class == Scenery) { if (home == null || b == home) { home = b; at = i + 1; } if (!keep.Contains(b[i])) { b.RemoveAt(i--); if (b == home) at = i + 1; } }
         var fresh = want.Where(w => w.record < 0).Select(w => w.p).ToList(); if (fresh.Count == 0) return; if (home == null) throw new MapError("this script has no scenery command to put a new one beside");
         home.InsertRange(at, fresh.Select(p => new Tok
         {
@@ -136,5 +136,6 @@ public sealed class StageScript(byte[] data)
 
     /// <summary>Zones that a script command watches (kill volumes, dust off ...).</summary>
     public bool Names(uint zone) => G.Blocks().Any(b => b.Any(t => Has(t, zone)));
+    /// <summary>The script names this file, model or place somewhere.</summary>
     static bool Has(Tok t, uint h) => t.Kind == 6 && t.Hash == h || t.Args.Any(a => Has(a, h)) || t.Opts.Any(a => Has(a, h));
 }
