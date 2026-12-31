@@ -20,7 +20,9 @@ public sealed class Disc : IDisposable
 
     public Disc(string path)
     {
-        Path = path;
+        Path = path; bool good = false;
+        try
+        {
         if (Directory.Exists(path)) { _dir = Directory.Exists(System.IO.Path.Combine(path, "PSP_GAME")) ? path : throw new MapError("there is no PSP_GAME folder in {0}", System.IO.Path.GetFileName(path)); }
         else
         {
@@ -32,7 +34,9 @@ public sealed class Disc : IDisposable
             else _size = _f.Length;
             var pvd = _size > 17 * 2048 ? Bytes(16 * 2048, 2048) : []; if (pvd.Length == 0 || Encoding.ASCII.GetString(pvd, 1, 5) != "CD001") throw new MapError("this is not a PSP disc image"); var p = new Bin(pvd); Walk((uint)p.I32(158), (uint)p.I32(166), "", 0);
         }
-        var sfo = Read("psp_game/param.sfo") ?? throw new MapError("this is not a PSP disc image"); Id = Sfo(sfo, "DISC_ID"); var k = Array.Find(Known, k => k.id == Id); if (k.id == null) throw new MapError("this disc ({0}) is neither Portable Ops nor Portable Ops Plus", Id.Length > 0 ? Id : "?"); (Game, Region) = (k.game, k.region);
+        var sfo = Read("psp_game/param.sfo") ?? throw new MapError("this is not a PSP disc image"); Id = Sfo(sfo, "DISC_ID"); var k = Array.Find(Known, k => k.id == Id); if (k.id == null) throw new MapError("this disc ({0}) is neither Portable Ops nor Portable Ops Plus", Id.Length > 0 ? Id : "?"); (Game, Region) = (k.game, k.region); good = true;
+        }
+        finally { if (!good) _f?.Dispose(); }
     }
 
     static string Sfo(byte[] d, string key)
