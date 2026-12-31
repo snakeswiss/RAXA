@@ -10,6 +10,8 @@ public sealed partial class Geom
         public Grid? Grid;
         /// <summary>The cells noted in the faces are cells of this grid.</summary>
         public bool CellsKnown;
+        /// <summary>Soldier routes; null = as in the base file.</summary>
+        public IReadOnlyList<ColRoute>? Paths;
         public List<string> Log = [];
     }
 
@@ -42,7 +44,7 @@ public sealed partial class Geom
         foreach (var t in order.Skip(1))
         {
             var b = new Buf(); offs.Add(pos);
-            b.Add(t switch { 1 => MovedObjects(pos), 5 => LineBytes(lines), 6 => TreeBytes(pos, places), _ => Routes(pos) }); b.Pad(16); parts.Add(b.ToArray()); pos += b.Length;
+            b.Add(t switch { 1 => MovedObjects(pos), 5 => LineBytes(lines), 6 => TreeBytes(pos, places), _ => opt.Paths != null ? PathBytes(opt.Paths, pos) : Routes(pos) }); b.Pad(16); parts.Add(b.ToArray()); pos += b.Length;
         }
         var w = new Buf(); w.U32(Magic).I32(pos).I32(order.Count);
         for (int i = 0; i < order.Count; i++) w.U16(order[i]).U16(0).I32(parts[i].Length).I32(offs[i]);
@@ -69,11 +71,11 @@ public sealed partial class Geom
     }
 
     /// <summary>The same file with some named places moved, nothing else changed.</summary>
-    public byte[] WithPlaces(IReadOnlyList<ColPlace> places)
+    public byte[] WithPlaces(IReadOnlyList<ColPlace> places, IReadOnlyList<ColRoute>? paths = null)
     {
-        var (off, size) = Chunk(6); var b = TreeBytes(off, places); int delta = b.Length - size; var w = new Buf(); w.Add(Data.AsSpan(0, off)).Add(b);
-        foreach (var (t, sz, o) in _chunks.OrderBy(c => c.off)) if (o > off) { w.Zero(o + delta - w.Length); if (t is 0 or 1) throw new GeomException("unknown layout"); w.Add(t == 7 ? Routes(o + delta) : Data.AsSpan(o, sz)); }
-        for (int k = 0; k < _chunks.Count; k++) { var (t, _, o) = _chunks[k]; if (t == 6) w.Set32(16 + 12 * k, b.Length); else if (o > off) w.Set32(20 + 12 * k, o + delta); }
+        var (off, size) = Chunk(6); var b = TreeBytes(off, places); int delta = b.Length - size; var w = new Buf(); w.Add(Data.AsSpan(0, off)).Add(b); int grown = -1;
+        foreach (var (t, sz, o) in _chunks.OrderBy(c => c.off)) if (o > off) { w.Zero(o + delta - w.Length); if (t is 0 or 1) throw new GeomException("unknown layout"); if (t == 7 && paths != null) { var b7 = PathBytes(paths, o + delta); w.Add(b7); grown = b7.Length; } else w.Add(t == 7 ? Routes(o + delta) : Data.AsSpan(o, sz)); }
+        for (int k = 0; k < _chunks.Count; k++) { var (t, _, o) = _chunks[k]; if (t == 6) w.Set32(16 + 12 * k, b.Length); else if (o > off) w.Set32(20 + 12 * k, o + delta); if (t == 7 && grown >= 0) w.Set32(16 + 12 * k, grown); }
         w.Set32(4, w.Length); return w.ToArray();
     }
 
@@ -359,6 +361,14 @@ public sealed partial class Geom
         int o = off; while (o + 0x64 <= off + size && _r.I32(o + 0x60) is var q and not 0) { b.Set32(o - off + 0x60, q + delta); Fix(q); o += 0x70; }
         if (o + 4 <= off + size && _r.I32(o) is var t and not 0) { b.Set32(o - off, t + delta); Fix(t); }
         return b.ToArray();
+    }
+
+    /// <summary>Route table: heads, an empty head, then the stops in the same order.</summary>
+    public static byte[] PathBytes(IReadOnlyList<ColRoute> l, int at)
+    {
+        var w = new Buf(); int p = at + 16 * (l.Count + 1); foreach (var r in l) { w.U32(r.Name).I32(r.Kind).I32(r.Stops.Count).I32(p); p += 48 * r.Stops.Count; } w.I32(0).U32(0x80000000).Zero(8);
+        foreach (var r in l) foreach (var s in r.Stops) w.U32(s.Flag).U32(s.Group).Vec(s.Pos).Vec(s.Look).U16(s.Act & 0xFFFF).U16(s.Move & 0xFFFF).U16(s.Time & 0xFFFF).U16(s.Turn & 0xFFFF).U32((uint)s.Tail).U32((uint)(s.Tail >> 32));
+        return w.ToArray();
     }
 
     byte[] Routes(int newOff)

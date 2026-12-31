@@ -79,34 +79,35 @@ public sealed class Gcx
 
     static readonly Dictionary<int, int> Fixed = new() { [1] = 2, [2] = 1, [3] = 1, [4] = 1, [5] = 0, [6] = 3, [8] = 2, [9] = 4, [0xA] = 4, [0xD] = 4, [0xE] = 2 };
 
-    List<Tok> Seq(int o, int end)
+    List<Tok> Seq(int o, int end) => Seq(_d, o, end);
+    static List<Tok> Seq(byte[] d, int o, int end)
     {
         var l = new List<Tok>();
-        while (o < end) { l.Add(One(ref o)); }
+        while (o < end) { l.Add(One(d, ref o)); }
         if (o != end) throw new FormatException($"script overruns at 0x{o:X}");
         return l;
     }
 
-    Tok One(ref int o)
+    static Tok One(byte[] d, ref int o)
     {
-        int b = _d[o], hi = b & 0xF0; var t = new Tok { Kind = b, Off = o };
-        byte[] Take(int n, ref int p) { var x = _d[p..(p + n)]; p += n; return x; }
+        int b = d[o], hi = b & 0xF0; var t = new Tok { Kind = b, Off = o };
+        byte[] Take(int n, ref int p) { var x = d[p..(p + n)]; p += n; return x; }
         if (b >= 0x90) { t.Raw = Take(1, ref o); return t; }
-        if (hi == 0) { t.Raw = Take(b == 7 ? 2 + _d[o + 1] : 1 + Fixed.GetValueOrDefault(b), ref o); return t; }
+        if (hi == 0) { t.Raw = Take(b == 7 ? 2 + d[o + 1] : 1 + Fixed.GetValueOrDefault(b), ref o); return t; }
         if (hi is 0x10 or 0x20) { t.Raw = Take(4, ref o); return t; }
         if (hi == 0x40) { t.Raw = Take((b & 15) == 15 ? 2 : 1, ref o); return t; }
         int c = b & 15, n = c, h = 1;
-        if (c == 13) { n = _d[o + 1]; h = 2; } else if (c == 14) { n = _d[o + 1] | _d[o + 2] << 8; h = 3; } else if (c == 15) { n = _d[o + 1] | _d[o + 2] << 8 | _d[o + 3] << 16; h = 4; }
+        if (c == 13) { n = d[o + 1]; h = 2; } else if (c == 14) { n = d[o + 1] | d[o + 2] << 8; h = 3; } else if (c == 15) { n = d[o + 1] | d[o + 2] << 8 | d[o + 3] << 16; h = 4; }
         int s = o + h, e = s + n; t.Kind = hi;
         switch (hi)
         {
-            case 0x30: t.Raw = _d[s..e]; break;
-            case 0x50: t.Raw = [_d[s]]; t.Args = Seq(s + 1, e); break;
+            case 0x30: t.Raw = d[s..e]; break;
+            case 0x50: t.Raw = [d[s]]; t.Args = Seq(d, s + 1, e); break;
             case 0x60:
-                int a = s + 3, az = _d[a], ah = 1; if ((az & 0x80) != 0) { az = (az & 0x7F) << 8 | _d[a + 1]; ah = 2; }
-                t.Raw = _d[s..(s + 3)]; t.Args = Seq(a + ah, a + ah + az); t.Opts = Seq(a + ah + az, e); break;
-            case 0x70: t.Raw = _d[s..(s + 2)]; t.Args = Seq(s + 2, e); break;
-            case 0x80: t.Args = Seq(s, e); break;
+                int a = s + 3, az = d[a], ah = 1; if ((az & 0x80) != 0) { az = (az & 0x7F) << 8 | d[a + 1]; ah = 2; }
+                t.Raw = d[s..(s + 3)]; t.Args = Seq(d, a + ah, a + ah + az); t.Opts = Seq(d, a + ah + az, e); break;
+            case 0x70: t.Raw = d[s..(s + 2)]; t.Args = Seq(d, s + 2, e); break;
+            case 0x80: t.Args = Seq(d, s, e); break;
             default: throw new FormatException($"script tag {b:X2} at 0x{o:X}");
         }
         o = e; return t;
@@ -212,6 +213,8 @@ public sealed class Gcx
         var o = new List<Tok>(); int ln = 0; foreach (var raw in text.Split('\n')) { ln++; var l = raw.Trim(); if (l.Length == 0 || l.StartsWith("//")) continue; int p = 0; try { while (p < l.Length) { o.Add(Parse(l, ref p)); Skip(l, ref p); } } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or OverflowException or ArgumentException) { throw new MapError("line {0} of the commands cannot be read", ln); } } return o;
     }
     public static byte[] Encode(Tok t) => Enc([t]);
+    public static byte[] EncodeAll(IEnumerable<Tok> l) => Enc(l);
+    public static List<Tok> Decode(byte[] d) { var l = new List<Tok>(); int o = 0; while (o < d.Length) l.Add(One(d, ref o)); foreach (var t in l) t.Off = -1; return l; }
 
     static void Skip(string s, ref int p) { while (p < s.Length && s[p] == ' ') p++; }
     static List<Tok> Until(string s, ref int p, params char[] end) { var l = new List<Tok>(); while (true) { Skip(s, ref p); if (p >= s.Length) throw new FormatException("a bracket is not closed"); if (end.Contains(s[p])) return l; l.Add(Parse(s, ref p)); } }

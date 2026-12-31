@@ -47,6 +47,17 @@ public sealed class ColLine { public uint Id; public List<(V3 a, V3 b)> Points =
 /// <summary>Named place: spawn, goal, target, camera.</summary>
 public sealed class ColPlace { public uint Name; public V3 Pos; public int? Yaw; }
 
+/// <summary>One stop of a soldier's route: where he stands, the point he looks at, what he does there.</summary>
+public sealed record ColStop
+{
+    public V3 Pos { get; init; } public V3 Look { get; init; }
+    /// <summary>Act: what he does at the stop. Move: how he goes there. Time: ticks he stays. Turn: 65536 = full circle.</summary>
+    public int Act { get; init; } public int Move { get; init; } public int Time { get; init; } public int Turn { get; init; }
+    public uint Flag { get; init; } public uint Group { get; init; } public ulong Tail { get; init; }
+}
+/// <summary>A named route for soldiers.</summary>
+public sealed class ColRoute { public uint Name; public int Kind; public List<ColStop> Stops = []; public ColRoute Clone() => new() { Name = Name, Kind = Kind, Stops = [.. Stops] }; }
+
 public sealed class GeomException(string s, params object[] a) : MapError(s, a);
 
 /// <summary>Collision file (.geom) of MPO, MPO+, MGS3 and MGO1. docs/FORMATS.md describes it.</summary>
@@ -66,6 +77,8 @@ public sealed partial class Geom
     public readonly List<ColCorner> Corners = [];
     public readonly List<ColLine> Lines = [];
     public readonly List<ColPlace> Places = [];
+    /// <summary>Soldier routes, single player stages only.</summary>
+    public readonly List<ColRoute> Paths = [];
     public readonly List<uint> Sounds = [];
     public Grid Cells = new();
     readonly List<Obj> _objects = [];
@@ -87,7 +100,7 @@ public sealed partial class Geom
         for (int k = 0; k < n; k++) _chunks.Add((_r.U16(12 + 12 * k), _r.I32(16 + 12 * k), _r.I32(20 + 12 * k)));
         var grids = Grids(Chunk(0).off);
         for (int g = 0; g < grids.Count; g++) ReadGrid(grids[g], grids.Count > 1, g == 0);
-        ReadLines(); ReadPlaces(); if (Chunk(1).size > 0) ReadObjects();
+        ReadLines(); ReadPlaces(); ReadPaths(); if (Chunk(1).size > 0) ReadObjects();
     }
 
     (int off, int size) Chunk(int t) { foreach (var (ty, s, o) in _chunks) if (ty == t) return (o, s); return (0, 0); }
@@ -256,6 +269,18 @@ public sealed partial class Geom
         {
             int p = (int)(n.Lay & 0x3FF), q = (int)(n.Lay >> 10 & 0x3FF); if (p == 0 || !have.Add(n.Name)) continue;
             Places.Add(new ColPlace { Name = n.Name, Pos = _r.Vec(n.Off + 8 * p), Yaw = q != 0 ? _r.U16(n.Off + 8 * q + 2) : null });
+        }
+    }
+
+    void ReadPaths()
+    {
+        var (off, size) = Chunk(7);
+        for (int o = off; o + 16 <= off + size && _r.U32(o) != 0; o += 16)
+        {
+            int n = _r.I32(o + 8), p = _r.I32(o + 12); if (n < 0 || p < off || p + 48L * n > off + size) { Paths.Clear(); return; }
+            var r = new ColRoute { Name = _r.U32(o), Kind = _r.I32(o + 4) };
+            for (int k = 0; k < n; k++) { int q = p + 48 * k; r.Stops.Add(new ColStop { Flag = _r.U32(q), Group = _r.U32(q + 4), Pos = _r.Vec(q + 8), Look = _r.Vec(q + 20), Act = _r.I16(q + 32), Move = _r.I16(q + 34), Time = _r.I16(q + 36), Turn = _r.I16(q + 38), Tail = _r.U32(q + 40) | (ulong)_r.U32(q + 44) << 32 }); }
+            Paths.Add(r);
         }
     }
 

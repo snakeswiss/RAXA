@@ -59,6 +59,7 @@ public static class StageIo
         foreach (var z in zones) d.Load(new ZoneObj { Z = z, Name = $"Zone {++k}" }); k = 0; foreach (var c in g.Corners) d.Load(new CornerObj { C = c, Name = $"Corner {++k}" });
         foreach (var i in items) { d.Load(i); } d.Lines = lines;
         foreach (var p in g.Places) { bool known = PlaceNames.Find(p.Name, out int l, out int n); d.Load(new PlaceObj { P = p, Name = known ? $"{PlaceNames.Lists[l].list} {n}" : p.Name.ToString("x6"), Hidden = !known }); }
+        if (sc != null) Mission.Read(d, sc, g);
     }
 
     // ---------------------------------------------------------------- saving
@@ -88,11 +89,12 @@ public static class StageIo
     /// <summary>Collision file from the items of the document.</summary>
     public static byte[] BuildGeom(MapDoc d, Geom.BuildOptions opt, Stage? on = null)
     {
-        on ??= d.Base; var bas = on?.GeomName is { } g ? new Geom(on.Files[g]) : Geom.Blank(d.All<PlaceObj>().Select(p => p.P)); if (opt.Grid == null && d.Base?.GeomName is { } own) { var src = on == d.Base ? bas : new Geom(d.Base.Files[own]); if (src.Faces.Count > 0 && src.Cells.N.Aggregate(1L, (a, b) => a * b) < 40000) { opt.Grid = src.Cells; opt.CellsKnown = src != bas; } }
+        on ??= d.Base; var bas = on?.GeomName is { } g ? new Geom(on.Files[g]) : Geom.Blank(d.All<PlaceObj>().Select(p => p.P)); if (opt.Grid == null && d.Cells != null) { opt.Grid = d.Cells; opt.CellsKnown = true; } if (opt.Grid == null && d.Base?.GeomName is { } own) { var src = on == d.Base ? bas : new Geom(d.Base.Files[own]); if (src.Faces.Count > 0 && src.Cells.N.Aggregate(1L, (a, b) => a * b) < 40000) { opt.Grid = src.Cells; opt.CellsKnown = src != bas; } }
         var faces = d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces).ToList(); var zones = d.All<ZoneObj>().Select(z => z.Z).ToList(); var lines = d.Lines.ToList();
         foreach (var c in d.All<CatchObj>()) { var (z, l, rim) = Dress(c); zones.Add(z); lines.Add(l); faces.AddRange(rim); }
         foreach (var l in d.All<LadderObj>()) { var (f, t) = Dress(l); zones.Add(f); zones.Add(t); }
         if (d.Fx.Breath != null && d.Fx.BreathNew) { zones.RemoveAll(z => (z.Id & 0xFFFFFF) == Effects.BreathZone); zones.AddRange(Effects.BreathZones(new Finder(d).Reach, opt.Grid ?? bas.PlanFor(faces, opt.Cell))); }
+        if (d.All<RouteObj>().Any()) opt.Paths = d.All<RouteObj>().Select(r => r.R).ToList();
         return bas.Build(faces, zones, d.All<CornerObj>().Select(c => c.C).ToList(), lines, d.Sounds, d.All<PlaceObj>().Select(p => p.P).ToList(), opt);
     }
 
@@ -116,7 +118,7 @@ public static class StageIo
         }
         if ((dirty & Part.Light) != 0) { string n = st.LightName ?? "level_d.lt2"; var b = d.Lights().Write(); st.Put(n, b); notes.Add(n + ": " + Tr.T("{0} lights, {1} bytes", d.All<LightObj>().Count(), b.Length)); }
         if ((dirty & Part.Collision) != 0 || d.Fx.BreathNew) { string n = st.GeomName ?? "n01kai.geom"; var b = BuildGeom(d, opt.Collision, foreign ? target : d.Base); st.Put(n, b); notes.Add(n + ": " + opt.Collision.Log[^1]); }
-        else if ((dirty & Part.Places) != 0 && st.GeomName is { } g) { st.Put(g, new Geom(st.Files[g]).WithPlaces(d.All<PlaceObj>().Select(p => p.P).ToList())); notes.Add(g + ": " + Tr.T("places moved")); }
+        else if ((dirty & Part.Places) != 0 && st.GeomName is { } g) { st.Put(g, new Geom(st.Files[g]).WithPlaces(d.All<PlaceObj>().Select(p => p.P).ToList(), d.All<RouteObj>().Any() ? d.All<RouteObj>().Select(r => r.R).ToList() : null)); notes.Add(g + ": " + Tr.T("places moved")); }
         // models that the scripts place
         var props = d.All<MeshObj>().Where(m => m.Role is Role.Prop or Role.Sky && m.Model != null).ToList();
         foreach (var m in props.Where(m => m.Mesh.Count > 0 && !st.Has(m.Model + ".mdp")).GroupBy(m => m.Model).Select(x => x.First()))
@@ -132,13 +134,13 @@ public static class StageIo
             foreach (var n in st.Scripts)
             {
                 StageScript s; try { s = new StageScript(st.Files[n]); if (s.G.ReadOnly) throw new MapError("only a part of this script can be read"); } catch (FormatException e) { notes.Add(n + ": " + Tr.Why(e)); continue; }
-                if (d.Texts.TryGetValue(n, out var text) && !foreign) { s.G.Apply(text); s = new StageScript(s.G.Write()); }
+                if (d.Texts.TryGetValue(n, out var text) && !foreign) { Gcl.Apply(s.G, text); s = new StageScript(s.G.Write()); }
                 if ((dirty & Part.Script) != 0)
                 {
                     foreach (var p in s.Props()) placed.Add(p.Model);
                     s.SetProps(props.Where(m => m.Drift == null).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky || m.Behind, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0);
                     s.SetMovingPictures(props.Where(m => m.Drift != null).Select(m => new StageScript.MovingPicture(Hash.Str24(m.Model!), m.Pos, m.Drift!.U, m.Drift.V)).ToList(), h => FallCodes.Contains(h));
-                    Part2(d, s, n, foreign, notes);
+                    Part2(d, s, n, foreign, notes); if (!foreign) Mission.Write(d, s.G, notes);
                 }
                 if ((dirty & Part.Look) != 0) s.WriteLook(s.ReadLook(), d.Look); list.Add((n, s));
             }
@@ -164,8 +166,8 @@ public static class StageIo
     /// <summary>Railings, ledges and ladders of one script.</summary>
     static void Part2(MapDoc d, StageScript s, string n, bool foreign, List<string> notes)
     {
-        try { if (s.CanCatch || d.All<CatchObj>().Any()) { var want = Holds(d); var other = s.Catches().Where(h => !want.Exists(w => w.Zone == h.Zone && w.Line == h.Line) && !foreign && d.Lines.Exists(l => (l.Id & 0xFFFFFF) == h.Line)); s.SetCatches([.. want, .. other]); } } catch (MapError e) when (foreign) { notes.Add(n + ": " + e.Message); }
-        try { var lad = d.All<LadderObj>().ToList(); if (s.CanLadder || lad.Count > 0) s.SetLadders(lad.Select(l => new StageScript.Rung(l.Key, l.FootZone, l.TopZone, l.Base, l.Height, l.Turn16)).ToList(), foreign || d.Fx.MapNew || lad.Any(l => l.OldFoot == null) || lad.Count == 0 ? lad.Where(l => l.OnMap).Take(StageScript.MaxMarks).Select(l => new StageScript.MarkAt(l.Base, l.Height)).ToList() : null); } catch (MapError e) when (foreign) { notes.Add(n + ": " + e.Message); }
+        try { if (s.CanCatch || d.All<CatchObj>().Any()) { var want = Holds(d); var other = s.Catches().Where(h => !want.Exists(w => w.Zone == h.Zone && w.Line == h.Line) && !foreign && d.Lines.Exists(l => (l.Id & 0xFFFFFF) == h.Line)); s.SetCatches([.. want, .. other]); } } catch (MapError e) when (foreign || d.Mission != null) { notes.Add(n + ": " + e.Message); }
+        try { var lad = d.All<LadderObj>().ToList(); if (s.CanLadder || lad.Count > 0) s.SetLadders(lad.Select(l => new StageScript.Rung(l.Key, l.FootZone, l.TopZone, l.Base, l.Height, l.Turn16)).ToList(), foreign || d.Fx.MapNew || lad.Any(l => l.OldFoot == null) || lad.Count == 0 ? lad.Where(l => l.OnMap).Take(StageScript.MaxMarks).Select(l => new StageScript.MarkAt(l.Base, l.Height)).ToList() : null); } catch (MapError e) when (foreign || d.Mission != null) { notes.Add(n + ": " + e.Message); }
     }
 
     static Vector3 Snap(Vector3 v) { float F(float x) { x = MathF.Round(x); return x < 0 ? x + 360 : x; } return new(F(v.X), F(v.Y), F(v.Z)); }
