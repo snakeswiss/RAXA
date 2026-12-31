@@ -47,7 +47,7 @@ static class Loc
         {
             char c = s[i]; var (at, n) = Form(c); if (Mark(c)) continue; if (at == 0) { b.Append(c); continue; } int p = i - 1, q = i + 1; while (p >= 0 && Mark(s[p])) p--; while (q < s.Length && Mark(s[q])) q++; bool before = p >= 0 && Form(s[p]).n >= 4, after = q < s.Length && Form(s[q]).n >= 2 && n >= 4;
             if (c == '\u0644' && q < s.Length && s[q] is '\u0622' or '\u0623' or '\u0625' or '\u0627' && c == '\u0644') { int l = s[q] switch { '\u0622' => 0xFEF5, '\u0623' => 0xFEF7, '\u0625' => 0xFEF9, _ => 0xFEFB }; b.Append((char)(l + (before ? 1 : 0))); i = q; continue; }
-            if (n == 5) { b.Append(c); continue; } b.Append((char)(at + (before && after ? 3 : after ? 2 : before ? 1 : 0)));
+            if (n == 5) { b.Append(c); continue; } b.Append((char)(at + (before && after ? 3 : after ? 2 : before && n > 1 ? 1 : 0)));
         }
         return b.ToString();
     }
