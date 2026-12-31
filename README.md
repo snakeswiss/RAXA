@@ -1,7 +1,7 @@
 <p align="center"><img src="src/Raxa/Assets/raxa.png" width="420" alt="RAXA"></p>
 
 <p align="center"><b>Map editor and map maker for Metal Gear Solid: Portable Ops and Portable Ops Plus</b><br>
-Windows and Linux, open source. <a href="README.ja.md">日本語</a></p>
+Windows and Linux, eleven languages, open source. <a href="README.ja.md">日本語</a></p>
 
 ![RAXA](docs/images/hero.jpg)
 
@@ -75,9 +75,14 @@ What players stand on, what stops them and what stops bullets. **Make collision 
 
 ### 5. Zones
 
-First person zones (ducts), crawl zones, indoor zones, shadow, water and more. Pull the box to the right size.
+First person zones (ducts), indoor zones, water, deadly falls and more. Pull the box to the right size.
 
 ![zones](docs/images/zones.jpg)
+
+- **Water** as in HARBOR: a surface with the level that you set. Who falls in makes the splash and the rings of the game.
+- **Deadly falls** as in RAVINE: whoever falls into the box dies at once. Place, size and height are free, also as a depth of the water. They need RAVINE (`n13kai` of Portable Ops Plus) as the base; one click changes the base and leaves your map as it is.
+
+![water](docs/images/water.jpg)
 
 ### 6. Spawns
 
@@ -93,7 +98,9 @@ Time of day, sun, ambient light, fog, lamps with a beam. The sky can be one pict
 
 ### 8. Effects and script
 
-Snow, rain, dust in the air, breath in the cold, moving water, doors and vehicles. Dust can be switched on and off; indoor zones switch it off while a player is inside. If you know the script language you can open the whole script here too, with help for the commands. If you do not, you never have to.
+Snow, rain, dust in the air, breath in the cold, moving pictures, doors and vehicles. Snow, rain and moving pictures need a base of the `n06kai` kind. Dust can be switched on and off; indoor zones switch it off while a player is inside. If you know the script language you can open the whole script here too, with help for the commands. If you do not, you never have to.
+
+![rain and snow in a match of two players](docs/images/game_weather.jpg)
 
 ### 9. Finish
 
@@ -118,6 +125,7 @@ Everybody and everything is in the row below. Choose somebody, give him a weapon
 - **Cameras and gun cameras** hang on walls. The fan shows how far they turn.
 - **Claymores and mines**: the red shape shows the side they go off to.
 - **Dogs** with their round, and **bosses** with the direction they face.
+- **Explosive barrels**: they blow up when they are shot and set the place on fire. Missions only: they do not work in a versus match.
 - **Start, delivery truck and goal.**
 - **Rules:** reach the goal, stay unseen, everybody out, hold out, in time and so on, with the time on the clock.
 
@@ -168,7 +176,7 @@ A map gets played by everybody when it is in the SaveMGO service. For that, leav
 - **The game stops while it loads:** run the check and look at the memory. A project keeps everything, so attach the messages of the check to your issue.
 - **People have no weapon in the game:** the message of the check names what the base stage lacks. Add your disc in the settings: RAXA then takes it from there.
 
-What has been tested: exported stages run in PPSSPP with the US, European and Japanese version of Portable Ops Plus. A real PSP has not been tested yet; reports are welcome.
+What has been tested in PPSSPP: exported stages run on the US, European and Japanese versions of both games. On Portable Ops Plus (US) two linked players joined and the match ran, with snow, with rain, and with water and deadly falls. A real PSP has not been tested yet; reports are welcome.
 
 ## Build it yourself
 

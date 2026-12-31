@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.1.0
+
+- Window in eleven languages: German, Spanish, Italian, Portuguese, Russian, Korean, Chinese and Arabic are new
+- Deadly falls as in RAVINE, with free place, size and height, also as a depth of the water
+- Explosive barrels in missions
+- Snow, rain and moving pictures work on the original `n06` stages; 7.0.0 refused them
+- Own commands are written in the language of the script window
+- A base stage can be exchanged with one click when a function needs another one
+- Manual with pictures of the window in its own language
+
 ## 7.0.0
 
 First public version.
