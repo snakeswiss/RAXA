@@ -18,6 +18,8 @@ public sealed class Tok
     /// <summary>Class of a "command" statement (082bc9{hCLASS ...).</summary>
     public uint Class => Kind == 0x60 && Cmd == Gcx.Command && Args.Count > 0 && Args[0].Kind == 6 ? Args[0].Hash : 0;
 
+    public bool Is(uint cmd, uint kind) => Kind == 0x60 && Cmd == cmd && Args.Count > 0 && Args[0].Kind == 6 && Args[0].Hash == kind;
+
     public int? Num
     {
         get

@@ -21,6 +21,7 @@ public static class Arms
     public static int Item(int number) => number > 0 && number < Items.Length ? Items[number] : 0;
     /// <summary>Several numbers give the same weapon: the later ones add an ability, so the number stays in the name.</summary>
     public static string Name(int number) => Item(number) is > 0 and var i ? $"{All.First(a => a.item == i).name}  ({number})" : number == 0 ? Tr.T("no weapon") : number.ToString();
+    public static string Plain(int number) => All.FirstOrDefault(a => a.item == Item(number)).name ?? Tr.T("no weapon");
     public static uint Model(int item) => Hashes.TryGetValue(item, out var h) ? h : All.FirstOrDefault(a => a.item == item).model is { Length: > 0 } n ? Hash.Str24(n) : 0;
     public static IEnumerable<uint> Models => All.Select(a => Model(a.item)).Where(h => h != 0);
     /// <summary>Joint of the right hand, and how the games put a weapon into it: barrel along the arm, sights to the thumb.</summary>

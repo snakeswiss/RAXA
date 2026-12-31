@@ -38,14 +38,14 @@ sealed partial class App
         foreach (var i in d.Items)
         {
             if (i.Hidden) continue; bool on = Sel.Has(i.Id) || i is GuardObj q && routes.TryGetValue(q.Route, out var qr) && Sel.Has(qr.Id); var f = i switch { GuardObj g => cast.Of(g), ThingObj t => cast.Of(t), _ => null }; if (f == null) continue;
-            V3 at = i.Position; double way = i.Yaw ?? 0, tilt = 0; int motion = f.Idle; float frame = (sec + i.Id * .37f) * (float)Figure.Rate; ColRoute? r = i switch { GuardObj g => routes.GetValueOrDefault(g.Route)?.R, ThingObj { Kind: ThingKind.Dog } t => routes.GetValueOrDefault(t.Seat)?.R, _ => null };
+            V3 at = i.Position; double way = i.Yaw ?? 0, tilt = 0, sweep = 0; int motion = f.Idle; float frame = (sec + i.Id * .37f) * (float)Figure.Rate; ColRoute? r = i switch { GuardObj g => routes.GetValueOrDefault(g.Route)?.R, ThingObj { Kind: ThingKind.Dog } t => routes.GetValueOrDefault(t.Seat)?.R, _ => null };
             // the chosen one stands at his start, or at the chosen stop, so that he can be placed
             if (on && r != null && routes.GetValueOrDefault(i is GuardObj g1 ? g1.Route : ((ThingObj)i).Seat) is { } ro && ro.At >= 0 && ro.At < r.Stops.Count && Sel.Has(ro.Id)) { var s = r.Stops[ro.At]; at = s.Pos; way = Item.Wrap(Math.Atan2(s.Look.X - s.Pos.X, s.Look.Z - s.Pos.Z) * 180 / Math.PI); }
             else if (r is { Stops.Count: > 1 } && View.Play && !on) { var s = Patrol.At(r, _round + (i is GuardObj { Start: > 0 } g ? g.Start * 3 : 0)); at = s.At; way = s.Way; if (s.Walks && (s.Steep ? f.Slow : f.Walk) is >= 0 and var w) { motion = w; frame = (float)(s.Gone / Math.Max(1, f.Speed(w)) * Figure.Rate); } }
-            if (i is ThingObj { Kind: ThingKind.Camera or ThingKind.GunCamera } c) { if (routes.GetValueOrDefault(c.Seat) is { R.Stops.Count: > 0 } cr) { var v = cr.R.Stops[0].Look - cr.R.Stops[0].Pos; tilt = Math.Atan2(-v.Y, Math.Sqrt(v.X * v.X + v.Z * v.Z)) * 180 / Math.PI; } if (View.Play && c.Left + c.Right > 0) way += (c.Right + c.Left) / 2 * Math.Sin(_round * .9 + i.Id) + (c.Left - c.Right) / 2; }
-            _shown[i.Id] = (at, way); var m = Matrix4x4.CreateRotationX((float)(tilt * Math.PI / 180)) * Matrix4x4.CreateRotationY((float)(way * Math.PI / 180)) * Matrix4x4.CreateTranslation(at.F);
+            if (i is ThingObj { Kind: ThingKind.Camera or ThingKind.GunCamera } c) { if (routes.GetValueOrDefault(c.Seat) is { R.Stops.Count: > 0 } cr) { var v = cr.R.Stops[0].Look - cr.R.Stops[0].Pos; tilt = Math.Atan2(-v.Y, Math.Sqrt(v.X * v.X + v.Z * v.Z)) * 180 / Math.PI; } if (View.Play && c.Left + c.Right > 0) sweep = (c.Right + c.Left) / 2 * Math.Sin(_round * .9 + i.Id) + (c.Left - c.Right) / 2; }
+            _shown[i.Id] = (at, way + sweep); var m = Matrix4x4.CreateRotationY((float)(way * Math.PI / 180)) * Matrix4x4.CreateTranslation(at.F);
             if (Cam.Screen(at.F + Vector3.UnitY * 900) is not { } sp || sp.X < -400 || sp.Y < -400 || sp.X > _vs.X + 400 || sp.Y > _vs.Y + 400) { if (Vector3.Distance(Cam.Eye, at.F) > 4000) continue; }
-            if (!_actors.TryGetValue(i.Id, out var a) || !ReferenceEquals(a.Figure, f)) _actors[i.Id] = a = f.Make(); bool moved = a.Pose(motion, f.Motion(motion) is { } mo ? frame % mo.Frames : 0); Scene.Actors.Add((a, m, Sel.Has(i.Id), moved));
+            if (!_actors.TryGetValue(i.Id, out var a) || !ReferenceEquals(a.Figure, f)) _actors[i.Id] = a = f.Make(); bool moved = i is ThingObj { Kind: ThingKind.Camera or ThingKind.GunCamera } ? a.Head(sweep, tilt) : a.Pose(motion, f.Motion(motion) is { } mo ? frame % mo.Frames : 0); Scene.Actors.Add((a, m, Sel.Has(i.Id), moved));
         }
     }
 }

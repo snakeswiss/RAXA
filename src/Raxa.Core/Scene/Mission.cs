@@ -171,7 +171,7 @@ public static partial class Mission
                 }
             run.Store(); var dead = new HashSet<Tok>(); foreach (var key in m.Gone) if (at.TryGetValue(key, out int i)) dead.Add(Root(run.All[i])); if (dead.Count > 0) foreach (var b in g.Blocks().ToList()) b.RemoveAll(dead.Contains);
         }
-        if (!m.Own) return; if (Soldiers(g, d.All<GuardObj>().ToList(), notes) is { } home) WriteGear(g, d, home, notes);
+        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); if (Soldiers(g, men, notes) is { } home) WriteGear(g, d, home, notes); Arsenal.Load(g, men.Select(o => o.Weapon));
     }
 
     /// <summary>Keeps soldiers on their routes after a change: whoever was moved in this step leads.</summary>

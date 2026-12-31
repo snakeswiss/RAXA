@@ -54,7 +54,7 @@ public sealed class Cast
     {
         if (!_mdp.TryGetValue(Hash.Str24(model), out var b)) return null; var f = new Figure(Motions(motions)); f.Add(new Mdp(b), _txp, look); foreach (var x in more) if (_mdp.TryGetValue(Hash.Str24(x), out var e)) f.Add(new Mdp(e), _txp, 0, stay: true);
         if (Arms.Model(arm) is > 0 and var h && _mdp.TryGetValue(h, out var w)) f.Add(new Mdp(w), _txp, 0, Arms.Hand, Arms.Grip(arm));
-        if (motions == "enemy") { if (arm is 1 or 2 or 3 or 15) f.Acts(0x134AD9, 0x6957DB, 0x2AE7BB); else f.Acts(0x304EC9, 0x8A3509, 0x9B3B17); } else if (motions == "grd") f.Acts(0xCE6DAE, 0xC41063, 0xC41063); return f;
+        if (motions == "enemy") { if (arm is 1 or 2 or 3 or 15) f.Acts(0x134AD9, 0x6957DB, 0x2AE7BB); else f.Acts(0x304EC9, 0x8A3509, 0x9B3B17); } else if (motions == "grd") f.Acts(0xC4B117, 0xC41063, 0xC41063); return f;
     });
 
     public Figure? Of(GuardObj g) => Troops.Model(_game, g.Unit) is { Length: > 0 } m ? Man(m + "_def", g.Look, "enemy", Arms.Item(g.Weapon)) : null;
@@ -95,7 +95,7 @@ public sealed class Figure(Mtar? motions)
         // of open and shut eyes the open ones use one picture more
         int Pics(uint n) => Enumerable.Range(0, m.Faces.Count).Where(t => (m.Meshes[m.MeshOf[t]].Name & 0xFFFFFF) == n).Select(t => m.Faces.Tex[t]).Distinct().Count();
         void Shut(uint a, uint b) { if (names.Contains(a) && names.Contains(b)) hide.Add(Pics(a) >= Pics(b) ? b : a); } for (uint k = 0; k < 3; k++) Shut(0x5B80F2 + k, 0x9DE57D + k); Shut(0x4F2776, 0x2C56DD);
-        return [.. Enumerable.Range(0, m.Faces.Count).Where(t => !hide.Contains(m.Meshes[m.MeshOf[t]].Name & 0xFFFFFF))];
+        return [.. Enumerable.Range(0, m.Faces.Count).Where(t => m.Faces.Tex[t] != 0 && !hide.Contains(m.Meshes[m.MeshOf[t]].Name & 0xFFFFFF))];
     }
 
     public void Add(Mdp m, IReadOnlyDictionary<uint, byte[]> pictures, int look, uint joint = 0, Matrix4x4? hold = null, bool stay = false)
@@ -104,7 +104,7 @@ public sealed class Figure(Mtar? motions)
         if (pictures.TryGetValue(m.NameHash, out var b)) foreach (var (c, p) in Txp.Read(b)) Pictures.TryAdd(c, p);
     }
 
-    public Actor Make() { var a = new Actor(this); foreach (var p in _parts) a.Add(p.Joint == 0 && !p.Stay && Moves ? new Puppet(p.Model, motions) : null); return a; }
+    public Actor Make() { var a = new Actor(this); foreach (var p in _parts) a.Add(p.Joint == 0 && !p.Stay && p.Model.Skin.Count > 0 && p.Model.Bones.Count > 1 ? new Puppet(p.Model, motions) : null); return a; }
 
     /// <summary>One man of this kind: he has corners of his own.</summary>
     public sealed class Actor
@@ -112,6 +112,13 @@ public sealed class Figure(Mtar? motions)
         readonly Figure _f; readonly List<Puppet?> _p = []; public Figure Figure => _f; public readonly Vector3[] P, N; (int m, float t) _now = (-1, 0);
         internal Actor(Figure f) { _f = f; P = [.. f.Faces.P.AsSpan(0, 3 * f.Faces.Count)]; N = [.. f.Faces.N.AsSpan(0, 3 * f.Faces.Count)]; }
         internal void Add(Puppet? p) => _p.Add(p);
+
+        /// <summary>A camera: its foot stays on the wall, its head turns and looks down, in degrees.</summary>
+        public bool Head(double turn, double down)
+        {
+            if (_p.Count == 0 || _p[0] is not { } body || _now == (-2 - (int)Math.Round(down * 10), (float)turn)) return false; _now = (-2 - (int)Math.Round(down * 10), (float)turn);
+            body.Pose(null, 0, Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(turn * Math.PI / 180)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (float)(down * Math.PI / 180))); int at = 0; foreach (int t in _f._parts[0].Tris) for (int c = 0; c < 3; c++, at++) { P[at] = body.P[3 * t + c]; N[at] = body.N[3 * t + c]; } return true;
+        }
 
         /// <summary>True when the corners changed. The way that a motion goes is taken out: whoever draws moves the man.</summary>
         public bool Pose(int motion, float frame)

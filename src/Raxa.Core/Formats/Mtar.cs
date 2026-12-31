@@ -41,6 +41,26 @@ public sealed class Mtar
     }
     long Bits(long bit, int n) { int b = (int)(bit >> 3), s = (int)(bit & 7); long v = 0; for (int k = 0; 8 * k < s + n; k++) v |= (long)_r.U8(b + k) << (8 * k); return v >> s & ((1L << n) - 1); }
 
+    /// <summary>A copy of the archive a with these motions of b.</summary>
+    public static byte[] Merge(byte[] a, byte[] b, IReadOnlySet<int> slots)
+    {
+        var m = new Mtar(a); var o = new Mtar(b); var w = new Buf(); w.Add(a.AsSpan(0, m._data)); var at = new int[m.Count]; var size = new int[m.Count];
+        for (int i = 0; i < m.Count; i++)
+        {
+            var from = slots.Contains(i) ? o : m; int n = Math.Max(0, from._r.I32(from._table + 8 * i + 4)); at[i] = w.Length - m._data; size[i] = n; if (n == 0) continue;
+            w.Add((from == o ? b : a).AsSpan(from._data + from._r.I32(from._table + 8 * i), n)); while ((w.Length - m._data) % 16 != 0) w.U8(0);
+        }
+        var r = w.ToArray(); for (int i = 0; i < m.Count; i++) { BitConverter.TryWriteBytes(r.AsSpan(m._table + 8 * i), at[i]); BitConverter.TryWriteBytes(r.AsSpan(m._table + 8 * i + 4), size[i]); } return r;
+    }
+
+    /// <summary>The same for the file of steps, sounds and shots that belongs to the archive (.mtsq).</summary>
+    public static byte[] MergeEvents(byte[] a, byte[] b, IReadOnlySet<int> slots)
+    {
+        var x = new Bin(a); var y = new Bin(b); int n = x.I32(4); if (y.I32(4) != n) return a; var head = new Buf(); var data = new Buf();
+        for (int i = 0; i < n; i++) { var (r, d) = slots.Contains(i) ? (y, b) : (x, a); int e = 32 + 16 * i, o = r.I32(e + 4), size = r.I32(e + 8); head.U32(r.U32(e)).U32((uint)data.Length).U32((uint)size).U32(r.U32(e + 12)); data.Add(d.AsSpan(32 + 16 * n + o, size)); }
+        var f = new Buf(); f.Add(a.AsSpan(0, 8)).U32((uint)data.Length).Add(a.AsSpan(12, 20)).Add(head.Span).Add(data.Span); return f.ToArray();
+    }
+
     /// <summary>An angle and an axis whose parts add up to 1; three signs.</summary>
     static Quaternion Turn(long a, long b, long c, int f, int n)
     {
