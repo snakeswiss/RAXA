@@ -1,0 +1,49 @@
+name: build
+on:
+  push:
+    branches: [main, dev]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, exe: RAXA.exe }
+          - { os: ubuntu-latest, rid: linux-x64, exe: RAXA }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet test tests/Raxa.Tests/Raxa.Tests.csproj -c Release
+      - run: dotnet publish src/Raxa/Raxa.csproj -c Release -r ${{ matrix.rid }} --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o RAXA-${{ matrix.rid }}
+      - run: cp LICENSE THIRD_PARTY_NOTICES.md README.md README.ja.md RAXA-${{ matrix.rid }}/
+      - name: software OpenGL for the test on Windows
+        if: runner.os == 'Windows'
+        run: |
+          curl -sSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/25.0.7/mesa3d-25.0.7-release-msvc.7z
+          7z x -y -omesa mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll
+          cp -r RAXA-${{ matrix.rid }} smoke && cp mesa/x64/*.dll smoke/
+      - name: start the window
+        run: |
+          printf 'wait 10\nshot start.png\ncall new\nwait 10\nshot new.png\n' > smoke.txt
+          if [ "$RUNNER_OS" = Windows ]; then GALLIUM_DRIVER=llvmpipe smoke/RAXA.exe --ui smoke.txt 1280x720
+          else sudo apt-get install -y xvfb libgl1-mesa-dri > /dev/null; LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1000x24" RAXA-${{ matrix.rid }}/RAXA --ui smoke.txt 1280x720; fi
+          ls -la start.png new.png
+      - uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.rid }}", path: "*.png" }
+      - name: pack
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then 7z a RAXA-${{ matrix.rid }}.zip RAXA-${{ matrix.rid }}; else tar czf RAXA-${{ matrix.rid }}.tar.gz RAXA-${{ matrix.rid }}; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "RAXA-${{ matrix.rid }}", path: "RAXA-${{ matrix.rid }}.*" }
+      - name: release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "RAXA ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md" || true
+          gh release upload "$GITHUB_REF_NAME" RAXA-${{ matrix.rid }}.* --clobber

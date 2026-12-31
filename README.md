@@ -1,2 +1,190 @@
-# raxa
-MPO/MPO+ map editor/creator
+<p align="center"><img src="src/Raxa/Assets/raxa.png" width="420" alt="RAXA"></p>
+
+<p align="center"><b>Map editor and map maker for Metal Gear Solid: Portable Ops and Portable Ops Plus</b><br>
+Windows and Linux, open source. <a href="README.ja.md">日本語</a></p>
+
+![RAXA](docs/images/hero.jpg)
+
+RAXA builds complete stages, for versus and for single player. Start with an empty ground, with a map from your own disc or with a model from Blender. At the end you have every file of the stage for the US, European and Japanese game, checked, and one click starts it in PPSSPP.
+
+This map was made from nothing in RAXA. Below it runs in the real game:
+
+| Versus | Single player mission |
+| --- | --- |
+| ![versus](docs/images/game_versus.gif) | ![mission](docs/images/game_mission.gif) |
+
+**The whole way in one video, from the empty window to the running game:** [raxa_tutorial.mp4](https://github.com/snakeswiss/raxa/releases/latest/download/raxa_tutorial.mp4)
+
+## Contents
+
+1. [Install](#install)
+2. [First start](#first-start)
+3. [Your first map in nine steps](#your-first-map-in-nine-steps)
+4. [Single player missions](#single-player-missions)
+5. [Open and change an existing map](#open-and-change-an-existing-map)
+6. [Files that RAXA reads and writes](#files-that-raxa-reads-and-writes)
+7. [Hand your map over](#hand-your-map-over)
+8. [Keys](#keys)
+9. [When something does not work](#when-something-does-not-work)
+10. [Build it yourself](#build-it-yourself)
+
+## Install
+
+Download the file for your computer from [Releases](https://github.com/snakeswiss/raxa/releases/latest). Nothing else has to be installed.
+
+- **Windows 10 or 11, 64 bit:** `RAXA-win-x64.zip`. Unpack the whole folder, then start `RAXA.exe`.
+- **Linux, 64 bit:** `RAXA-linux-x64.tar.gz`. Unpack it, then start `./RAXA`.
+
+You need a graphics card with OpenGL 3.3, and **your own copy of the game** as an ISO or CSO file. RAXA contains no game files. To try maps on the computer you also need [PPSSPP](https://www.ppsspp.org).
+
+## First start
+
+1. Press **New map**. RAXA asks for your game disc (ISO or CSO) the first time. It only reads the disc, it never changes it.
+2. If you own the game in more than one region, add those discs in **Edit > Settings**. RAXA then writes the files for all of them.
+3. In the same place you choose where PPSSPP is, for the test with one click, and the mouse and keys: the ones of Blender or of Unity.
+
+The window looks like this: the steps are on top, the list of everything on the map is on the left, the settings of the step are on the right, and pictures, objects and people are in the row below.
+
+## Your first map in nine steps
+
+**File > New map** asks for a base: a stage of your disc. RAXA takes its script and sounds and leaves its map out. Then follow the steps on top from left to right. You can go back at any time, and **Ctrl+Z** takes back everything.
+
+### 1. Model
+
+Build with blocks: floor, wall, box, ramp, stairs, pillar, doorway, room, railing, fence, roof. Click a block, set its size, click in the view. Or bring in a model from Blender or from another game.
+
+![blocks](docs/images/build.jpg)
+
+### 2. Pictures
+
+Bring in your own pictures (PNG, JPG, TGA ...) and pull them from the row onto a surface. RAXA turns them into the size and colours that the PSP can hold.
+
+### 3. Collision
+
+What players stand on, what stops them and what stops bullets. **Make collision for everything** makes it from the model. Afterwards every surface can be changed: material and sound of steps, bullets go through, only for bullets, and so on.
+
+![collision](docs/images/collision.jpg)
+
+### 4. Movement
+
+- **Railings and ledges** that a player can hang from: RAXA finds them. A railing has to stand at the edge of the floor, with a drop of at least 3.5 m.
+- **Ladders:** click the wall they stand against.
+- **Free ends of walls**, where a player can lean round the corner: found with one click.
+
+![movement](docs/images/movement.jpg)
+
+### 5. Zones
+
+First person zones (ducts), crawl zones, indoor zones, shadow, water and more. Pull the box to the right size.
+
+![zones](docs/images/zones.jpg)
+
+### 6. Spawns
+
+**Suggest a layout** puts the starts, goals and items of every rule on ground that players can reach. Then move what you do not like.
+
+![spawns](docs/images/spawns.jpg)
+
+### 7. Light and sky
+
+Time of day, sun, ambient light, fog, lamps with a beam. The sky can be one picture of your own; it can turn, with its own axis and speed.
+
+![light](docs/images/light.jpg)
+
+### 8. Effects and script
+
+Snow, rain, dust in the air, breath in the cold, moving water, doors and vehicles. Dust can be switched on and off; indoor zones switch it off while a player is inside. If you know the script language you can open the whole script here too, with help for the commands. If you do not, you never have to.
+
+### 9. Finish
+
+1. **Draw the mini map**: it is drawn from what players can reach, one picture for each storey.
+2. **Check the map**: RAXA lists everything that would go wrong in the game. Click a line to go there. The bars show how much of the memory of a PSP-1000 the map takes. Stay out of the red.
+3. **Walk on the map** in RAXA.
+4. **Export the stage**, or try it in PPSSPP at once.
+
+![finish](docs/images/finish.jpg)
+
+## Single player missions
+
+**File > New map** asks whether you want a versus map or a single player mission. A finished versus map becomes a mission with **File > Make a single player stage from it**.
+
+![mission](docs/images/mission.jpg)
+
+Everybody and everything is in the row below. Choose somebody, give him a weapon, click where he stands, or pull him onto the map. The view shows the real model, with the way he holds this weapon.
+
+![soldier](docs/images/soldier.jpg)
+
+- **Soldiers** with body, weapon and round. A round is a line of stops: click one after the other, and set at each stop how long he waits and where he looks.
+- **Cameras and gun cameras** hang on walls. The fan shows how far they turn.
+- **Claymores and mines**: the red shape shows the side they go off to.
+- **Dogs** with their round, and **bosses** with the direction they face.
+- **Start, delivery truck and goal.**
+- **Rules:** reach the goal, stay unseen, everybody out, hold out, in time and so on, with the time on the clock.
+
+What a mission can have depends on its base stage, because the program part of the stage comes from there. RAXA only offers bases that have what you ask for.
+
+## Open and change an existing map
+
+**File > New map** can take a stage of your disc together with its map. **File > Open** reads a stage folder, a `_zar` file or a project. Move a wall, change pictures, add a railing, export. What you do not touch stays exactly as it was.
+
+## Files that RAXA reads and writes
+
+| | Reads | Writes |
+| --- | --- | --- |
+| Models | FBX, OBJ, glTF, GLB, DAE, 3DS, PLY, STL, X, BLEND (with Blender installed) | FBX, OBJ, GLB |
+| Portable Ops, Portable Ops Plus | stage folders, ISO, CSO, US, EU, JP | complete stages, US, EU, JP |
+| Metal Gear Solid 1, 2, 3, 4 | models and pictures of maps (KMD, KMS, MDL, MDN with their pictures). Files of MGS4 have to be decrypted first. | |
+| Pictures | PNG, JPG, TGA, BMP, GIF, PSD, DDS, PCX | PNG |
+
+The reading of the older games is new and has been tried with few files so far. If one does not open, please write an issue with the name of the file and the message, not with the file itself.
+
+## Hand your map over
+
+A map gets played by everybody when it is in the SaveMGO service. For that, leave **Package to hand over** switched on in the export: RAXA writes one ZIP with the stage, the project, the result of the check, a sheet with the facts, and pictures. Give this ZIP to the SaveMGO team. They look at the map and decide.
+
+## Keys
+
+| | |
+| --- | --- |
+| Right mouse button | look round, with W A S D: fly |
+| Middle button, wheel | slide, closer |
+| Alt and left button | turn round the middle |
+| G, R, S (as in Blender) or W, E, R (as in Unity) | move, turn, size |
+| Q | choose |
+| F | show the chosen thing |
+| H, Alt+H | hide, show everything |
+| Tab | single faces |
+| Ctrl+D | duplicate |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+| Ctrl+S, Ctrl+E | save the project, export |
+| Num 7, 1, 3, 5 | from above, front, right, without perspective |
+| F5, F6 | walk on the map, check the map |
+| F1 | first steps |
+
+## When something does not work
+
+- **The window does not open:** update the driver of the graphics card. OpenGL 3.3 is needed.
+- **The check says that the map has no base stage:** add your disc in **Edit > Settings**, then choose the base in the export window.
+- **The game stops while it loads:** run the check and look at the memory. A project keeps everything, so attach the messages of the check to your issue.
+- **People have no weapon in the game:** the message of the check names what the base stage lacks. Add your disc in the settings: RAXA then takes it from there.
+
+What has been tested: exported stages run in PPSSPP with the US, European and Japanese version of Portable Ops Plus. A real PSP has not been tested yet; reports are welcome.
+
+## Build it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```
+git clone https://github.com/snakeswiss/raxa
+cd raxa
+dotnet run --project src/Raxa -c Release
+dotnet test tests/Raxa.Tests
+```
+
+`src/Raxa.Core` reads, writes and checks maps and has no window. `src/Raxa` is the window. The texts are in English in the code; `src/Raxa/Assets/lang` has one file for each language, and `tools/strings.py` lists what is missing.
+
+## Licence
+
+RAXA is free software under the [GPL, version 2 or later](LICENSE). See [third party notices](THIRD_PARTY_NOTICES.md). The idea of an open map editor for this series comes from [Haven](https://github.com/cipherxof/Haven) by TriggerHappy.
+
+Made by RedCode Interactive for [SaveMGO](https://savemgo.com). Metal Gear Solid and Portable Ops are trademarks of Konami Digital Entertainment, which has nothing to do with this project.
