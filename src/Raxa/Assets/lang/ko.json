@@ -82,7 +82,6 @@
  "{0}: he has no route. He needs one stop at least.": "{0}: 경로가 없습니다. 정지점이 하나 이상 필요합니다.",
  "{0}, stop {1}: there is no floor under it.": "{0}, 정지점 {1}: 아래에 바닥이 없습니다.",
  "this script has no level command to put new ones behind": "이 스크립트에는 새 명령을 뒤에 붙일 레벨 명령이 없습니다",
- "the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water": "이 스테이지의 프로그램 모듈은 그림을 움직일 수 없습니다: 눈, 비, 움직이는 물에는 n06kai 계열 스테이지를 기본으로 쓰세요",
  "This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game.": "이 맵에는 기본 스테이지가 없습니다: 스크립트, 소리, 글자, 프로그램 모듈이 없습니다. 이 파일만으로는 게임에서 작동하지 않습니다.",
  "the mini map needs collision and spawns: nobody can walk on this map yet": "미니맵에는 충돌과 스폰이 필요합니다: 아직 아무도 이 맵을 걸을 수 없습니다",
  "this stage has no mini map to replace": "이 스테이지에는 바꿀 미니맵이 없습니다",
@@ -218,7 +217,6 @@
  "The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.": "맵은 이 지역들의 파일을 갖게 됩니다. US, EU, JP를 모두 가지려면 설정에서 다른 디스크를 추가하세요.",
  "train stages: one order, all soldiers out. trneko stages: the Infinity missions, their rules can be chosen. bossrush stages: a boss.": "train 스테이지: 명령 하나, 병사 전원 제압. trneko 스테이지: Infinity 미션, 규칙을 고를 수 있음. bossrush 스테이지: 보스.",
  "st01 to st20 are the stages of the story, each with several versions.": "st01부터 st20은 스토리 스테이지이며 각각 여러 버전이 있습니다.",
- "n01kai is the usual base. For snow, rain and moving water take n06kai.": "n01kai가 보통의 기본입니다. 눈, 비, 움직이는 물에는 n06kai를 쓰세요.",
  "Folder": "폴더",
  "not chosen": "선택 안 함",
  "Choose a stage folder ...": "스테이지 폴더 선택 ...",
@@ -801,8 +799,6 @@
  "Speed": "속도",
  "Wind": "바람",
  "Opacity": "불투명도",
- "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "이 기본 스테이지({0})의 프로그램 모듈은 그림을 움직일 수 없습니다. n06kai 기반 스테이지를 쓰세요.",
- "It starts at the highest surface, so nothing falls under a roof.": "가장 높은 면에서 시작하므로 지붕 아래에는 내리지 않습니다.",
  "Dust in the air": "공중의 먼지",
  "Dust drifts past the camera": "카메라 앞으로 먼지가 지나감",
  "The haze of the game's own stages": "게임 스테이지의 안개 먼지",
@@ -1052,6 +1048,10 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "낙사에는 MPO+의 맵인 RAVINE이 필요합니다.",
  "Take {0} ({1}) as the base": "{0} ({1})을(를) 기본으로 쓰기",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "그러면 스크립트, 소리, 프로그램이 {0}에서 옵니다. 맵은 그대로입니다.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "부서지는 것과 폭발하는 드럼통은 온라인에서 작동하지 않습니다: 두 번째 플레이어가 들어올 때 그 사람의 게임이 멈춥니다. 미션에서만 쓰세요.",
- "Choose a stage": "스테이지 선택"
+ "Choose a stage": "스테이지 선택",
+ "Explosive barrels work online only on SOVIET PATROL BASE (n02kai, in MPO n02). On another base stage the game of the second player stops when he joins.": "폭발 드럼통은 온라인에서 SOVIET PATROL BASE(n02kai, MPO는 n02)에서만 작동합니다. 다른 기본 스테이지에서는 두 번째 플레이어가 참가할 때 게임이 멈춥니다.",
+ "n01kai is the usual base. For moving water take n06kai.": "보통은 n01kai를 기본으로 씁니다. 움직이는 물에는 n06kai를 쓰세요.",
+ "Add a barrel": "드럼통 추가",
+ "The base stage of this map has no barrels.": "이 맵의 기본 스테이지에는 드럼통이 없습니다.",
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "자기 병사 주위, 카메라 앞에 내리며 지붕 아래에서는 그칩니다."
 }

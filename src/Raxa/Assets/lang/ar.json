@@ -82,7 +82,6 @@
  "{0}: he has no route. He needs one stop at least.": "{0}: ليس له مسار. يحتاج إلى محطة واحدة على الأقل.",
  "{0}, stop {1}: there is no floor under it.": "{0}، المحطة {1}: لا توجد أرضية تحتها.",
  "this script has no level command to put new ones behind": "لا يوجد في هذا السكربت أمر مستوى يمكن وضع أوامر جديدة بعده",
- "the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water": "وحدة برنامج هذه المرحلة لا تستطيع تحريك الصور: استخدم مرحلة من نوع n06kai أساسًا للثلج والمطر والماء المتحرك",
  "This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game.": "ليس لهذه الخريطة مرحلة أساس: السكربت والأصوات والحروف ووحدة البرنامج مفقودة. هذه الملفات وحدها لا تعمل في اللعبة.",
  "the mini map needs collision and spawns: nobody can walk on this map yet": "تحتاج الخريطة المصغرة إلى التصادم ونقاط الظهور: لا يستطيع أحد المشي على هذه الخريطة بعد",
  "this stage has no mini map to replace": "ليس لهذه المرحلة خريطة مصغرة يمكن استبدالها",
@@ -218,7 +217,6 @@
  "The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.": "تحصل الخريطة على ملفات لهذه المناطق. أضف أقراصك الأخرى في الإعدادات للحصول على US و EU و JP.",
  "train stages: one order, all soldiers out. trneko stages: the Infinity missions, their rules can be chosen. bossrush stages: a boss.": "مراحل train: أمر واحد، إقصاء كل الجنود. مراحل trneko: مهمات Infinity ويمكن اختيار قواعدها. مراحل bossrush: زعيم.",
  "st01 to st20 are the stages of the story, each with several versions.": "من st01 إلى st20 مراحل القصة، ولكل منها عدة نسخ.",
- "n01kai is the usual base. For snow, rain and moving water take n06kai.": "n01kai هي الأساس المعتاد. للثلج والمطر والماء المتحرك استخدم n06kai.",
  "Folder": "المجلد",
  "not chosen": "غير محدد",
  "Choose a stage folder ...": "اختر مجلد مرحلة ...",
@@ -801,8 +799,6 @@
  "Speed": "السرعة",
  "Wind": "الريح",
  "Opacity": "العتامة",
- "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "وحدة برنامج مرحلة الأساس هذه ({0}) لا تستطيع تحريك الصور. استخدم مرحلة أساسها n06kai.",
- "It starts at the highest surface, so nothing falls under a roof.": "يبدأ من أعلى سطح، فلا يسقط شيء تحت سقف.",
  "Dust in the air": "غبار في الهواء",
  "Dust drifts past the camera": "يمر الغبار أمام الكاميرا",
  "The haze of the game's own stages": "ضباب مراحل اللعبة نفسها",
@@ -1052,6 +1048,10 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "السقوط القاتل يحتاج إلى RAVINE وهي خريطة من MPO+.",
  "Take {0} ({1}) as the base": "استخدم {0} ({1}) أساسًا",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "عندها يأتي السكربت والأصوات والبرنامج من {0}. تبقى خريطتك كما هي.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "الأشياء التي تنكسر والبراميل المتفجرة لا تعمل عبر الشبكة: تتوقف لعبة اللاعب الثاني عندما ينضم. استخدمها في المهمات فقط.",
- "Choose a stage": "اختر مرحلة"
+ "Choose a stage": "اختر مرحلة",
+ "Explosive barrels work online only on SOVIET PATROL BASE (n02kai, in MPO n02). On another base stage the game of the second player stops when he joins.": "تعمل البراميل المتفجرة عبر الشبكة فقط على SOVIET PATROL BASE (n02kai، وفي MPO n02). مع مرحلة أساس أخرى تتوقف لعبة اللاعب الثاني عند انضمامه.",
+ "n01kai is the usual base. For moving water take n06kai.": "n01kai هي مرحلة الأساس المعتادة. للماء المتحرك استعمل n06kai.",
+ "Add a barrel": "أضف برميلاً",
+ "The base stage of this map has no barrels.": "مرحلة الأساس لهذه الخريطة لا تحتوي على براميل.",
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "يتساقط حول جنديك أمام الكاميرا ويتوقف تحت السقف."
 }

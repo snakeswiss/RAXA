@@ -82,7 +82,6 @@
  "{0}: he has no route. He needs one stop at least.": "{0}: não tem percurso. Precisa de pelo menos uma paragem.",
  "{0}, stop {1}: there is no floor under it.": "{0}, paragem {1}: não há chão por baixo.",
  "this script has no level command to put new ones behind": "este script não tem comando de nível a seguir ao qual pôr novos",
- "the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water": "o módulo de programa deste stage não consegue mover imagens: usa como base um stage do tipo n06kai para neve, chuva e água em movimento",
  "This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game.": "Este mapa não tem stage de base: faltam o script, os sons, as letras e o módulo de programa. Estes ficheiros sozinhos não funcionam no jogo.",
  "the mini map needs collision and spawns: nobody can walk on this map yet": "o minimapa precisa de colisão e de spawns: ainda ninguém pode andar neste mapa",
  "this stage has no mini map to replace": "este stage não tem minimapa para substituir",
@@ -218,7 +217,6 @@
  "The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.": "O mapa terá ficheiros para estas regiões. Acrescenta os teus outros discos nas definições para ter US, EU e JP.",
  "train stages: one order, all soldiers out. trneko stages: the Infinity missions, their rules can be chosen. bossrush stages: a boss.": "stages train: uma ordem, eliminar todos os soldados. stages trneko: as missões Infinity, com regras à escolha. stages bossrush: um boss.",
  "st01 to st20 are the stages of the story, each with several versions.": "st01 a st20 são os stages da história, cada um em várias versões.",
- "n01kai is the usual base. For snow, rain and moving water take n06kai.": "n01kai é a base habitual. Para neve, chuva e água em movimento usa n06kai.",
  "Folder": "Pasta",
  "not chosen": "não escolhida",
  "Choose a stage folder ...": "Escolher uma pasta de stage ...",
@@ -801,8 +799,6 @@
  "Speed": "Velocidade",
  "Wind": "Vento",
  "Opacity": "Opacidade",
- "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "O módulo de programa deste stage de base ({0}) não consegue mover imagens. Usa como base um stage com n06kai.",
- "It starts at the highest surface, so nothing falls under a roof.": "Começa na superfície mais alta, por isso nada cai debaixo de um telhado.",
  "Dust in the air": "Poeira no ar",
  "Dust drifts past the camera": "Passa poeira à frente da câmara",
  "The haze of the game's own stages": "A bruma dos stages originais",
@@ -1052,6 +1048,10 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "As quedas mortais precisam de RAVINE, que é um mapa de MPO+.",
  "Take {0} ({1}) as the base": "Usar {0} ({1}) como base",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "O script, os sons e o programa vêm então de {0}. O teu mapa fica como está.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "As coisas que se partem e os barris explosivos não funcionam em linha: o jogo do segundo jogador para quando ele entra. Usa-os só em missões.",
- "Choose a stage": "Escolher um stage"
+ "Choose a stage": "Escolher um stage",
+ "Explosive barrels work online only on SOVIET PATROL BASE (n02kai, in MPO n02). On another base stage the game of the second player stops when he joins.": "Os barris explosivos só funcionam online em SOVIET PATROL BASE (n02kai, no MPO n02). Com outro stage de base, o jogo do segundo jogador para quando ele entra.",
+ "n01kai is the usual base. For moving water take n06kai.": "n01kai é a base habitual. Para água em movimento use n06kai.",
+ "Add a barrel": "Adicionar um barril",
+ "The base stage of this map has no barrels.": "O stage de base deste mapa não tem barris.",
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "Cai à volta do próprio soldado, à frente da câmara, e para debaixo de um telhado."
 }

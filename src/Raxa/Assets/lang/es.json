@@ -82,7 +82,6 @@
  "{0}: he has no route. He needs one stop at least.": "{0}: no tiene ruta. Necesita al menos una parada.",
  "{0}, stop {1}: there is no floor under it.": "{0}, parada {1}: no hay suelo debajo.",
  "this script has no level command to put new ones behind": "este script no tiene comando de nivel tras el que poner otros nuevos",
- "the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water": "el módulo de programa de este stage no puede mover imágenes: usa como base un stage del tipo n06kai para nieve, lluvia y agua en movimiento",
  "This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game.": "Este mapa no tiene stage base: faltan el script, los sonidos, las letras y el módulo de programa. Estos archivos solos no funcionan en el juego.",
  "the mini map needs collision and spawns: nobody can walk on this map yet": "el minimapa necesita colisión y apariciones: aún nadie puede andar por este mapa",
  "this stage has no mini map to replace": "este stage no tiene minimapa que sustituir",
@@ -218,7 +217,6 @@
  "The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.": "El mapa tendrá archivos para estas regiones. Añade tus otros discos en los ajustes para tener US, EU y JP.",
  "train stages: one order, all soldiers out. trneko stages: the Infinity missions, their rules can be chosen. bossrush stages: a boss.": "stages train: una orden, eliminar a todos los soldados. stages trneko: las misiones Infinity, con reglas a elegir. stages bossrush: un jefe.",
  "st01 to st20 are the stages of the story, each with several versions.": "st01 a st20 son los stages de la historia, cada uno con varias versiones.",
- "n01kai is the usual base. For snow, rain and moving water take n06kai.": "n01kai es la base habitual. Para nieve, lluvia y agua en movimiento usa n06kai.",
  "Folder": "Carpeta",
  "not chosen": "sin elegir",
  "Choose a stage folder ...": "Elegir una carpeta de stage ...",
@@ -801,8 +799,6 @@
  "Speed": "Velocidad",
  "Wind": "Viento",
  "Opacity": "Opacidad",
- "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "El módulo de programa de este stage base ({0}) no puede mover imágenes. Usa como base un stage con n06kai.",
- "It starts at the highest surface, so nothing falls under a roof.": "Empieza en la superficie más alta, así que nada cae bajo un tejado.",
  "Dust in the air": "Polvo en el aire",
  "Dust drifts past the camera": "Pasa polvo ante la cámara",
  "The haze of the game's own stages": "La bruma de los stages originales",
@@ -1052,6 +1048,10 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "Las caídas mortales necesitan RAVINE, que es un mapa de MPO+.",
  "Take {0} ({1}) as the base": "Usar {0} ({1}) como base",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "El script, los sonidos y el programa vienen entonces de {0}. Tu mapa queda como está.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Las cosas que se rompen y los barriles explosivos no funcionan en línea: el juego del segundo jugador se para cuando se une. Úsalos solo en misiones.",
- "Choose a stage": "Elegir un stage"
+ "Choose a stage": "Elegir un stage",
+ "Explosive barrels work online only on SOVIET PATROL BASE (n02kai, in MPO n02). On another base stage the game of the second player stops when he joins.": "Los barriles explosivos solo funcionan en línea en SOVIET PATROL BASE (n02kai, en MPO n02). Con otro stage base, el juego del segundo jugador se detiene al entrar.",
+ "n01kai is the usual base. For moving water take n06kai.": "n01kai es la base habitual. Para agua en movimiento usa n06kai.",
+ "Add a barrel": "Añadir un barril",
+ "The base stage of this map has no barrels.": "El stage base de este mapa no tiene barriles.",
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "Cae alrededor del propio soldado, delante de la cámara, y se detiene bajo un techo."
 }

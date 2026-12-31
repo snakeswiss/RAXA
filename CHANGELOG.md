@@ -2,7 +2,12 @@
 
 ## 7.2.0
 
+- Explosive barrels in versus maps on the base stages `n02kai` and `n02`: shots, damage and the broken barrel are the same for every player
+- Snow and rain are new: they fall around the player in front of the camera, in the first person view too, cover the whole screen, stop under a roof and work on every base stage
+- Fences made with RAXA were seen from one side only in the game; "Seen from both sides" does what it says now
+- Breath in the cold was missing in parts of new maps
 - Metal Gear Solid 1 and 2: open the image of your disc and choose a stage; its map comes in with its pictures
+- Metal Gear Solid 4: open one of its files stage00.dat to stage05.dat and choose a stage
 - Models of Metal Gear Solid 2 come in at the place where the game puts them; before, the parts of a map lay on each other
 
 ## 7.1.0

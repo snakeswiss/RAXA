@@ -82,7 +82,6 @@
  "{0}: he has no route. He needs one stop at least.": "{0}: er hat keine Route. Er braucht mindestens einen Halt.",
  "{0}, stop {1}: there is no floor under it.": "{0}, Halt {1}: darunter ist kein Boden.",
  "this script has no level command to put new ones behind": "dieses Skript hat keinen Map-Befehl, hinter den neue gesetzt werden können",
- "the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water": "das Programmmodul dieses Stages kann keine Bilder bewegen: nimm einen Stage wie n06kai als Basis für Schnee, Regen und bewegtes Wasser",
  "This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game.": "Diese Map hat keinen Basis-Stage: Skript, Sounds, Buchstaben und Programmmodul fehlen. Diese Dateien allein laufen nicht im Spiel.",
  "the mini map needs collision and spawns: nobody can walk on this map yet": "die Minimap braucht Kollision und Spawns: noch kann niemand auf dieser Map laufen",
  "this stage has no mini map to replace": "dieser Stage hat keine Minimap, die ersetzt werden kann",
@@ -218,7 +217,6 @@
  "The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.": "Die Map bekommt Dateien für diese Regionen. Füge deine anderen Discs in den Einstellungen hinzu, um US, EU und JP zu haben.",
  "train stages: one order, all soldiers out. trneko stages: the Infinity missions, their rules can be chosen. bossrush stages: a boss.": "train-Stages: ein Auftrag, alle Soldaten ausschalten. trneko-Stages: die Infinity-Missionen, ihre Regeln sind wählbar. bossrush-Stages: ein Boss.",
  "st01 to st20 are the stages of the story, each with several versions.": "st01 bis st20 sind die Stages der Geschichte, jeder in mehreren Fassungen.",
- "n01kai is the usual base. For snow, rain and moving water take n06kai.": "n01kai ist die übliche Basis. Für Schnee, Regen und bewegtes Wasser nimm n06kai.",
  "Folder": "Ordner",
  "not chosen": "nicht gewählt",
  "Choose a stage folder ...": "Stage-Ordner wählen ...",
@@ -801,8 +799,6 @@
  "Speed": "Geschwindigkeit",
  "Wind": "Wind",
  "Opacity": "Deckkraft",
- "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "Das Programmmodul dieses Basis-Stages ({0}) kann keine Bilder bewegen. Nimm einen Stage mit n06kai als Basis.",
- "It starts at the highest surface, so nothing falls under a roof.": "Es beginnt an der höchsten Fläche, darum fällt nichts unter ein Dach.",
  "Dust in the air": "Staub in der Luft",
  "Dust drifts past the camera": "Staub zieht an der Kamera vorbei",
  "The haze of the game's own stages": "Der Dunst der Original-Stages",
@@ -1052,6 +1048,10 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "Tödliche Stürze brauchen RAVINE, eine Map von MPO+.",
  "Take {0} ({1}) as the base": "{0} ({1}) als Basis nehmen",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "Skript, Sounds und Programm kommen dann von {0}. Deine Map bleibt, wie sie ist.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Zerbrechliche Dinge und explosive Fässer funktionieren online nicht: das Spiel des zweiten Spielers bleibt stehen, wenn er beitritt. Nur in Missionen benutzen.",
- "Choose a stage": "Stage wählen"
+ "Choose a stage": "Stage wählen",
+ "Explosive barrels work online only on SOVIET PATROL BASE (n02kai, in MPO n02). On another base stage the game of the second player stops when he joins.": "Explosive Fässer funktionieren online nur auf SOVIET PATROL BASE (n02kai, in MPO n02). Mit einem anderen Basis-Stage bleibt das Spiel des zweiten Spielers beim Beitreten stehen.",
+ "n01kai is the usual base. For moving water take n06kai.": "n01kai ist die übliche Basis. Für bewegtes Wasser n06kai nehmen.",
+ "Add a barrel": "Ein Fass hinzufügen",
+ "The base stage of this map has no barrels.": "Der Basis-Stage dieser Map hat keine Fässer.",
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "Es fällt um den eigenen Soldaten herum, vor der Kamera, und hört unter einem Dach auf."
 }

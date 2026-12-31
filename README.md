@@ -98,9 +98,11 @@ Time of day, sun, ambient light, fog, lamps with a beam. The sky can be one pict
 
 ### 8. Effects and script
 
-Snow, rain, dust in the air, breath in the cold, moving pictures, doors and vehicles. Snow, rain and moving pictures need a base of the `n06kai` kind. Dust can be switched on and off; indoor zones switch it off while a player is inside. If you know the script language you can open the whole script here too, with help for the commands. If you do not, you never have to.
+Snow, rain, dust in the air, breath in the cold, moving pictures, doors and vehicles. Snow and rain fall around the player in front of the camera, in the first person view too, and stop under a roof; they work on every base. Moving pictures need a base of the `n06kai` kind. Dust can be switched on and off; indoor zones switch it off while a player is inside. If you know the script language you can open the whole script here too, with help for the commands. If you do not, you never have to.
 
-![rain and snow in a match of two players](docs/images/game_weather.jpg)
+Explosive barrels work in a match too: whoever shoots one hurts everybody beside it, and every player sees the same. In a versus map they need SOVIET PATROL BASE (`n02kai`, in Portable Ops `n02`) as the base stage.
+
+![snow and rain, third person and first person view](docs/images/game_weather.jpg)
 
 ### 9. Finish
 
@@ -125,7 +127,7 @@ Everybody and everything is in the row below. Choose somebody, give him a weapon
 - **Cameras and gun cameras** hang on walls. The fan shows how far they turn.
 - **Claymores and mines**: the red shape shows the side they go off to.
 - **Dogs** with their round, and **bosses** with the direction they face.
-- **Explosive barrels**: they blow up when they are shot and set the place on fire. Missions only: they do not work in a versus match.
+- **Explosive barrels**: they blow up when they are shot and set the place on fire.
 - **Start, delivery truck and goal.**
 - **Rules:** reach the goal, stay unseen, everybody out, hold out, in time and so on, with the time on the clock.
 
@@ -141,7 +143,7 @@ What a mission can have depends on its base stage, because the program part of t
 | --- | --- | --- |
 | Models | FBX, OBJ, glTF, GLB, DAE, 3DS, PLY, STL, X, BLEND (with Blender installed) | FBX, OBJ, GLB |
 | Portable Ops, Portable Ops Plus | stage folders, ISO, CSO, US, EU, JP | complete stages, US, EU, JP |
-| Metal Gear Solid 1, 2, 3, 4 | models and pictures of maps (KMD, KMS, MDL, MDN with their pictures). For MGS1 and MGS2 open the image of your own disc (.bin, .img, .iso) and choose the stage. Files of MGS4 have to be decrypted first. | |
+| Metal Gear Solid 1, 2, 3, 4 | models and pictures of maps (KMD, KMS, MDL, MDN with their pictures). For MGS1 and MGS2 open the image of your own disc (.bin, .img, .iso) and choose the stage, for MGS4 one of the files stage00.dat to stage05.dat. | |
 | Pictures | PNG, JPG, TGA, BMP, GIF, PSD, DDS, PCX | PNG |
 
 The reading of the older games is new and has been tried with few files so far. If one does not open, please write an issue with the name of the file and the message, not with the file itself.
@@ -176,7 +178,7 @@ A map gets played by everybody when it is in the SaveMGO service. For that, leav
 - **The game stops while it loads:** run the check and look at the memory. A project keeps everything, so attach the messages of the check to your issue.
 - **People have no weapon in the game:** the message of the check names what the base stage lacks. Add your disc in the settings: RAXA then takes it from there.
 
-What has been tested in PPSSPP: exported stages run on the US, European and Japanese versions of both games. On Portable Ops Plus (US) two linked players joined and the match ran, with snow, with rain, and with water and deadly falls. A real PSP has not been tested yet; reports are welcome.
+What has been tested in PPSSPP: exported stages run on the US, European and Japanese versions of both games. On Portable Ops Plus (US) two linked players joined and the match ran, with rain, and with water and deadly falls. Snow and explosive barrels ran with two linked players on all six versions: one shoots, the barrel blows up for both, both lose life. A real PSP has not been tested yet; reports are welcome.
 
 ## Build it yourself
 

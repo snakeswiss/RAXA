@@ -82,7 +82,6 @@
  "{0}: he has no route. He needs one stop at least.": "{0}：ルートがありません。停止点が一つ以上必要です。",
  "{0}, stop {1}: there is no floor under it.": "{0}、停止点 {1}：下に床がありません。",
  "this script has no level command to put new ones behind": "このスクリプトには、新しいものを後ろに足せるマップ命令がありません",
- "the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water": "このステージのプログラムモジュールは画像を動かせません：雪、雨、動く水にはn06kai系のステージを土台にしてください",
  "This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game.": "このマップには土台のステージがありません：スクリプト、音、文字、プログラムモジュールがありません。このファイルだけではゲームで動きません。",
  "the mini map needs collision and spawns: nobody can walk on this map yet": "ミニマップには当たり判定とスポーンが必要です：まだ誰もこのマップを歩けません",
  "this stage has no mini map to replace": "このステージには置き換えられるミニマップがありません",
@@ -218,7 +217,6 @@
  "The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.": "この地域のファイルが作られます。US・EU・JPをそろえるには、設定でほかのディスクを追加してください。",
  "train stages: one order, all soldiers out. trneko stages: the Infinity missions, their rules can be chosen. bossrush stages: a boss.": "train系：命令は一つ、全員排除。trneko系：インフィニティミッション、ルールを選べます。bossrush系：ボス。",
  "st01 to st20 are the stages of the story, each with several versions.": "st01からst20は本編のステージで、それぞれ複数の版があります。",
- "n01kai is the usual base. For snow, rain and moving water take n06kai.": "普段の土台はn01kaiです。雪、雨、動く水にはn06kaiを使います。",
  "Folder": "フォルダー",
  "not chosen": "未選択",
  "Choose a stage folder ...": "ステージのフォルダーを選ぶ ...",
@@ -801,8 +799,6 @@
  "Speed": "速さ",
  "Wind": "風",
  "Opacity": "不透明度",
- "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "この土台のステージのプログラムモジュール（{0}）は画像を動かせません。n06kaiを土台にしてください。",
- "It starts at the highest surface, so nothing falls under a roof.": "一番高い面から降るので、屋根の下には降りません。",
  "Dust in the air": "空中のほこり",
  "Dust drifts past the camera": "カメラの前をほこりが流れる",
  "The haze of the game's own stages": "ゲームの元のステージにあるもや",
@@ -1052,6 +1048,10 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "落下死にはMPO+のマップRAVINEが必要です。",
  "Take {0} ({1}) as the base": "{0}（{1}）を土台にする",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "スクリプト、音、プログラムは{0}のものになります。マップはそのままです。",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "壊れる物と爆発するドラム缶はオンラインでは使えません。2人目が参加するとその人のゲームが止まります。ミッションだけで使ってください。",
- "Choose a stage": "ステージを選択"
+ "Choose a stage": "ステージを選択",
+ "Explosive barrels work online only on SOVIET PATROL BASE (n02kai, in MPO n02). On another base stage the game of the second player stops when he joins.": "爆発するドラム缶がオンラインで使えるのはSOVIET PATROL BASE（n02kai、MPOではn02）だけです。ほかの土台のステージでは、2人目が参加した時にゲームが止まります。",
+ "n01kai is the usual base. For moving water take n06kai.": "ふつうの土台はn01kaiです。動く水にはn06kaiを使います。",
+ "Add a barrel": "ドラム缶を置く",
+ "The base stage of this map has no barrels.": "このマップの土台のステージにはドラム缶がありません。",
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "自分の兵士のまわり、カメラの前に降ります。屋根の下では止まります。"
 }

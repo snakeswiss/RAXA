@@ -82,7 +82,6 @@
  "{0}: he has no route. He needs one stop at least.": "{0}：没有路线。至少需要一个停留点。",
  "{0}, stop {1}: there is no floor under it.": "{0}，停留点 {1}：下面没有地面。",
  "this script has no level command to put new ones behind": "这个脚本没有可在其后添加新命令的关卡命令",
- "the program module of this stage cannot move pictures: use a stage of the n06kai kind as the base for snow, rain and moving water": "这个关卡的程序模块不能移动图片：要有雪、雨和流动的水，请用 n06kai 这类关卡作为基础",
  "This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game.": "这张地图没有基础关卡：缺少脚本、声音、文字和程序模块。仅凭这些文件无法在游戏中运行。",
  "the mini map needs collision and spawns: nobody can walk on this map yet": "小地图需要碰撞和出生点：目前还没有人能在这张地图上行走",
  "this stage has no mini map to replace": "这个关卡没有可替换的小地图",
@@ -218,7 +217,6 @@
  "The map gets files for these regions. Add your other discs in the settings to have US, EU and JP.": "地图会有这些地区的文件。要同时有 US、EU 和 JP，请在设置中添加其他光盘。",
  "train stages: one order, all soldiers out. trneko stages: the Infinity missions, their rules can be chosen. bossrush stages: a boss.": "train 关卡：一个命令，击倒所有士兵。trneko 关卡：Infinity 任务，可以选择规则。bossrush 关卡：头目战。",
  "st01 to st20 are the stages of the story, each with several versions.": "st01 到 st20 是剧情关卡，每个有多个版本。",
- "n01kai is the usual base. For snow, rain and moving water take n06kai.": "n01kai 是常用的基础。要有雪、雨和流动的水，请用 n06kai。",
  "Folder": "文件夹",
  "not chosen": "未选择",
  "Choose a stage folder ...": "选择关卡文件夹 ...",
@@ -801,8 +799,6 @@
  "Speed": "速度",
  "Wind": "风",
  "Opacity": "不透明度",
- "The program module of this base stage ({0}) cannot move pictures. Use a stage with n06kai as the base.": "这个基础关卡（{0}）的程序模块不能移动图片。请使用以 n06kai 为基础的关卡。",
- "It starts at the highest surface, so nothing falls under a roof.": "从最高的表面开始，所以屋顶下不会有雨雪。",
  "Dust in the air": "空气中的尘土",
  "Dust drifts past the camera": "尘土从镜头前飘过",
  "The haze of the game's own stages": "游戏自带关卡的烟尘",
@@ -1052,6 +1048,10 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "坠落死亡需要 RAVINE，它是 MPO+ 的地图。",
  "Take {0} ({1}) as the base": "以 {0}（{1}）为基础",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "此时脚本、声音和程序来自 {0}。你的地图保持不变。",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "可破坏的物品和爆炸桶不能联机使用：第二位玩家加入时，他的游戏会停止。请只在任务中使用。",
- "Choose a stage": "选择关卡"
+ "Choose a stage": "选择关卡",
+ "Explosive barrels work online only on SOVIET PATROL BASE (n02kai, in MPO n02). On another base stage the game of the second player stops when he joins.": "爆炸油桶只有在 SOVIET PATROL BASE（n02kai，MPO 中为 n02）上才能联机使用。用其他基础关卡时，第二名玩家加入时游戏会停止。",
+ "n01kai is the usual base. For moving water take n06kai.": "通常以 n01kai 为基础。需要流动的水时用 n06kai。",
+ "Add a barrel": "添加油桶",
+ "The base stage of this map has no barrels.": "这张地图的基础关卡没有油桶。",
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "在自己的士兵周围、镜头前落下，到屋顶下就停止。"
 }
