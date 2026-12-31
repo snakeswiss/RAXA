@@ -9,8 +9,9 @@ namespace Raxa.Ui;
 /// <summary>Languages of the program. The English text is the key of every translation.</summary>
 static class Loc
 {
+    public static readonly (string code, string name)[] Every = [("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("it", "Italiano"), ("es", "Español"), ("pt", "Português"), ("ru", "Русский"), ("ja", "日本語"), ("ko", "한국어"), ("zh", "中文"), ("ar", "العربية")];
     /// <summary>The languages whose texts are there.</summary>
-    public static readonly (string code, string name)[] All = [.. new[] { ("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("it", "Italiano"), ("es", "Español"), ("pt", "Português"), ("ru", "Русский"), ("ja", "日本語"), ("ko", "한국어"), ("zh", "中文"), ("ar", "العربية") }.Where(l => l.Item1 == "en" || Assembly.GetExecutingAssembly().GetManifestResourceInfo(l.Item1 + ".json") != null)];
+    public static readonly (string code, string name)[] All = [.. Every.Where(l => l.code == "en" || Assembly.GetExecutingAssembly().GetManifestResourceInfo(l.code + ".json") != null)];
     public static string Code { get; private set; } = "en"; static Dictionary<string, string> _map = [];
     public static bool Rtl => Code == "ar";
     /// <summary>English texts that the current language lacks.</summary>
