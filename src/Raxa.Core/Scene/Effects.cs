@@ -54,7 +54,9 @@ public static class Effects
     }
 
     /// <summary>Lines in the text form of the scripts, put into every region.</summary>
-    public static void AddText(Gcx g, string text) { var l = Gcx.ParseLines(text); if (l.Count > 0) AfterLevel(g, l); }
+    public static void AddText(Gcx g, string text) { var l = Lines(text); if (l.Count > 0) AfterLevel(g, l); }
+    /// <summary>Own commands in the language of the script window, or in the short form with braces.</summary>
+    public static List<Tok> Lines(string text) => System.Text.RegularExpressions.Regex.IsMatch(text, @"(?m)^\s*[0-9a-f]{6}\{") ? Gcx.ParseLines(text) : [.. Gcl.Parse(text).Where(t => t.Kind != 0)];
 
     // ---------------------------------------------------------------- moving pictures
     public static Tok ScrollCmd(uint model, Vector3 pos, double u, double v) => Cmd(Chara, [Tok.Str(Scroll), Tok.Str(CloudHandle)], Tok.Option('m', Tok.Str(model)), Tok.Option('r', 0), Tok.Option('p', (int)MathF.Round(pos.X), (int)MathF.Round(pos.Y), (int)MathF.Round(pos.Z)), Tok.Option('s', (int)Math.Round(u), (int)Math.Round(v)));

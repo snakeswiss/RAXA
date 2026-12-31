@@ -20,6 +20,7 @@ public static partial class Mission
     /// <summary>Explosive barrel: its model, the word of ours and how it stands on its place, which is the middle of the barrel.</summary>
     public const string BarrelName = "mo_st_obj_drumcan_01"; public static readonly uint BarrelModel = Hash.Str24(BarrelName); const uint BarrelWord = 0x52C000; public const double BarrelUp = 750;
     internal static Gear Barrel() => new(ThingKind.Barrel, CrateClass, BarrelWord, false, $"chara h{CrateClass:x6} h{BarrelWord:x6}:{{0}} -E h{BarrelModel:x6} -e h{{1}} -B -500 -750 -500 500 750 500 -l h{{2}} -f 134217984 -c hae4b2f");
+    static string Title(ThingKind k) => k switch { ThingKind.Goal => Tr.T("Goal"), ThingKind.Mine => Tr.T("Mine"), ThingKind.Claymore => Tr.T("Claymore"), ThingKind.Camera => Tr.T("Camera"), ThingKind.GunCamera => Tr.T("Gun camera"), ThingKind.Dog => Tr.T("Dog"), ThingKind.Boss => Tr.T("Boss"), ThingKind.Barrel => Tr.T("Explosive barrel"), _ => Tr.T("Thing") };
     /// <summary>Most of each kind that a stock stage has.</summary>
     public static int Most(ThingKind k) => k switch { ThingKind.GunCamera => 16, ThingKind.Camera => 4, ThingKind.Claymore => 16, ThingKind.Mine => 6, ThingKind.Dog => 3, ThingKind.Barrel => 12, _ => 0 };
     public static bool IsGear(ThingKind k) => Most(k) > 0;
@@ -74,7 +75,7 @@ public static partial class Mission
     public static ThingObj AddGear(MapDoc d, Gear g, V3 at, V3 look)
     {
         uint n = (g.OnRoute ? NewRoute : NewPlace) + 1; var names = g.OnRoute ? d.All<RouteObj>().Select(r => r.R.Name).ToHashSet() : d.All<PlaceObj>().Select(p => p.P.Name).ToHashSet(); while (names.Contains(n)) n++;
-        var same = d.All<ThingObj>().Where(t => t.Kind == g.Kind).ToList(); int no = 1; while (same.Any(t => t.No == no)) no++; var t = new ThingObj { Kind = g.Kind, Word = g.Word, No = no, Seat = n, OnRoute = g.OnRoute, Free = true, Turns = g.OnRoute || g.Kind == ThingKind.Claymore, Left = g.Left, Right = g.Right, Name = Tr.T(g.Kind.ToString()) + " " + no };
+        var same = d.All<ThingObj>().Where(t => t.Kind == g.Kind).ToList(); int no = 1; while (same.Any(t => t.No == no)) no++; var t = new ThingObj { Kind = g.Kind, Word = g.Word, No = no, Seat = n, OnRoute = g.OnRoute, Free = true, Turns = g.OnRoute || g.Kind == ThingKind.Claymore, Left = g.Left, Right = g.Right, Name = Title(g.Kind) + " " + no };
         if (g.OnRoute) { ColStop S(int act, int move, int time) => new() { Pos = at, Look = at + look.Unit * 10000, Act = act, Move = move, Time = time, Turn = (short)Math.Round(Math.Atan2(look.X, look.Z) * 32768 / Math.PI) }; var r = new ColRoute { Name = n, Stops = g.Kind == ThingKind.Dog ? [S(0, 0, 0), S(1, 1, 300)] : [S(0, 0, 0)] }; d.Add(new RouteObj { R = r, Name = t.Name, Hidden = true }); SeatThing(t, null, r); }
         else { if (g.Kind == ThingKind.Barrel) at += new V3(0, BarrelUp, 0); var p = new ColPlace { Name = n, Pos = at, Yaw = g.Kind == ThingKind.Claymore ? (int)Math.Round(Item.Wrap(Math.Atan2(look.X, look.Z) * 180 / Math.PI) / 360 * 65536) & 0xFFFF : null }; d.Add(new PlaceObj { P = p, Name = t.Name, Hidden = true }); SeatThing(t, p, null); }
         return d.Add(t);
@@ -112,7 +113,7 @@ public static partial class Mission
                 if (v == 0 || v > 60 || ++runs > 40) continue; Look(new GclRun(g, new Dictionary<long, int> { [key] = v }));
             }
         if (Unmanned(g)) { var q = new Gcx(g.Write()); WriteRules(q, new MissionInfo { Kind = 7 }); Look(new GclRun(q)); }
-        if (!m.Gears.Exists(x => x.Kind == ThingKind.Barrel) && g.Blocks().Any(b => b.Any(t => Makes(t, c => c == CrateClass)))) m.Gears.Add(Barrel());
+        if (!m.Gears.Exists(x => x.Kind == ThingKind.Barrel) && Gcl.Write(g).Contains($"chara h{CrateClass:x6}")) m.Gears.Add(Barrel());
         void Look(GclRun run)
         {
                 foreach (var a in run.All)

@@ -1,73 +1,73 @@
 plus bossrush01pt rail boss:Python
 plus bossrush02nl ladder rail boss:Null truck
-plus bossrush03mg boss:MetalGear
+plus bossrush03mg boss:MetalGear barrel
 plus bossrush04nl ladder boss:Null truck
 plus bossrush05cn rail boss:Cunningham
 plus bossrush06gn boss:Gene
 plus train03 ladder rail men2 truck
-plus train05 rail men2 truck
+plus train05 rail men2 truck barrel
 plus train18 ladder rail men2 truck
-plus trneko0100 ladder rail men2 kinds clock truck
-plus trneko0101 ladder rail men2 kinds clock truck
-plus trneko0102 ladder rail men2 kinds clock truck
-plus trneko0103 ladder rail kinds clock guncamera claymore truck
-plus trneko0104 ladder rail men2 kinds clock truck
-plus trneko0200 ladder rail men2 kinds clock guncamera claymore truck
-plus trneko0201 ladder rail men2 kinds clock truck
-plus trneko0202 ladder rail men2 kinds clock truck
-plus trneko0204 ladder rail men2 kinds clock truck
-plus trneko0300 ladder rail men3 kinds truck
-plus trneko0301 ladder rail men3 kinds truck
-plus trneko0302 ladder rail men3 kinds truck
-plus trneko0303 ladder rail kinds guncamera claymore truck
-plus trneko0304 ladder rail men1 kinds truck
+plus trneko0100 ladder rail men2 kinds clock truck barrel
+plus trneko0101 ladder rail men2 kinds clock truck barrel
+plus trneko0102 ladder rail men2 kinds clock truck barrel
+plus trneko0103 ladder rail kinds clock guncamera claymore truck barrel
+plus trneko0104 ladder rail men2 kinds clock truck barrel
+plus trneko0200 ladder rail men2 kinds clock guncamera claymore truck barrel
+plus trneko0201 ladder rail men2 kinds clock truck barrel
+plus trneko0202 ladder rail men2 kinds clock truck barrel
+plus trneko0204 ladder rail men2 kinds clock truck barrel
+plus trneko0300 ladder rail men3 kinds truck barrel
+plus trneko0301 ladder rail men3 kinds truck barrel
+plus trneko0302 ladder rail men3 kinds truck barrel
+plus trneko0303 ladder rail kinds guncamera claymore truck barrel
+plus trneko0304 ladder rail men1 kinds truck barrel
 plus trneko0400 rail men4 kinds guncamera claymore
 plus trneko0401 rail men3 kinds
 plus trneko0402 rail men4 kinds
 plus trneko0403 rail men2 kinds
-plus trneko0500 rail men3 kinds guncamera claymore truck
-plus trneko0501 rail men3 kinds truck
-plus trneko0502 rail men3 kinds truck
-plus trneko0503 rail men2 kinds truck
-plus trneko0600 ladder rail men3 kinds truck
-plus trneko0601 ladder rail men3 kinds truck
-plus trneko0602 ladder rail men3 kinds truck
-plus trneko0603 ladder rail kinds guncamera claymore truck
-plus trneko0604 ladder rail men1 kinds truck
-plus trneko0700 men4 kinds guncamera claymore
-plus trneko0701 men3 kinds dog guncamera claymore
-plus trneko0702 men4 kinds guncamera claymore
-plus trneko0703 men2 kinds
-plus trneko0800 men3 kinds truck
-plus trneko0801 men3 kinds truck
-plus trneko0802 men3 kinds truck
-plus trneko0803 kinds guncamera claymore truck
-plus trneko0804 men1 kinds truck
-plus trneko0900 ladder men2 kinds clock guncamera claymore truck
-plus trneko0901 ladder men2 kinds clock dog truck
-plus trneko0902 ladder men2 kinds clock truck
-plus trneko0904 ladder men2 kinds clock truck
+plus trneko0500 rail men3 kinds guncamera claymore truck barrel
+plus trneko0501 rail men3 kinds truck barrel
+plus trneko0502 rail men3 kinds truck barrel
+plus trneko0503 rail men2 kinds truck barrel
+plus trneko0600 ladder rail men3 kinds truck barrel
+plus trneko0601 ladder rail men3 kinds truck barrel
+plus trneko0602 ladder rail men3 kinds truck barrel
+plus trneko0603 ladder rail kinds guncamera claymore truck barrel
+plus trneko0604 ladder rail men1 kinds truck barrel
+plus trneko0700 men4 kinds guncamera claymore barrel
+plus trneko0701 men3 kinds dog guncamera claymore barrel
+plus trneko0702 men4 kinds guncamera claymore barrel
+plus trneko0703 men2 kinds barrel
+plus trneko0800 men3 kinds truck barrel
+plus trneko0801 men3 kinds truck barrel
+plus trneko0802 men3 kinds truck barrel
+plus trneko0803 kinds guncamera claymore truck barrel
+plus trneko0804 men1 kinds truck barrel
+plus trneko0900 ladder men2 kinds clock guncamera claymore truck barrel
+plus trneko0901 ladder men2 kinds clock dog truck barrel
+plus trneko0902 ladder men2 kinds clock truck barrel
+plus trneko0904 ladder men2 kinds clock truck barrel
 plus trneko1000 ladder rail men4 kinds guncamera claymore
 plus trneko1001 ladder rail men4 kinds guncamera claymore
 plus trneko1002 ladder rail men4 kinds guncamera claymore
 plus trneko1003 ladder rail men2 kinds
-plus trneko1100 ladder rail men2 kinds clock guncamera claymore truck
-plus trneko1101 ladder rail men2 kinds clock truck
-plus trneko1102 ladder rail men2 kinds clock truck
-plus trneko1104 ladder rail men2 kinds clock truck
-plus trneko1200 ladder men3 kinds
-plus trneko1201 ladder men2 kinds dog guncamera claymore
-plus trneko1202 ladder men3 kinds
-plus trneko1203 ladder men2 kinds
-plus trneko1300 ladder rail men3 kinds
-plus trneko1301 ladder rail men3 kinds
-plus trneko1302 ladder rail men3 kinds
-plus trneko1304 ladder rail men1 kinds
-plus trneko1400 ladder rail men2 kinds truck
-plus trneko1401 ladder rail men2 kinds truck
-plus trneko1402 ladder rail men2 kinds truck
-plus trneko1403 ladder rail kinds guncamera claymore truck
-plus trneko1404 ladder rail men1 kinds truck
+plus trneko1100 ladder rail men2 kinds clock guncamera claymore truck barrel
+plus trneko1101 ladder rail men2 kinds clock truck barrel
+plus trneko1102 ladder rail men2 kinds clock truck barrel
+plus trneko1104 ladder rail men2 kinds clock truck barrel
+plus trneko1200 ladder men3 kinds barrel
+plus trneko1201 ladder men2 kinds dog guncamera claymore barrel
+plus trneko1202 ladder men3 kinds barrel
+plus trneko1203 ladder men2 kinds barrel
+plus trneko1300 ladder rail men3 kinds barrel
+plus trneko1301 ladder rail men3 kinds barrel
+plus trneko1302 ladder rail men3 kinds barrel
+plus trneko1304 ladder rail men1 kinds barrel
+plus trneko1400 ladder rail men2 kinds truck barrel
+plus trneko1401 ladder rail men2 kinds truck barrel
+plus trneko1402 ladder rail men2 kinds truck barrel
+plus trneko1403 ladder rail kinds guncamera claymore truck barrel
+plus trneko1404 ladder rail men1 kinds truck barrel
 plus trneko1500 rail men2 kinds truck
 plus trneko1501 rail men2 kinds truck
 plus trneko1502 rail men2 kinds truck

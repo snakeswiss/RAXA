@@ -138,7 +138,7 @@ public static partial class Mission
         void Seated(Ran a, ThingKind kind, string key)
         {
             uint seat = SeatOf(kind, a); if (seat == 0) return; bool ride = Rides(kind); var p = places.GetValueOrDefault(seat); var r = routes.GetValueOrDefault(seat); if (ride ? r == null || r.Stops.Count == 0 : p == null) return; if (IsGear(kind) && !d.Mission!.Gears.Exists(x => x.Kind == kind)) d.Mission.Gears.Add(kind == ThingKind.Barrel ? Barrel() : Proto(kind, a, seat));
-            if (made.TryGetValue($"{kind} {seat:x}", out var old)) { old.Runs.Add(key); return; } int no = a.Args.Count > 1 ? a.Args[1].Number : 0; no = no / 16 * 10 + no % 16; if (no == 0) no = count.GetValueOrDefault(kind) + 1; count[kind] = Math.Max(count.GetValueOrDefault(kind), no); var t = new ThingObj { Kind = kind, Word = a.Args[1].Name, Seat = seat, OnRoute = ride, No = no, Runs = [key], Free = true, Turns = ride || kind == ThingKind.Claymore, Left = Sweep(a).left, Right = Sweep(a).right, Name = Tr.T(kind.ToString()) + " " + no }; SeatThing(t, p, r); made[$"{kind} {seat:x}"] = t; d.Load(t);
+            if (made.TryGetValue($"{kind} {seat:x}", out var old)) { old.Runs.Add(key); return; } int no = a.Args.Count > 1 ? a.Args[1].Number : 0; no = no / 16 * 10 + no % 16; if (no == 0) no = count.GetValueOrDefault(kind) + 1; count[kind] = Math.Max(count.GetValueOrDefault(kind), no); var t = new ThingObj { Kind = kind, Word = a.Args[1].Name, Seat = seat, OnRoute = ride, No = no, Runs = [key], Free = true, Turns = ride || kind == ThingKind.Claymore, Left = Sweep(a).left, Right = Sweep(a).right, Name = Title(kind) + " " + no }; SeatThing(t, p, r); made[$"{kind} {seat:x}"] = t; d.Load(t);
         }
         for (int i = 0; i < run.All.Count; i++)
         {
