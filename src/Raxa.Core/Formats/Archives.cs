@@ -45,6 +45,21 @@ public static class Dar
     }
 }
 
+/// <summary>DAR of MGS1 on PC: name NUL, pad 4, size, data, then one or more zero bytes.</summary>
+public static class PcDar
+{
+    public static List<Member> Read(byte[] b)
+    {
+        var r = new Bin(b); int n = r.I32(0), o = 4; if (n is < 1 or > 20000) throw new FormatException("not a DAR archive"); var l = new List<Member>(n);
+        for (int i = 0; i < n; i++)
+        {
+            while (o < b.Length && b[o] == 0) o++; int e = Array.IndexOf(b, (byte)0, Math.Min(o, b.Length - 1)); if (e < 0 || e - o is < 1 or > 64) throw new FormatException("bad DAR member name");
+            var name = Encoding.Latin1.GetString(b, o, e - o); o = (e + 1 + 3) & ~3; int size = r.I32(o); l.Add(new(name, r.Bytes(o + 4, size))); o += 4 + size;
+        }
+        return l;
+    }
+}
+
 /// <summary>cache.qar: blocks on 0x80, directory (hash, size, names) at the end, its offset in the last word.</summary>
 public static class Qar
 {

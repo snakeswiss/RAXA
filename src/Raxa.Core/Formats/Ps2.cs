@@ -110,7 +110,7 @@ public static class Tri
             int e = 0x20 + 0xA0 * i; float uo = r.F32(e), vo = r.F32(e + 4), us = r.F32(e + 8), vs = r.F32(e + 12); uint code = r.U32(e + 16); ulong t0 = 0, t2 = 0;
             for (int k = 3; k < 8; k++) { ulong v = r.U64(e + 16 * k); int reg = r.U8(e + 16 * k + 8); if (reg == 6) t0 = v; else if (reg == 0x16) t2 = v; }
             int Bits(ulong v, int lo, int c) => (int)(v >> lo & ((1UL << c) - 1)); int bp = Bits(t0, 0, 14), bw = Bits(t0, 14, 6), psm = Bits(t0, 20, 6), W = 1 << Bits(t0, 26, 4), H = 1 << Bits(t0, 30, 4), cbp = Bits(t2, 37, 14), csa = Bits(t0, 56, 5); if (psm is not (0x13 or 0x14)) continue;
-            int x0 = (int)MathF.Round(uo * W), y0 = (int)MathF.Round(vo * H), w = (int)MathF.Round((uo + us) * W) - x0, h = (int)MathF.Round((vo + vs) * H) - y0; if (w is < 1 or > 1024 || h is < 1 or > 1024) continue; var px = new byte[4 * w * h]; bool holes = false;
+            int x0 = (int)MathF.Round(uo * W), y0 = (int)MathF.Round(vo * H), w = (int)MathF.Round((uo + us) * W) - x0, h = (int)MathF.Round((vo + vs) * H) - y0; if ((w & 7) == 7) w++; if ((h & 7) == 7) h++; if (w is < 1 or > 1024 || h is < 1 or > 1024) continue; var px = new byte[4 * w * h]; bool holes = false;
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
                 {
                     int X = (x0 + x) & (W - 1), Y = (y0 + y) & (H - 1), v; if (psm == 0x13) v = gs[Math.Min(A8(X, Y, bp, bw), gs.Length - 1)]; else { int a = A4(X, Y, bp, bw), q = gs[Math.Min(a >> 1, gs.Length - 1)]; v = ((a & 1) != 0 ? q >> 4 : q & 15) + 16 * (csa & 15); }

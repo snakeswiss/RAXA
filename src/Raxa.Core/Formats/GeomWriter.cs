@@ -45,8 +45,8 @@ public sealed partial class Geom
         var w = new Buf(); w.U32(Magic).I32(pos).I32(order.Count);
         for (int i = 0; i < order.Count; i++) w.U16(order[i]).U16(0).I32(parts[i].Length).I32(offs[i]);
         w.Zero(0x70 - w.Length); foreach (var p in parts) w.Add(p);
-        opt.Log.Add($"{F.Count} faces, {zones.Count} zones, {corners.Count} corners, {w.Length} bytes");
         if (F.Count > 2500) opt.Log.Add($"{F.Count - 2500} faces over the 2500 the game opens at load: they work, only slower");
+        opt.Log.Add($"{F.Count} faces, {zones.Count} zones, {corners.Count} corners, {w.Length} bytes");
         if (w.Length > opt.MaxSize) throw new GeomException($"the collision file is {w.Length} bytes, the limit is {opt.MaxSize}: use fewer faces");
         return w.ToArray();
     }
