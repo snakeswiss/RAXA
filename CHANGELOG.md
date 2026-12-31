@@ -2,7 +2,8 @@
 
 ## 7.2.0
 
-- Metal Gear Solid 1: open the image of your disc and choose a stage; its map comes in with its pictures
+- Metal Gear Solid 1 and 2: open the image of your disc and choose a stage; its map comes in with its pictures
+- Models of Metal Gear Solid 2 come in at the place where the game puts them; before, the parts of a map lay on each other
 
 ## 7.1.0
 

@@ -141,7 +141,7 @@ What a mission can have depends on its base stage, because the program part of t
 | --- | --- | --- |
 | Models | FBX, OBJ, glTF, GLB, DAE, 3DS, PLY, STL, X, BLEND (with Blender installed) | FBX, OBJ, GLB |
 | Portable Ops, Portable Ops Plus | stage folders, ISO, CSO, US, EU, JP | complete stages, US, EU, JP |
-| Metal Gear Solid 1, 2, 3, 4 | models and pictures of maps (KMD, KMS, MDL, MDN with their pictures). For MGS1 open the image of your own disc (.bin, .img, .iso) and choose the stage. Files of MGS4 have to be decrypted first. | |
+| Metal Gear Solid 1, 2, 3, 4 | models and pictures of maps (KMD, KMS, MDL, MDN with their pictures). For MGS1 and MGS2 open the image of your own disc (.bin, .img, .iso) and choose the stage. Files of MGS4 have to be decrypted first. | |
 | Pictures | PNG, JPG, TGA, BMP, GIF, PSD, DDS, PCX | PNG |
 
 The reading of the older games is new and has been tried with few files so far. If one does not open, please write an issue with the name of the file and the message, not with the file itself.

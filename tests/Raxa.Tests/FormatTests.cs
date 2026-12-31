@@ -69,7 +69,7 @@ public class FormatTests
         finally { Directory.Delete(dir, true); }
     }
 
-    [Fact] public void OldDisc()
+    [Fact] public void FirstGameDisc()
     {
         var dir = Directory.CreateTempSubdirectory("raxa").FullName;
         try
@@ -79,8 +79,25 @@ public class FormatTests
             I(0, 12); Encoding.ASCII.GetBytes("s01a").CopyTo(d, 4); I(12, 1); d[2048 + 2] = 4;
             Entry(2052, 0x1111, 'r', 'h', 100); Entry(2060, 0x2222, 'c', 'k', 0); Entry(2068, 0x3333, 'c', 'p', 40); Entry(2076, 0, 'c', 0xFF, 90);
             Noise(100, 1).CopyTo(d, 4096); Noise(90, 2).CopyTo(d, 6144); var iso = Path.Combine(dir, "old.bin"); File.WriteAllBytes(iso, Iso.Make(new() { ["MGS/STAGE.DIR"] = d }));
-            using (var x = Ps1Disc.Open(iso)) { Assert.NotNull(x); Assert.Equal(["s01a"], x.Stages); var l = x.Files("s01a"); Assert.Equal(["h1111.hzm", "h2222.kmd", "h3333.pcx"], l.Select(m => m.Name)); Assert.Equal(Noise(100, 1), l[0].Data); Assert.Equal(Noise(90, 2)[..40], l[1].Data); Assert.Equal(Noise(90, 2)[40..], l[2].Data); }
-            File.WriteAllBytes(iso, Noise(60000, 3)); Assert.Null(Ps1Disc.Open(iso));
+            using (var x = OldDisc.Open(iso)) { Assert.NotNull(x); Assert.Equal(["s01a"], x.Stages); var l = x.Files("s01a"); Assert.Equal(["h1111.hzm", "h2222.kmd", "h3333.pcx"], l.Select(m => m.Name)); Assert.Equal(Noise(100, 1), l[0].Data); Assert.Equal(Noise(90, 2)[..40], l[1].Data); Assert.Equal(Noise(90, 2)[40..], l[2].Data); }
+            File.WriteAllBytes(iso, Noise(60000, 3)); Assert.Null(OldDisc.Open(iso));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Theory, InlineData(false), InlineData(true)] public void SecondGameDisc(bool veiled)
+    {
+        static void Veil(Span<byte> d, uint key, uint step) { for (int i = 0; i + 4 <= d.Length; i += 4) { BitConverter.TryWriteBytes(d[i..], BitConverter.ToUInt32(d[i..]) ^ key); key = key * 0x02E90EDD + step; } }
+        var dir = Directory.CreateTempSubdirectory("raxa").FullName;
+        try
+        {
+            // one stage at sector 1, its data at sector 2: a part with a model and a picture
+            var d = new byte[2048 * 3]; void I(int at, uint v) => BitConverter.TryWriteBytes(d.AsSpan(at), v); const uint key = 0x3DD4C802; var part = Noise(300, 7); byte[] kept = part;
+            if (veiled) { I(0, key); I(4, 0x10001); I(8, 1); } else { I(0, 1); I(4, key); I(8, 16); I(12, 28); } Encoding.ASCII.GetBytes("w00a").CopyTo(d, 16); I(24, 1);
+            var list = new List<(uint, uint)> { (0x7F000002, 300) }; if (veiled) { var m = new MemoryStream(); using (var z = new System.IO.Compression.DeflateStream(m, System.IO.Compression.CompressionLevel.Optimal, true)) z.Write(part); kept = new byte[(2 + m.Length + 3) / 4 * 4]; m.ToArray().CopyTo(kept, 2); kept[0] = 0x85; kept[1] = 0x93; uint k = 0x1234; Veil(kept, k | (k ^ 0x6576) << 16, k * 0x116); list.Add((0x7E000000 | (uint)(2 + m.Length), 0)); }
+            list.AddRange([(0x0A1A2B3C, 0), (0x13000001, 200), (0x7F000000, 300), (0, 0)]); I(2048, (uint)list.Count); for (int i = 0; i < list.Count; i++) { I(2052 + 8 * i, list[i].Item1); I(2056 + 8 * i, list[i].Item2); } kept.CopyTo(d, 4096);
+            if (veiled) { Veil(d.AsSpan(4, 24), key, key ^ 0xF0F0); uint h = Hash.Str24("w00a"); Veil(d.AsSpan(2048, 4 + 8 * list.Count), (h << 7) + h + 0xA78925D9 + key, (h << 7) + h + 0x7A88FB59); }
+            var iso = Path.Combine(dir, "old.iso"); File.WriteAllBytes(iso, Iso.Make(new() { ["DATA/STAGE.DAT"] = d })); using var x = OldDisc.Open(iso); Assert.NotNull(x); Assert.Equal(["w00a"], x.Stages); var l = x.Files("w00a"); Assert.Equal(["1a2b3c.kms", "000001.tri"], l.Select(m => m.Name)); Assert.Equal(part[..200], l[0].Data); Assert.Equal(part[200..], l[1].Data);
         }
         finally { Directory.Delete(dir, true); }
     }

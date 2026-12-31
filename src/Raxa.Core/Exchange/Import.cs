@@ -45,10 +45,10 @@ public sealed class Imported
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!; var near = Directory.EnumerateFiles(dir).Where(f => f != Path.GetFullPath(path) && (Ext(f) is ".txp" or ".tri" or ".txn" or ".dld" or ".dlz" or ".pcx" || Path.GetFileName(f) == "cache.qar")).Take(3000).ToList(); near.Insert(0, Path.GetFullPath(path)); o.Game(near, Path.GetFullPath(path)); return o;
     }
 
-    /// <summary>One stage of a disc image of the first Metal Gear Solid. The map is what has collision beside it; people and things stay unticked.</summary>
+    /// <summary>One stage of a disc image of Metal Gear Solid 1 or 2. Of the first game the map is what has collision beside it; people and things stay unticked.</summary>
     public static Imported OpenDisc(string path, string stage)
     {
-        using var d = Ps1Disc.Open(path) ?? throw new MapError("this file is damaged or of a kind that RAXA does not know"); var l = d.Files(stage); var o = new Imported { Source = stage }; o.Game(l.ConvertAll(m => (m.Name, m.Data, m.Name.EndsWith(".kmd"))));
+        using var d = OldDisc.Open(path) ?? throw new MapError("this file is damaged or of a kind that RAXA does not know"); var l = d.Files(stage); var o = new Imported { Source = stage }; o.Game(l.ConvertAll(m => (m.Name, m.Data, m.Name.EndsWith(".kmd") || m.Name.EndsWith(".kms"))));
         o.Models.RemoveAll(m => m.Mesh.Count <= 2); var map = l.Where(m => m.Name.EndsWith(".hzm")).Select(m => m.Name[..^4]).ToHashSet(); if (o.Models.Exists(m => map.Contains(m.Name))) foreach (var m in o.Models) m.Take = map.Contains(m.Name); return o;
     }
 
@@ -88,7 +88,7 @@ public sealed class Imported
                 }
             });
         var look = blobs.ToLookup(x => (x.Id, x.Entry)); foreach (var (n, d) in lists) Try(n, () => { bool big = new Bin(d, true).I32(8) is >= 0 and < 20000; foreach (var (c, p) in Mgs4.Txn(d, big, look)) AddPicture(c, p, c.ToString("x6"), 256); });
-        var once = new HashSet<(uint, int)>();
+        var once = new HashSet<(uint, int)>(); var kms = new Dictionary<Model, bool>();
         foreach (var (n, d, main) in all.Where(a => a.main))
             Try(n, () =>
             {
@@ -98,9 +98,9 @@ public sealed class Imported
                 else if (x == ".kmd" && Kmd.Is(d)) { s = Kmd.Read(d); for (int t = 0; t < s.Count; t++) if (by16.TryGetValue(s.Tex[t], out var c)) s.Tex[t] = c; }
                 else if (Geom.Is(d)) { var g = new Geom(d); foreach (var f in g.Faces) Collision.Add((Path.GetFileNameWithoutExtension(n), f)); Zones.AddRange(g.Zones); if (Sounds.Count == 0) Sounds = [.. g.Sounds]; }
                 else if (x == ".lt2") Lights ??= LightSet.Read(d); else if (GameEndings.Contains(x) && x is ".mdn" or ".mdl" or ".kms" or ".kmd" or ".geom" or ".mdp") throw new MapError("still encrypted, or of a kind that RAXA does not know");
-                if (s is { Count: > 0 }) Models.Add(new Model { Name = Path.GetFileNameWithoutExtension(n), Mesh = s });
+                if (s is { Count: > 0 }) { Models.Add(new Model { Name = Path.GetFileNameWithoutExtension(n), Mesh = s }); if (x == ".kms") kms[Models[^1]] = Ps2Model.KmsMap(d); }
             });
-        if (Models.Count > 1) { int top = Models.Max(m => m.Mesh.Count); foreach (var m in Models) m.Take = m.Mesh.Count * 20 >= top || Models.Count < 6; }
+        if (Models.Count > 1) { int top = Models.Max(m => m.Mesh.Count); foreach (var m in Models) m.Take = m.Mesh.Count * 20 >= top || Models.Count < 6; if (kms.Count == Models.Count && kms.ContainsValue(true)) foreach (var m in Models) m.Take = kms[m]; }
         // faces whose picture has holes
         foreach (var m in Models) for (int t = 0; t < m.Mesh.Count; t++) if (m.Mesh.Mode[t] == Draw.Solid && Pictures.TryGetValue(m.Mesh.Tex[t], out var p) && Holes(p)) m.Mesh.Mode[t] = Draw.Cutout;
     }

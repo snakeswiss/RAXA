@@ -43,11 +43,16 @@ public static class Ps2Model
         return s;
     }
 
+    /// <summary>Where the game puts the model: things and people stand at zero until a script moves them.</summary>
+    public static Vector3 Place(byte[] b) { var r = new Bin(b); return new Vector3(r.F32(0x34), r.F32(0x38), r.F32(0x3C)); }
+    /// <summary>A model with a place of its own or bigger than a thing is part of the map; people have a head word of their own.</summary>
+    public static bool KmsMap(byte[] b) { var r = new Bin(b); return (r.U32(0) & 0xFFFFFF) == 0xC81371 && (Place(b).Length() > 1 || Enumerable.Range(0, 3).Any(k => r.F32(0x28 + 4 * k) - r.F32(0x1C + 4 * k) > 5000 || Math.Abs(r.F32(0x28 + 4 * k) + r.F32(0x1C + 4 * k)) > 6000)); }
+
     public static Soup Kms(byte[] b)
     {
         var r = new Bin(b); int n = Math.Max(r.I32(4), Math.Min(r.I32(8), 4096)), order = 0; var s = new Soup(); if (n is < 1 or > 4096) throw new FormatException("bad KMS node count");
         while (0x40 + 0x40 * n > b.Length) n--;
-        var W = new Vector3[n]; for (int i = 0; i < n; i++) { int o = 0x40 + 0x40 * i, p = r.I32(o + 0x2C); W[i] = r.Vec(o + 0x20).F + (p >= 0 && p < i ? W[p] : Vector3.Zero); }
+        var W = new Vector3[n]; for (int i = 0; i < n; i++) { int o = 0x40 + 0x40 * i, p = r.I32(o + 0x2C); W[i] = r.Vec(o + 0x20).F + (p >= 0 && p < i ? W[p] : Place(b)); }
         for (int i = 0; i < n; i++)
         {
             int o = 0x40 + 0x40 * i, np = r.I32(o + 4), po = r.I32(o + 0x30);
