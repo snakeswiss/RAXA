@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+using System.Numerics;
+using Raxa.Core.Formats;
+
+namespace Raxa.Core.Scene;
+
+/// <summary>Models and motions that the user's own disc keeps outside of the stages: weapons, the player, the claymore.</summary>
+public sealed class DiscModels
+{
+    public readonly Dictionary<uint, byte[]> Models = [], Pictures = []; public readonly Dictionary<string, byte[]> Motions = [];
+    public static readonly uint Player = Hash.Str24("sna_def");
+
+    public static DiscModels Read(Disc d, CancellationToken stop = default)
+    {
+        var o = new DiscModels();
+        if (d.Read(Disc.StageDir + "r_main01/_zar") is { } z) foreach (var m in Zar.Read(z, out _)) { stop.ThrowIfCancellationRequested(); if (m.Name == "resident.dar") foreach (var x in Dar.Read(m.Data, out _)) o.Take(x); else if (m.Name == "resident.qar") foreach (var x in Qar.Read(m.Data)) o.Take(x); }
+        if (d.Read("psp_game/usrdir/slot.dat") is { } b) { stop.ThrowIfCancellationRequested(); o.Slots(b, [.. Arms.Models, Player]); } return o;
+    }
+    void Take(Member m) { if (m.Name.EndsWith(".mdp")) Models[Hash.Str24(m.Name[..^4])] = m.Data; else if (m.Name.EndsWith(".txp")) Pictures[Hash.Str24(m.Name[..^4])] = m.Data; else if (m.Name.EndsWith(".mtar")) Motions[m.Name[..^5]] = m.Data; }
+
+    /// <summary>The file is a row of pages; each begins with the kinds, names and places of its parts.</summary>
+    void Slots(byte[] b, HashSet<uint> want)
+    {
+        if (b.Length < 0x1000) return; var r = new Bin(b); int n = r.U16(8); long at = 0x800;
+        for (int p = 0; p < n && at + 4 < b.Length; p++)
+        {
+            int c = r.I32((int)at); if (c is < 1 or > 4096) return; long start = at + ((4 + 8 * c + 0x7FF) & ~0x7FF); int size = 0; var l = new List<(uint key, int from)>();
+            for (int i = 0; i < c; i++) { uint k = r.U32((int)at + 4 + 8 * i); int f = (int)(r.U32((int)at + 8 + 8 * i) & 0x3FFFFFFF); if (k == 0x7F000002) size = f; else l.Add((k, f)); }
+            if (l.Exists(x => x.key >> 24 == 0x13 && want.Contains(x.key & 0xFFFFFF))) foreach (var (k, f) in l) { if (k >> 24 is not (0x13 or 0x14)) continue; int end = l.Select(x => x.from).Append(size).Where(x => x > f).DefaultIfEmpty(f).Min(); if (end <= f || start + end > b.Length) continue; var to = k >> 24 == 0x13 ? Models : Pictures; to.TryAdd(k & 0xFFFFFF, b[(int)(start + f)..(int)(start + end)]); }
+            at = start + ((size + 0x7FF) & ~0x7FF);
+        }
+    }
+}
+
+/// <summary>The real models of soldiers, dogs, cameras, mines, bosses and of the player, with their motions.</summary>
+public sealed class Cast
+{
+    readonly Dictionary<uint, byte[]> _mdp = [], _txp = []; readonly Dictionary<string, byte[]> _mtar = []; readonly Dictionary<string, Figure?> _made = []; readonly Dictionary<string, Mtar?> _motions = []; readonly int _game;
+    /// <summary>The disc was read: weapons, the claymore and the player can be shown.</summary>
+    public bool HasDisc { get; }
+
+    public Cast(Stage? st, DiscModels? disc)
+    {
+        _game = Memory.GameOf(st) is > 0 and var g ? g : 2; HasDisc = disc != null;
+        if (st != null) foreach (var (n, b) in st.All()) if (n.EndsWith(".mdp")) _mdp.TryAdd(Hash.Str24(n[..^4]), b); else if (n.EndsWith(".txp")) _txp.TryAdd(Hash.Str24(n[..^4]), b); else if (n.EndsWith(".mtar")) _mtar.TryAdd(n[..^5], b);
+        if (disc != null) { foreach (var (k, b) in disc.Models) _mdp.TryAdd(k, b); foreach (var (k, b) in disc.Pictures) _txp.TryAdd(k, b); foreach (var (k, b) in disc.Motions) _mtar.TryAdd(k, b); }
+    }
+
+    Mtar? Motions(string n) { if (!_motions.TryGetValue(n, out var m)) { m = null; try { if (_mtar.TryGetValue(n, out var b)) m = new Mtar(b); } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException) { } _motions[n] = m; } return m; }
+    Figure? Make(string key, Func<Figure?> make) { if (!_made.TryGetValue(key, out var f)) { try { f = make(); } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException or OverflowException) { f = null; } _made[key] = f; } return f; }
+
+    /// <summary>A man: look = which of the heads of his model, motions = file of his motions, arm = item in his right hand.</summary>
+    Figure? Man(string model, int look, string motions, int arm, params string[] more) => Make($"{model}/{look}/{motions}/{arm}", () =>
+    {
+        if (!_mdp.TryGetValue(Hash.Str24(model), out var b)) return null; var f = new Figure(Motions(motions)); f.Add(new Mdp(b), _txp, look); foreach (var x in more) if (_mdp.TryGetValue(Hash.Str24(x), out var e)) f.Add(new Mdp(e), _txp, 0, stay: true);
+        if (Arms.Model(arm) is > 0 and var h && _mdp.TryGetValue(h, out var w)) f.Add(new Mdp(w), _txp, 0, Arms.Hand, Arms.Grip(arm));
+        if (motions == "enemy") { if (arm is 1 or 2 or 3 or 15) f.Acts(0x134AD9, 0x6957DB, 0x2AE7BB); else f.Acts(0x304EC9, 0x8A3509, 0x9B3B17); } else if (motions == "grd") f.Acts(0xCE6DAE, 0xC41063, 0xC41063); return f;
+    });
+
+    public Figure? Of(GuardObj g) => Troops.Model(_game, g.Unit) is { Length: > 0 } m ? Man(m + "_def", g.Look, "enemy", Arms.Item(g.Weapon)) : null;
+    public Figure? Player => Man("sna_def", 0, "snake", 0);
+
+    public Figure? Of(ThingObj t) => t.Kind switch
+    {
+        ThingKind.Start => Player, ThingKind.Dog => Man("grd_def", 0, "grd", 0), ThingKind.GunCamera => Thing(Hash.Str24("gun_camera")), ThingKind.Camera => Thing(Hash.Str24("sv_camera")), ThingKind.Claymore => Thing(Hash.Str24("mon50")),
+        ThingKind.Boss => t.Info switch { "Python" => Man("pyt_def", 0, "python", 0), "Null" => Man("nul_def", 0, "null", 0), "Gene" => Man("nen_def", 0, "gene", 0), "Cunningham" => Man("cun_def", 0, "cun", 0, "fph"), "Metal Gear" => Man("metalgear_MPO", 0, "metalgear", 0), _ => null },
+        ThingKind.Goal or ThingKind.Mine or ThingKind.Marker or ThingKind.Solid => null, _ => t.Word != 0 ? Thing(t.Word) : null,
+    };
+    Figure? Thing(uint model) => Make("thing/" + model, () => { if (!_mdp.TryGetValue(model, out var b)) return null; var f = new Figure(null); f.Add(new Mdp(b), _txp, 0); return f; });
+}
+
+/// <summary>A model that is ready to be drawn: its parts, the pictures they use and its motions.</summary>
+public sealed class Figure(Mtar? motions)
+{
+    sealed record Part(Mdp Model, int From, int[] Tris, uint Joint, Matrix4x4 Hold, bool Stay);
+    readonly List<Part> _parts = [];
+    /// <summary>All parts at rest; <see cref="Pose"/> gives the corners in a motion.</summary>
+    public readonly Soup Faces = new(); public readonly Dictionary<uint, Picture> Pictures = []; public Mtar? Motions => motions; readonly Dictionary<int, Mtar.Motion?> _m = [];
+    public Mtar.Motion? Motion(int i) { if (motions == null) return null; if (!_m.TryGetValue(i, out var m)) _m[i] = m = motions.Get(i); return m; }
+    /// <summary>Numbers of the motions for standing, walking and walking on stairs; frames to the second as measured in the game.</summary>
+    public int Idle { get; private set; } public int Walk { get; private set; } = -1; public int Slow { get; private set; } = -1; public const double Rate = 76.8;
+    public void Acts(uint idle, uint walk, uint slow) { if (motions == null) return; Idle = Math.Max(0, motions.Find(idle)); Walk = motions.Find(walk); Slow = motions.Find(slow); }
+    /// <summary>Way of a motion in one second.</summary>
+    public double Speed(int i) => Motion(i) is { Root.Length: > 1 } m ? Math.Abs(Mtar.At(m.Root, m.Frames).Z - Mtar.At(m.Root, 0).Z) * Puppet.Unit / m.Frames * Rate : 0;
+    public bool Moves => motions is { Count: > 0 } && _parts.Count > 0 && _parts[0].Model.Skin.Count > 0;
+
+    // heads, eyes and shoes that stand for each other: only one of a row is shown
+    static readonly uint[] Rows = [0x777614, 0x5B80F2, 0x9DE57D, 0x761976, 0x799614];
+    static readonly HashSet<uint> Off = [0xACFB35, 0x1EB612];
+
+    static int[] Shown(Mdp m, int look)
+    {
+        var names = m.Meshes.Select(x => x.Name & 0xFFFFFF).ToHashSet(); var hide = new HashSet<uint>(Off.Where(n => names.Contains(n) && (n == 0xACFB35 ? names.Contains(0x307DA4) : names.Contains(0xD6C286))));
+        foreach (uint r in Rows) { int n = Enumerable.Range(0, 3).Count(k => names.Contains(r + (uint)k)); if (n < 2) continue; int take = look % n; for (int k = 0; k < 3; k++) if (k != take) hide.Add(r + (uint)k); }
+        // of open and shut eyes the open ones use one picture more
+        int Pics(uint n) => Enumerable.Range(0, m.Faces.Count).Where(t => (m.Meshes[m.MeshOf[t]].Name & 0xFFFFFF) == n).Select(t => m.Faces.Tex[t]).Distinct().Count();
+        void Shut(uint a, uint b) { if (names.Contains(a) && names.Contains(b)) hide.Add(Pics(a) >= Pics(b) ? b : a); } for (uint k = 0; k < 3; k++) Shut(0x5B80F2 + k, 0x9DE57D + k); Shut(0x4F2776, 0x2C56DD);
+        return [.. Enumerable.Range(0, m.Faces.Count).Where(t => !hide.Contains(m.Meshes[m.MeshOf[t]].Name & 0xFFFFFF))];
+    }
+
+    public void Add(Mdp m, IReadOnlyDictionary<uint, byte[]> pictures, int look, uint joint = 0, Matrix4x4? hold = null, bool stay = false)
+    {
+        var l = Shown(m, look); int from = Faces.Count; foreach (int t in l) Faces.AddFrom(m.Faces, t); _parts.Add(new(m, from, l, joint, hold ?? Matrix4x4.Identity, stay));
+        if (pictures.TryGetValue(m.NameHash, out var b)) foreach (var (c, p) in Txp.Read(b)) Pictures.TryAdd(c, p);
+    }
+
+    public Actor Make() { var a = new Actor(this); foreach (var p in _parts) a.Add(p.Joint == 0 && !p.Stay && Moves ? new Puppet(p.Model, motions) : null); return a; }
+
+    /// <summary>One man of this kind: he has corners of his own.</summary>
+    public sealed class Actor
+    {
+        readonly Figure _f; readonly List<Puppet?> _p = []; public Figure Figure => _f; public readonly Vector3[] P, N; (int m, float t) _now = (-1, 0);
+        internal Actor(Figure f) { _f = f; P = [.. f.Faces.P.AsSpan(0, 3 * f.Faces.Count)]; N = [.. f.Faces.N.AsSpan(0, 3 * f.Faces.Count)]; }
+        internal void Add(Puppet? p) => _p.Add(p);
+
+        /// <summary>True when the corners changed. The way that a motion goes is taken out: whoever draws moves the man.</summary>
+        public bool Pose(int motion, float frame)
+        {
+            if (_p.Count == 0 || _p[0] is not { } body || _now == (motion, frame)) return false; _now = (motion, frame); body.Pose(_f.Motion(motion), frame);
+            for (int k = 0; k < _p.Count; k++)
+            {
+                var part = _f._parts[k]; int at = 3 * part.From;
+                if (_p[k] is { } u) { if (k > 0) u.Pose(_f.Motion(motion), frame); foreach (int t in part.Tris) for (int c = 0; c < 3; c++, at++) { P[at] = u.P[3 * t + c]; N[at] = u.N[3 * t + c]; } }
+                else if (part.Joint != 0 && body.Joint(part.Joint) is { } j) { var m = part.Hold * Matrix4x4.CreateFromQuaternion(j.turn) * Matrix4x4.CreateTranslation(j.at); var f = part.Model.Faces; foreach (int t in part.Tris) for (int c = 0; c < 3; c++, at++) { P[at] = Vector3.Transform(f.P[3 * t + c], m); N[at] = Vector3.TransformNormal(f.N[3 * t + c], m); } }
+            }
+            return true;
+        }
+    }
+}
+
+/// <summary>Where somebody is on his route after a time. The game finds its own way between the stops, here it is the straight line.</summary>
+public static class Patrol
+{
+    /// <summary>Gone: length of the way since the start of this leg.</summary>
+    public readonly record struct Spot(V3 At, double Way, bool Walks, bool Steep, double Gone, int Stop);
+    /// <summary>Speeds as measured in the game: on flat ground, on stairs and slopes.</summary>
+    public const double Flat = 1198, Stairs = 468; const double Turning = 240;
+
+    static double Face(V3 v) => Math.Atan2(v.X, v.Z) * 180 / Math.PI;
+    static double Long(V3 v) => Math.Sqrt(v.X * v.X + v.Z * v.Z);
+    static bool Steep(V3 v) => Math.Abs(v.Y) > .15 * Long(v);
+    static double Go(V3 v) => Long(v) / (Steep(v) ? Stairs : Flat);
+    static double Stay(ColStop s) => Math.Max(0, (int)s.Time) / 60.0;
+
+    /// <summary>Seconds of one round.</summary>
+    public static double Round(ColRoute r) { double t = 0; int n = r.Stops.Count; for (int i = 0; i < n; i++) t += Stay(r.Stops[i]) + Go(r.Stops[(i + 1) % n].Pos - r.Stops[i].Pos); return t; }
+
+    public static Spot At(ColRoute r, double seconds)
+    {
+        int n = r.Stops.Count; if (n == 0) return default; double all = Round(r), t = all > 0 ? seconds % all : 0;
+        for (int i = 0; i < n; i++)
+        {
+            var s = r.Stops[i]; var way = r.Stops[(i + 1) % n].Pos - s.Pos; double look = Face(s.Look - s.Pos), stay = Stay(s), go = Go(way);
+            if (t < stay || all <= 0) { var came = s.Pos - r.Stops[(i + n - 1) % n].Pos; return new(s.Pos, Towards(Long(came) > 1 ? Face(came) : look, look, t * Turning), false, false, 0, i); }
+            t -= stay; if (t < go) return new(s.Pos + way * (t / go), Towards(stay > 0 ? look : Face(way), Face(way), t * Turning), true, Steep(way), Long(way) * t / go, i); t -= go;
+        }
+        return new(r.Stops[0].Pos, Face(r.Stops[0].Look - r.Stops[0].Pos), false, false, 0, 0);
+    }
+    static double Towards(double a, double b, double most) { double d = Item.Wrap(b - a + 180) - 180; return Item.Wrap(a + Math.Clamp(d, -most, most)); }
+}

@@ -36,6 +36,7 @@ sealed partial class App
             if (m.StockSeconds > 0 && m.Kind is -1 or 5 or 6 or 7) { int s = m.Seconds > 0 ? m.Seconds : m.StockSeconds; if (W.Int(L("Time in seconds"), ref s, 10, 3599)) Edit(L("Time in seconds"), () => { d.Mission = d.Mission! with { Seconds = s }; d.Dirty |= Part.Script; }, "seconds"); W.Hint(L("The clock runs when the kind of mission has one: in time, hold out, no soldiers.")); }
         }
         W.Head(L("Soldiers")); W.Label(L("{0} of {1}", d.All<GuardObj>().Count(), MaxSoldiers), d.All<GuardObj>().Count() > MaxSoldiers ? Theme.Bad : null);
+        W.Check(L("Show everybody on his round"), ref View.Play); if (TheCast() is { HasDisc: false }) { W.Hint(L("Weapons, the player and the claymore come from your game disc: add it to see them.")); if (W.Btn(L("Add a disc"))) PickDisc(); }
         if (m.Own) W.Hint(L("The list of soldiers is yours: exactly these stand on the map.")); else { W.Hint(L("The script of the stage chooses its soldiers, some of them at random. RAXA shows one draw. Routes can be moved; to add, take away or arm soldiers make the list your own.")); if (W.Btn(L("Make the list my own"), true, -1, null, m.Kits.Count > 0)) Edit(L("Make the list my own"), () => d.Mission = m with { Own = true }); }
         if (m.Own)
         {
@@ -129,20 +130,45 @@ sealed partial class App
     // ---------------------------------------------------------------- marks in the view
     void SoloMarks(Lines l)
     {
-        if (Doc?.Mission == null || !View.Places && Step != Step.Spawns) return; uint red = Lines.Rgba(Scene3D.Red), hot = Lines.Rgba(1, .55f, .2f), dim = Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .45f), grey = Lines.Rgba(.85f, .85f, .85f, .9f); var guards = Doc.All<GuardObj>().ToList(); var mine = ChosenRoute(); var up = Vector3.UnitY;
+        if (Doc?.Mission == null || !View.Places && Step != Step.Spawns) return; uint red = Lines.Rgba(Scene3D.Red), hot = Lines.Rgba(1, .55f, .2f), dim = Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .55f), grey = Lines.Rgba(.85f, .85f, .85f, .9f); var guards = Doc.All<GuardObj>().ToList(); var dogs = Doc.All<ThingObj>().Where(t => t.Kind == ThingKind.Dog && !t.Hidden).ToList(); var mine = ChosenRoute(); var up = Vector3.UnitY;
         foreach (var r in Doc.All<RouteObj>())
         {
-            bool on = r == mine; bool used = guards.Exists(g => g.Route == r.R.Name && !g.Hidden); if (!on && (r.Hidden && !used || !used)) continue; uint c = on ? hot : dim; var s = r.R.Stops; for (int i = 0; i + 1 < s.Count; i++) { var a = s[i].Pos.F + up * 60; var b = s[i + 1].Pos.F + up * 60; if (Vector3.Distance(a, b) > 50) l.Line(a, b, c, on ? 3 : 1.6f); }
-            if (on) for (int i = 0; i < s.Count; i++) { var p = s[i].Pos.F + up * 60; bool at = r.At == i && Sel.Has(r.Id); l.Circle(p, Vector3.UnitX, Vector3.UnitZ, at ? 330 : 200, hot, at ? 4 : 2.5f, 16); var v = (s[i].Look - s[i].Pos).F with { Y = 0 }; if (v.LengthSquared() > 1) l.Line(p, p + Vector3.Normalize(v) * 550, hot, 2); }
+            bool on = r == mine; bool used = guards.Exists(g => g.Route == r.R.Name && !g.Hidden) || dogs.Exists(g => g.Seat == r.R.Name); if (!on && !used) continue; uint c = on ? hot : dim; var s = r.R.Stops; float w = on ? 3 : 1.8f;
+            // the way with its direction, back to the first stop at the end
+            for (int i = 0; i < s.Count && s.Count > 1; i++) { var a = s[i].Pos.F + up * 60; var b = s[(i + 1) % s.Count].Pos.F + up * 60; float n = Vector3.Distance(a, b); if (n < 50) continue; var d = (b - a) / n; l.Line(a, b, i + 1 < s.Count || s.Count == 2 ? c : on ? Lines.Rgba(1, .55f, .2f, .6f) : Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .3f), w); var side = Vector3.Normalize(Vector3.Cross(d, up)); for (float at = Math.Min(n / 2, 1500); at < n; at += 3000) { var q = a + d * at; l.Line(q, q - d * 220 + side * 130, c, w); l.Line(q, q - d * 220 - side * 130, c, w); } }
+            for (int i = 0; i < s.Count; i++) { if (i == 0 && s.Count > 1 && s[1].Pos == s[0].Pos) continue; var p = s[i].Pos.F + up * 60; bool at = r.At == i && Sel.Has(r.Id); l.Circle(p, Vector3.UnitX, Vector3.UnitZ, at ? 330 : on ? 200 : 110, c, at ? 4 : w, 16); var v = (s[i].Look - s[i].Pos).F with { Y = 0 }; if (v.LengthSquared() > 1) { v = Vector3.Normalize(v); l.Line(p, p + v * (on ? 700 : 380), c, w); if (on && s[i].Time > 0) { var t = new Vector3(v.Z, 0, -v.X); l.Tri(p, p + v * 700 - t * 280, p + v * 700 + t * 280, Lines.Rgba(1, .55f, .2f, .3f)); } } }
         }
         foreach (var g in guards)
         {
-            if (g.Hidden) continue; bool on = Sel.Has(g.Id); uint c = on ? hot : red; float w = on ? 3.5f : 2.2f; var b = g.At.F; var f = Item.Way(g.Way).F; var s = new Vector3(f.Z, 0, -f.X); l.Circle(b + up * 30, Vector3.UnitX, Vector3.UnitZ, 350, c, w, 20); l.Circle(b + up * 1700, Vector3.UnitX, Vector3.UnitZ, 180, c, w, 14); for (int k = 0; k < 4; k++) { var q = new Vector3(MathF.Cos(k * MathF.PI / 2), 0, MathF.Sin(k * MathF.PI / 2)); l.Line(b + q * 350 + up * 30, b + q * 180 + up * 1700, c, w * .7f); }
-            var e = b + up * 1600; l.Tri(e, e + f * 3500 - s * 1400, e + f * 3500 + s * 1400, on ? Lines.Rgba(1, .55f, .2f, .22f) : Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .14f)); l.Loop([e, e + f * 3500 - s * 1400, e + f * 3500 + s * 1400], c, w * .5f);
+            if (g.Hidden) continue; bool on = Sel.Has(g.Id), real = _shown.TryGetValue(g.Id, out var now); uint c = on ? hot : red; float w = on ? 3.5f : 2.2f; var b = (real ? now.at : g.At).F; var f = Item.Way(real ? now.way : g.Way).F; var s = new Vector3(f.Z, 0, -f.X); l.Circle(b + up * 30, Vector3.UnitX, Vector3.UnitZ, 350, c, w, 20); if (!real) { l.Circle(b + up * 1700, Vector3.UnitX, Vector3.UnitZ, 180, c, w, 14); for (int k = 0; k < 4; k++) { var q = new Vector3(MathF.Cos(k * MathF.PI / 2), 0, MathF.Sin(k * MathF.PI / 2)); l.Line(b + q * 350 + up * 30, b + q * 180 + up * 1700, c, w * .7f); } }
+            if (real) { var n = b + up * 30 + f * 350; l.Line(n, n + f * 350, c, w); l.Line(n + f * 350, n + f * 200 + s * 110, c, w); l.Line(n + f * 350, n + f * 200 - s * 110, c, w); } if (real && !on) continue;
+            var e = b + up * 1600; l.Tri(e, e + f * 3500 - s * 1400, e + f * 3500 + s * 1400, on ? Lines.Rgba(1, .55f, .2f, .16f) : Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .14f)); l.Loop([e, e + f * 3500 - s * 1400, e + f * 3500 + s * 1400], c, w * .5f);
         }
         foreach (var t in Doc.All<ThingObj>())
         {
-            if (t.Hidden) continue; bool on = Sel.Has(t.Id); var (h, col) = t.Kind switch { ThingKind.Start => (new Vector3(350, 900, 350), Lines.Rgba(Scene3D.Neutral)), ThingKind.Truck => (new Vector3(1300, 1400, 3400), Lines.Rgba(Scene3D.Blue)), ThingKind.Pickup => (new Vector3(250, 250, 250), Lines.Rgba(Scene3D.Rung)), ThingKind.Goal => (new Vector3(1000, 1000, 1000), Lines.Rgba(Scene3D.Neutral)), ThingKind.Mine or ThingKind.Claymore => (new Vector3(200, 100, 200), red), ThingKind.Camera or ThingKind.GunCamera => (new Vector3(150, 120, 300), red), ThingKind.Dog => (new Vector3(200, 450, 600), red), ThingKind.Boss => (new Vector3(500, 1000, 500), red), _ => (new Vector3(400, 600, 400), grey) }; uint c = on ? hot : col; l.Box(t.Pos.F + up * h.Y, h, (float)t.Way, c, 0, on ? 3 : 1.6f); if (t.Turns) { var f = Item.Way(t.Way).F; l.Line(t.Pos.F + up * 60, t.Pos.F + up * 60 + f * (h.Z + 700), c, on ? 3 : 2); }
+            if (t.Hidden) continue; bool on = Sel.Has(t.Id), real = _shown.TryGetValue(t.Id, out var now); var (h, col) = t.Kind switch { ThingKind.Start => (new Vector3(350, 900, 350), Lines.Rgba(Scene3D.Neutral)), ThingKind.Truck => (new Vector3(1300, 1400, 3400), Lines.Rgba(Scene3D.Blue)), ThingKind.Pickup => (new Vector3(250, 250, 250), Lines.Rgba(Scene3D.Rung)), ThingKind.Goal => (new Vector3(1000, 1000, 1000), Lines.Rgba(Scene3D.Neutral)), ThingKind.Mine or ThingKind.Claymore => (new Vector3(200, 100, 200), red), ThingKind.Camera or ThingKind.GunCamera => (new Vector3(150, 120, 300), red), ThingKind.Dog => (new Vector3(200, 450, 600), red), ThingKind.Boss => (new Vector3(500, 1000, 500), red), _ => (new Vector3(400, 600, 400), grey) }; uint c = on ? hot : col; float w = on ? 3 : 1.8f; var p = (real ? now.at : t.Pos).F; var f = Item.Way(real ? now.way : t.Way).F; var s = new Vector3(f.Z, 0, -f.X);
+            if (!real) l.Box(t.Pos.F + up * h.Y, h, (float)t.Way, c, 0, w); else if (t.Kind is ThingKind.Start or ThingKind.Dog or ThingKind.Boss or ThingKind.Claymore) l.Circle(p + up * 30, Vector3.UnitX, Vector3.UnitZ, h.Z + 60, c, w, 20); else if (on) l.Box(FigureOf(t) is { } fig && fig.Faces.Bounds() is var bb ? p + Vector3.Transform(bb.Center.F, Quaternion.CreateFromAxisAngle(up, (float)(t.Way * Math.PI / 180))) : p, fig2(t), (float)t.Way, c, 0, w);
+            if (t.Kind is ThingKind.Camera or ThingKind.GunCamera && t.Left + t.Right > 0) { Sweep(l, t, c, on); continue; }
+            if (t.Turns || t.Kind == ThingKind.Boss) { var n = p + up * 60 + f * (real ? h.Z + 60 : 0); float len = real ? 700 : h.Z + 700; l.Line(n, n + f * len, c, w + .5f); l.Line(n + f * len, n + f * (len - 220) + s * 150, c, w); l.Line(n + f * len, n + f * (len - 220) - s * 150, c, w); }
+        }
+        Vector3 fig2(ThingObj t) => FigureOf(t) is { } q ? (q.Faces.Bounds().Size / 2).F : new(300);
+    }
+
+    /// <summary>How far a camera turns: from its left end to its right end, as the script has it.</summary>
+    void Sweep(Lines l, ThingObj t, uint c, bool on)
+    {
+        double tilt = 0; if (Doc!.All<RouteObj>().FirstOrDefault(r => r.R.Name == t.Seat) is { R.Stops.Count: > 0 } r) { var v = r.R.Stops[0].Look - r.R.Stops[0].Pos; tilt = Math.Atan2(v.Y, Math.Sqrt(v.X * v.X + v.Z * v.Z)); }
+        const float R = 2600; Vector3 At(double way) => t.Pos.F + (Item.Way(way).F * (float)Math.Cos(tilt) + Vector3.UnitY * (float)Math.Sin(tilt)) * R; var o = t.Pos.F; double a = t.Way - t.Right, b = t.Way + t.Left; var last = At(a); uint fill = on ? Lines.Rgba(1, .55f, .2f, .22f) : Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .13f); int n = Math.Max(4, (int)((b - a) / 8));
+        l.Line(o, last, c, on ? 2.5f : 1.4f); for (int i = 1; i <= n; i++) { var q = At(a + (b - a) * i / n); l.Tri(o, last, q, fill); l.Line(last, q, c, on ? 2.5f : 1.4f); last = q; } l.Line(o, last, c, on ? 2.5f : 1.4f); if (_shown.TryGetValue(t.Id, out var now)) l.Line(o, At(now.way), c, on ? 4 : 2.6f);
+    }
+
+    /// <summary>Numbers and waiting times at the stops of the chosen route.</summary>
+    void StopLabels(ImDrawListPtr dl)
+    {
+        if (Doc?.Mission == null || ChosenRoute() is not { } r) return; for (int i = 0; i < r.R.Stops.Count && i < 60; i++)
+        {
+            var s = r.R.Stops[i]; if (i == 0 && r.R.Stops.Count > 1 && r.R.Stops[1].Pos == s.Pos || Cam.Screen(s.Pos.F + Vector3.UnitY * 300) is not { } q || q.X < 0 || q.Y < 0 || q.X > _vs.X || q.Y > _vs.Y) continue; int same = r.R.Stops.Take(i).Count(x => (x.Pos - s.Pos).Length < 50); if (same > 0 && i > 1) q.Y -= 18 * Theme.S * same;
+            var t = (r.R.Stops.Count > 1 && r.R.Stops[1].Pos == r.R.Stops[0].Pos ? i : i + 1) + (s.Time > 0 ? $"   {s.Time / 60.0:0.#} s" : ""); var ts = ImGui.CalcTextSize(t); var at = _vp + q - new Vector2(ts.X / 2, ts.Y); dl.AddRectFilled(at - new Vector2(6, 2), at + ts + new Vector2(6, 2), Theme.U(Theme.Accent, .92f), 3); dl.AddText(at, 0xFFFFFFFF, t);
         }
     }
 }

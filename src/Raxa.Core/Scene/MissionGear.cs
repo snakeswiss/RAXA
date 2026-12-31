@@ -8,7 +8,7 @@ using Raxa.Core.Formats;
 namespace Raxa.Core.Scene;
 
 /// <summary>A camera, mine or dog the way the base stage makes it. Text is the statement: {0} = its number, {1} = the place or route it stands on.</summary>
-public sealed record Gear(ThingKind Kind, uint Class, uint Word, bool OnRoute, string Text);
+public sealed record Gear(ThingKind Kind, uint Class, uint Word, bool OnRoute, string Text) { public double Left { get; init; } public double Right { get; init; } }
 
 /// <summary>Rules of the mission, and what the script places on named places and routes: goals, cameras, mines, dogs, bosses.</summary>
 public static partial class Mission
@@ -36,13 +36,16 @@ public static partial class Mission
     static Gear Proto(ThingKind k, Ran a, uint seat)
     {
         var s = new StringBuilder($"chara h{a.Class:x6} h{a.Args[1].Name:x6}:{{0}}"); foreach (var (key, v) in a.Opts) { s.Append(" -").Append(key); foreach (var x in v) s.Append(' ').Append(x.Kind switch { Val.Kinds.Name when x.Name == seat => "h{1}", Val.Kinds.Name => $"h{x.Name:x6}" + (x.Number > 0 ? ":" + x.Number.ToString(CultureInfo.InvariantCulture) : ""), Val.Kinds.Proc => "@" + x.N.ToString(CultureInfo.InvariantCulture), Val.Kinds.Text => "\"" + x.Text + "\"", _ => x.N.ToString(CultureInfo.InvariantCulture) }); }
-        return new(k, a.Class, a.Args[1].Name, Rides(k), s.ToString());
+        var (l, r) = Sweep(a); return new(k, a.Class, a.Args[1].Name, Rides(k), s.ToString()) { Left = l, Right = r };
     }
+
+    /// <summary>How far a camera turns to each side.</summary>
+    static (double left, double right) Sweep(Ran a) { double D(char c) => a.Opt(c) is { Count: > 0 } v && v[0].Kind == Val.Kinds.Number ? v[0].N * 360.0 / 65536 : 0; return a.Class is CameraClass or GunCameraClass ? (D('a'), D('d')) : (0, 0); }
 
     /// <summary>Puts a thing on its place or route.</summary>
     static void SeatThing(ThingObj t, ColPlace? p, ColRoute? r)
     {
-        if (r is { Stops.Count: > 0 }) { t.Pos = r.Stops[0].Pos; var v = r.Stops[0].Look - t.Pos; t.Way = Item.Wrap(Math.Atan2(v.X, v.Z) * 180 / Math.PI); } else if (p != null) t.Pos = p.Pos; t.From = t.Pos; t.FromWay = t.Way;
+        if (r is { Stops.Count: > 0 }) { t.Pos = r.Stops[0].Pos; var v = r.Stops[0].Look - t.Pos; t.Way = Item.Wrap(Math.Atan2(v.X, v.Z) * 180 / Math.PI); } else if (p != null) { t.Pos = p.Pos; t.Way = Item.Wrap((p.Yaw ?? 0) * 360.0 / 65536); } t.From = t.Pos; t.FromWay = t.Way;
     }
 
     /// <summary>Things on named places and routes lead or follow them, whichever was moved in this step.</summary>
@@ -58,8 +61,8 @@ public static partial class Mission
             }
             else
             {
-                places ??= d.All<PlaceObj>().GroupBy(p => p.P.Name).ToDictionary(g => g.Key, g => g.First()); if (!places.TryGetValue(t.Seat, out var p) || (p.P.Pos - t.Pos).Length < .5) continue;
-                if (d.Fresh(t) && !d.Fresh(p)) { d.Own<PlaceObj>(p.Id)!.P.Pos = t.Pos; d.Own<ThingObj>(t.Id)!.From = t.Pos; } else SeatThing(d.Own<ThingObj>(t.Id)!, p.P, null);
+                places ??= d.All<PlaceObj>().GroupBy(p => p.P.Name).ToDictionary(g => g.Key, g => g.First()); if (!places.TryGetValue(t.Seat, out var p)) continue; bool turned = Math.Abs(Item.Wrap(t.Way - (p.Yaw ?? 0) + 180) - 180) > .2; if ((p.P.Pos - t.Pos).Length < .5 && !turned) continue;
+                if (d.Fresh(t) && !d.Fresh(p)) { var q = d.Own<PlaceObj>(p.Id)!; q.P.Pos = t.Pos; if (turned) q.Yaw = t.Way; var o = d.Own<ThingObj>(t.Id)!; (o.From, o.FromWay) = (o.Pos, o.Way); } else SeatThing(d.Own<ThingObj>(t.Id)!, p.P, null);
             }
         }
     }
@@ -68,9 +71,9 @@ public static partial class Mission
     public static ThingObj AddGear(MapDoc d, Gear g, V3 at, V3 look)
     {
         uint n = (g.OnRoute ? NewRoute : NewPlace) + 1; var names = g.OnRoute ? d.All<RouteObj>().Select(r => r.R.Name).ToHashSet() : d.All<PlaceObj>().Select(p => p.P.Name).ToHashSet(); while (names.Contains(n)) n++;
-        var same = d.All<ThingObj>().Where(t => t.Kind == g.Kind).ToList(); int no = 1; while (same.Any(t => t.No == no)) no++; var t = new ThingObj { Kind = g.Kind, Word = g.Word, No = no, Seat = n, OnRoute = g.OnRoute, Free = true, Turns = g.OnRoute, Name = Tr.T(g.Kind.ToString()) + " " + no };
+        var same = d.All<ThingObj>().Where(t => t.Kind == g.Kind).ToList(); int no = 1; while (same.Any(t => t.No == no)) no++; var t = new ThingObj { Kind = g.Kind, Word = g.Word, No = no, Seat = n, OnRoute = g.OnRoute, Free = true, Turns = g.OnRoute || g.Kind == ThingKind.Claymore, Left = g.Left, Right = g.Right, Name = Tr.T(g.Kind.ToString()) + " " + no };
         if (g.OnRoute) { ColStop S(int act, int move, int time) => new() { Pos = at, Look = at + look.Unit * 10000, Act = act, Move = move, Time = time, Turn = (short)Math.Round(Math.Atan2(look.X, look.Z) * 32768 / Math.PI) }; var r = new ColRoute { Name = n, Stops = g.Kind == ThingKind.Dog ? [S(0, 0, 0), S(1, 1, 300)] : [S(0, 0, 0)] }; d.Add(new RouteObj { R = r, Name = t.Name, Hidden = true }); SeatThing(t, null, r); }
-        else { var p = new ColPlace { Name = n, Pos = at }; d.Add(new PlaceObj { P = p, Name = t.Name, Hidden = true }); SeatThing(t, p, null); }
+        else { var p = new ColPlace { Name = n, Pos = at, Yaw = g.Kind == ThingKind.Claymore ? (int)Math.Round(Item.Wrap(Math.Atan2(look.X, look.Z) * 180 / Math.PI) / 360 * 65536) & 0xFFFF : null }; d.Add(new PlaceObj { P = p, Name = t.Name, Hidden = true }); SeatThing(t, p, null); }
         return d.Add(t);
     }
 

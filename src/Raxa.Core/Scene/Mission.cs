@@ -31,6 +31,8 @@ public sealed class GuardObj : Item
     public uint Word; public int No;
     /// <summary>Unit, body and weapon as the numbers of the game's own routine.</summary>
     public int Unit, Type, Weapon;
+    /// <summary>Which head of his model he shows; the scripts draw one of three.</summary>
+    public int Look;
     public uint Route; public int Start;
     public V3 At; public double Way;
     public override Part Part => Part.Script;
@@ -50,6 +52,8 @@ public sealed class ThingObj : Item
     /// <summary>Model or thing word.</summary>
     public uint Word; public string Info = "";
     public V3 Pos; public double Way;
+    /// <summary>Cameras: how far they turn to the left and to the right, in degrees.</summary>
+    public double Left, Right;
     /// <summary>Place and turn in the script as it was read.</summary>
     public V3 From; public double FromWay;
     /// <summary>The place stands as a number in the script, so it can be moved.</summary>
@@ -86,7 +90,7 @@ public static partial class Mission
         foreach (var a in run.All.Where(a => a.Class == SoldierClass && a.Cmd == GclRun.Chara && a.Args.Count > 1))
         {
             if (a.Opt('r') is not { Count: > 1 } r || !r[0].Known || !seen.Add($"{a.Args[1].N} {r[0].N} {r[1].N}")) continue; var (unit, type, weapon) = Kit(a, run);
-            var o = new GuardObj { Word = a.Args[1].Name, No = a.Args[1].Number, Unit = unit, Type = type, Weapon = weapon, Route = r[0].Name, Start = r[1].N, Name = Tr.T("Soldier {0}", ++k) }; Seat(o, routes.GetValueOrDefault(o.Route)); d.Load(o);
+            var o = new GuardObj { Word = a.Args[1].Name, No = a.Args[1].Number, Unit = unit, Type = type, Weapon = weapon, Route = r[0].Name, Start = r[1].N, Look = Troops.Look(a.Opt('s') is { Count: > 0 } sv && sv[0].Known ? sv[0].N : 0), Name = Tr.T("Soldier {0}", ++k) }; Seat(o, routes.GetValueOrDefault(o.Route)); d.Load(o);
         }
         d.Mission = d.Mission with { Stock = d.All<GuardObj>().Count(), Kits = d.All<GuardObj>().Where(g => g.Type >= 0).Select(g => new Kit(g.Word, g.Unit, g.Type, g.Weapon)).Distinct().ToList() };
         if (was != null) { d.Mission.Kits.AddRange(was.Kits.Except(d.Mission.Kits)); } else MoreKits(sg, run, d.Mission, geomPlaces, routes);
@@ -134,7 +138,7 @@ public static partial class Mission
         void Seated(Ran a, ThingKind kind, string key)
         {
             uint seat = SeatOf(kind, a); if (seat == 0) return; bool ride = Rides(kind); var p = places.GetValueOrDefault(seat); var r = routes.GetValueOrDefault(seat); if (ride ? r == null || r.Stops.Count == 0 : p == null) return; if (IsGear(kind) && !d.Mission!.Gears.Exists(x => x.Kind == kind)) d.Mission.Gears.Add(Proto(kind, a, seat));
-            if (made.TryGetValue($"{kind} {seat:x}", out var old)) { old.Runs.Add(key); return; } int no = a.Args.Count > 1 ? a.Args[1].Number : 0; no = no / 16 * 10 + no % 16; if (no == 0) no = count.GetValueOrDefault(kind) + 1; count[kind] = Math.Max(count.GetValueOrDefault(kind), no); var t = new ThingObj { Kind = kind, Word = a.Args[1].Name, Seat = seat, OnRoute = ride, No = no, Runs = [key], Free = true, Turns = ride, Name = Tr.T(kind.ToString()) + " " + no }; SeatThing(t, p, r); made[$"{kind} {seat:x}"] = t; d.Load(t);
+            if (made.TryGetValue($"{kind} {seat:x}", out var old)) { old.Runs.Add(key); return; } int no = a.Args.Count > 1 ? a.Args[1].Number : 0; no = no / 16 * 10 + no % 16; if (no == 0) no = count.GetValueOrDefault(kind) + 1; count[kind] = Math.Max(count.GetValueOrDefault(kind), no); var t = new ThingObj { Kind = kind, Word = a.Args[1].Name, Seat = seat, OnRoute = ride, No = no, Runs = [key], Free = true, Turns = ride || kind == ThingKind.Claymore, Left = Sweep(a).left, Right = Sweep(a).right, Name = Tr.T(kind.ToString()) + " " + no }; SeatThing(t, p, r); made[$"{kind} {seat:x}"] = t; d.Load(t);
         }
         for (int i = 0; i < run.All.Count; i++)
         {

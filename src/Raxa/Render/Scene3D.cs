@@ -14,7 +14,7 @@ namespace Raxa.Render;
 enum Shade { Game, Bright, Plain }
 
 /// <summary>What the 3D view shows.</summary>
-sealed class ViewSet { public Shade Shade = Shade.Game; public bool Model = true, Props = true, Sky = true, Collision, Zones, Corners, Moves, Places, Lights, Grid = true, Wire, Fog = true, OneSide = true, Labels = true, Guides = true; public ViewSet Copy() => (ViewSet)MemberwiseClone(); }
+sealed class ViewSet { public Shade Shade = Shade.Game; public bool Model = true, Props = true, Sky = true, Collision, Zones, Corners, Moves, Places, Lights, Grid = true, Wire, Fog = true, OneSide = true, Labels = true, Guides = true, Play = true; public ViewSet Copy() => (ViewSet)MemberwiseClone(); }
 
 /// <summary>Draws the document. Buffers follow the items: an item that did not change keeps its own.</summary>
 sealed class Scene3D
@@ -23,12 +23,15 @@ sealed class Scene3D
     sealed class G { public Soup S = null!; public int Vao, Vb, Cb, N; public List<(uint tex, Draw mode, int at, int n)> B = []; public int[] Order = []; public Matrix4x4 M; public int LightRev = -1; public Task<byte[]>? Job; public int JobRev; public Matrix4x4 JobM; public bool Seen; public bool Lit; }
     sealed class C { public object Key = null!; public Lines L = new(); public bool Seen; }
     readonly Dictionary<int, G> _g = []; readonly Dictionary<int, C> _c = []; readonly Dictionary<uint, (Picture p, int t)> _tex = []; Shader? _sh; int _white, _none, _lightRev; LightSet? _light; object? _lightKey; Dictionary<(int, int, int), List<Light>> _near = []; readonly Lines _frame = new(); Lines _grid = new(); float _gridStep;
+    /// <summary>Models with motions: corners, place, chosen, whether the corners are new.</summary>
+    public readonly List<(Figure.Actor actor, Matrix4x4 at, bool on, bool moved)> Actors = [];
+    sealed class A { public int Vao, Vb, Sb, N; public List<(uint tex, Draw mode, int at, int n)> B = []; public int[] Order = []; public Vector3[] V = []; public bool Seen; } readonly Dictionary<Figure.Actor, A> _a = new(ReferenceEqualityComparer.Instance); readonly Dictionary<Picture, int> _pics = new(ReferenceEqualityComparer.Instance);
     /// <summary>Lines and faces of tools, over everything of this frame.</summary>
     public readonly Lines Over = new(), Top = new();
     public bool Busy => _g.Values.Any(g => g.Job != null);
 
     const string Vs = "layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 u; layout(location=3) in vec4 c; uniform mat4 m, vp; uniform vec3 eye; out vec3 N; out vec2 U; out vec4 C; out float D; void main(){ vec4 w=m*vec4(p,1); N=mat3(m)*n; U=u; C=c; D=distance(w.xyz,eye); gl_Position=vp*w; }";
-    const string Fs = "in vec3 N; in vec2 U; in vec4 C; in float D; uniform sampler2D t; uniform int shade, lit, cut; uniform vec4 fog; uniform vec2 fr, fl; uniform vec4 tint; out vec4 o; void main(){ vec4 x=texture(t,U); float a=x.a*C.a; if(cut==1&&a<0.03) discard; vec3 n=normalize(N+vec3(1e-6)); float h=0.62+0.26*n.y+0.12*n.x-0.06*n.z; vec3 r; if(shade==0) r=lit==1?min(x.rgb*C.rgb*1.992,1.0):x.rgb*h; else if(shade==1) r=x.rgb*(0.35+0.75*h); else { r=vec3(0.66,0.65,0.62)*h; a=cut==1?max(a,0.35):C.a; } if(fog.a>0.0){ float k=mix(fl.x,fl.y,clamp((D-fr.x)/max(fr.y-fr.x,1.0),0.0,1.0)); r=mix(r,fog.rgb,k); } r=mix(r,tint.rgb,tint.a); o=vec4(r,cut==2||cut==1?a:1.0); }";
+    const string Fs = "in vec3 N; in vec2 U; in vec4 C; in float D; uniform sampler2D t; uniform int shade, lit, cut; uniform vec4 fog; uniform vec2 fr, fl; uniform vec4 tint; uniform vec3 sd, sc, sa; out vec4 o; void main(){ vec4 x=texture(t,U); float a=x.a*C.a; if(cut==1&&a<0.03) discard; vec3 n=normalize(N+vec3(1e-6)); float h=0.62+0.26*n.y+0.12*n.x-0.06*n.z; vec3 r; if(shade==0) r=lit==1?min(x.rgb*C.rgb*1.992,1.0):lit==2?min(x.rgb*(sa+sc*max(0.0,-dot(n,sd)))*1.992,1.0):x.rgb*h; else if(shade==1) r=x.rgb*(0.35+0.75*h); else { r=vec3(0.66,0.65,0.62)*h; a=cut==1?max(a,0.35):C.a; } if(fog.a>0.0){ float k=mix(fl.x,fl.y,clamp((D-fr.x)/max(fr.y-fr.x,1.0),0.0,1.0)); r=mix(r,fog.rgb,k); } r=mix(r,tint.rgb,tint.a); o=vec4(r,cut==2||cut==1?a:1.0); }";
 
     int Texture(MapDoc d, uint code)
     {
@@ -51,6 +54,33 @@ sealed class Scene3D
         GL.BindVertexArray(g.Vao); GL.BindBuffer(BufferTarget.ArrayBuffer, g.Vb); GL.BufferData(BufferTarget.ArrayBuffer, v.Length * 32, v, BufferUsageHint.StaticDraw); GL.EnableVertexAttribArray(0); GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 32, 0); GL.EnableVertexAttribArray(1); GL.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 32, 12); GL.EnableVertexAttribArray(2); GL.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, 32, 24);
         var c = new byte[4 * g.N]; for (int i = 0; i < g.N; i++) { c[4 * i] = c[4 * i + 1] = c[4 * i + 2] = 128; c[4 * i + 3] = (byte)Math.Clamp(s.A[3 * o[i / 3] + i % 3], 0, 255); } Colors(g, c); return g;
     }
+    A Buffer(Figure.Actor a, bool moved)
+    {
+        if (!_a.TryGetValue(a, out var g))
+        {
+            _a[a] = g = new A { Vao = GL.GenVertexArray(), Vb = GL.GenBuffer(), Sb = GL.GenBuffer() }; var s = a.Figure.Faces; g.N = 3 * s.Count; var o = Enumerable.Range(0, s.Count).ToArray(); Array.Sort(o, (x, y) => { int k = s.Mode[x].CompareTo(s.Mode[y]); if (k != 0) return k; k = s.Tex[x].CompareTo(s.Tex[y]); return k != 0 ? k : x - y; }); g.Order = o; g.V = new Vector3[2 * g.N];
+            for (int i = 0; i < o.Length; i++) { int t = o[i]; if (g.B.Count > 0 && g.B[^1] is var l && l.tex == s.Tex[t] && l.mode == s.Mode[t]) g.B[^1] = l with { n = l.n + 3 }; else g.B.Add((s.Tex[t], s.Mode[t], 3 * i, 3)); }
+            var uv = new Vector2[g.N]; for (int i = 0; i < g.N; i++) uv[i] = s.UV[3 * o[i / 3] + i % 3]; GL.BindVertexArray(g.Vao); GL.BindBuffer(BufferTarget.ArrayBuffer, g.Sb); GL.BufferData(BufferTarget.ArrayBuffer, uv.Length * 8, uv, BufferUsageHint.StaticDraw); GL.EnableVertexAttribArray(2); GL.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, 8, 0); GL.DisableVertexAttribArray(3);
+            GL.BindBuffer(BufferTarget.ArrayBuffer, g.Vb); GL.EnableVertexAttribArray(0); GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 24, 0); GL.EnableVertexAttribArray(1); GL.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 24, 12); moved = true;
+        }
+        g.Seen = true; if (moved) { for (int i = 0; i < g.N; i++) { int q = 3 * g.Order[i / 3] + i % 3; g.V[2 * i] = a.P[q]; g.V[2 * i + 1] = a.N[q]; } GL.BindBuffer(BufferTarget.ArrayBuffer, g.Vb); GL.BufferData(BufferTarget.ArrayBuffer, g.V.Length * 12, g.V, BufferUsageHint.StreamDraw); } return g;
+    }
+
+    /// <summary>Men, dogs and things in the light that the game gives them.</summary>
+    void Cast(int pass, ViewSet v, Look look)
+    {
+        if (Actors.Count == 0) return; _sh!.Set("lit", 2); _sh.Set("sd", look.SoldierDir.LengthSquared() > 0 ? Vector3.Normalize(look.SoldierDir) : -Vector3.UnitY); _sh.Set("sc", look.SoldierSun / 255); _sh.Set("sa", look.SoldierAmbient / 255); GL.VertexAttrib4(3, 1f, 1f, 1f, 1f); GL.FrontFace(FrontFaceDirection.Ccw); GL.Disable(EnableCap.PolygonOffsetFill);
+        foreach (var (a, at, on, moved) in Actors)
+        {
+            var g = Buffer(a, moved && pass == 1); GL.BindVertexArray(g.Vao); _sh.Set("m", at); _sh.Set("tint", new Vector4(1, .45f, .15f, on ? .22f : 0));
+            foreach (var (tex, mode, from, n) in g.B)
+            {
+                int rank = (mode & Mode.Late) != 0 ? 4 : (mode & Mode.Decal) != 0 ? 3 : (mode & Mode.Cutout) != 0 ? 2 : 1; if (rank != pass) continue; _sh.Set("cut", rank == 1 ? 0 : rank == 2 ? 1 : 2); GL.DepthMask(rank < 3); if (v.OneSide && (mode & Mode.BothSides) == 0) GL.Enable(EnableCap.CullFace); else GL.Disable(EnableCap.CullFace);
+                int t = _white; if (v.Shade != Shade.Plain && a.Figure.Pictures.TryGetValue(tex, out var p) && !_pics.TryGetValue(p, out t)) _pics[p] = t = Tex.Make(p, true, true); GL.BindTexture(TextureTarget.Texture2D, t); GL.DrawArrays(PrimitiveType.Triangles, from, n);
+            }
+        }
+    }
+
     static void Colors(G g, byte[] c) { GL.BindVertexArray(g.Vao); GL.BindBuffer(BufferTarget.ArrayBuffer, g.Cb); GL.BufferData(BufferTarget.ArrayBuffer, c.Length, c, BufferUsageHint.StaticDraw); GL.EnableVertexAttribArray(3); GL.VertexAttribPointer(3, 4, VertexAttribPointerType.UnsignedByte, true, 4, 0); }
 
     /// <summary>Colours of the corners as the game works them out at load, in the background.</summary>
@@ -83,9 +113,9 @@ sealed class Scene3D
     public void Draw(MapDoc d, Camera cam, ViewSet v, Selection sel, Vector3 back)
     {
         if (_sh == null) Init(); Lights(d); var vp = cam.ViewProj; var scr = new Vector2(cam.W, cam.H); var look = d.Look; bool game = v.Shade == Shade.Game; var bg = game ? look.Back / 255 : back; GL.ClearColor(bg.X, bg.Y, bg.Z, 1); GL.DepthMask(true); GL.Disable(EnableCap.ScissorTest); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-        GL.Enable(EnableCap.DepthTest); GL.DepthFunc(DepthFunction.Lequal); GL.Enable(EnableCap.Blend); GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha, BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha); GL.FrontFace(FrontFaceDirection.Ccw); GL.CullFace(TriangleFace.Back); foreach (var g in _g.Values) g.Seen = false; foreach (var c in _c.Values) c.Seen = false;
+        GL.Enable(EnableCap.DepthTest); GL.DepthFunc(DepthFunction.Lequal); GL.Enable(EnableCap.Blend); GL.BlendFuncSeparate(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.OneMinusSrcAlpha, BlendingFactorSrc.One, BlendingFactorDest.OneMinusSrcAlpha); GL.FrontFace(FrontFaceDirection.Ccw); GL.CullFace(TriangleFace.Back); foreach (var g in _g.Values) g.Seen = false; foreach (var c in _c.Values) c.Seen = false; foreach (var x in _a.Values) x.Seen = false;
         var list = new List<(MeshObj m, G g)>(); foreach (var i in d.Items) if (i is MeshObj { Hidden: false } m && m.Mesh.Count > 0 && (m.Role switch { Role.Sky => v.Sky && game, Role.Prop => v.Props, Role.Guide => v.Guides, _ => v.Model })) { var g = Mesh(m); if (game) LightUp(m, g); list.Add((m, g)); }
-        _sh!.Use(); _sh.Set("vp", vp); _sh.Set("eye", cam.Eye); _sh.Set("t", 0); _sh.Set("shade", (int)v.Shade); GL.ActiveTexture(TextureUnit.Texture0); bool fog = game && v.Fog && !cam.Flat; _sh.Set("fog", new Vector4(look.Fog / 255, fog ? 1 : 0)); float away = MathF.Max(0, cam.Dist - 12000); GL.Uniform2(_sh["fr"], (float)look.FogNear + away, (float)look.FogFar + away); // from outside the fog begins at the map GL.Uniform2(_sh["fl"], look.FogLeast / 255f, look.FogMost / 255f);
+        _sh!.Use(); _sh.Set("vp", vp); _sh.Set("eye", cam.Eye); _sh.Set("t", 0); _sh.Set("shade", (int)v.Shade); GL.ActiveTexture(TextureUnit.Texture0); bool fog = game && v.Fog && !cam.Flat; _sh.Set("fog", new Vector4(look.Fog / 255, fog ? 1 : 0)); float away = MathF.Max(0, cam.Dist - 12000); GL.Uniform2(_sh["fr"], (float)look.FogNear + away, (float)look.FogFar + away); GL.Uniform2(_sh["fl"], look.FogLeast / 255f, look.FogMost / 255f);
         foreach (int pass in new[] { 0, 1, 2, 3, 4 })
         {
             foreach (var (m, g) in list)
@@ -98,12 +128,14 @@ sealed class Scene3D
                 }
                 if (sky) _sh.Set("fog", new Vector4(look.Fog / 255, fog ? 1 : 0));
             }
+            if (pass > 0) Cast(pass, v, look);
         }
         GL.Disable(EnableCap.PolygonOffsetFill); GL.Disable(EnableCap.CullFace); GL.FrontFace(FrontFaceDirection.Ccw); GL.DepthMask(true);
         if (v.Wire) { GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line); GL.Enable(EnableCap.PolygonOffsetLine); GL.PolygonOffset(-1, -2); _sh.Set("cut", 2); _sh.Set("fog", Vector4.Zero); _sh.Set("tint", new Vector4(1, 1, 1, 1)); GL.BindTexture(TextureTarget.Texture2D, _white); GL.BlendColor(0, 0, 0, .16f); GL.BlendFunc(BlendingFactor.ConstantAlpha, BlendingFactor.OneMinusConstantAlpha); foreach (var (m, g) in list) { if (m.Role == Role.Sky) continue; _sh.Set("m", m.Matrix); GL.BindVertexArray(g.Vao); GL.DrawArrays(PrimitiveType.Triangles, 0, g.N); } GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha); GL.Disable(EnableCap.PolygonOffsetLine); GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill); }
         if (v.Grid) Grid(cam, vp, scr);
         if (v.Collision) foreach (var c in d.All<ColObj>()) { if (c.Hidden) continue; var l = Kept(c.Id, c.Faces, x => { foreach (var f in c.Faces) { var q = Export.ColColor(f.Mat); var fill = Lines.Rgba(q[0], q[1], q[2], .38f); for (int k = 1; k + 1 < f.V.Length; k++) x.Tri(f.V[0].F, f.V[k].F, f.V[k + 1].F, fill); for (int k = 0; k < f.V.Length; k++) x.Line(f.V[k].F, f.V[(k + 1) % f.V.Length].F, Lines.Rgba(q[0] * .8f, q[1] * .8f, q[2] * .8f, .9f), .7f); } }); GL.DepthMask(false); l.Draw(vp, scr, sel.Has(c.Id) && !sel.InFaces ? 1.6f : 1, .00002f * (cam.Flat ? .1f : 1)); GL.DepthMask(true); }
         _frame.Clear(); Marks(d, cam, v, sel, _frame); GL.DepthMask(false); GL.Disable(EnableCap.DepthTest); _frame.Draw(vp, scr, .22f); GL.Enable(EnableCap.DepthTest); _frame.Draw(vp, scr, 1, .00004f); Over.Draw(vp, scr, 1, .00006f); GL.Disable(EnableCap.DepthTest); Over.Draw(vp, scr, .35f); Top.Draw(vp, scr); GL.DepthMask(true);
+        foreach (var (k, x) in _a.Where(x => !x.Value.Seen).ToList()) { GL.DeleteVertexArray(x.Vao); GL.DeleteBuffer(x.Vb); GL.DeleteBuffer(x.Sb); _a.Remove(k); }
         foreach (var (k, g) in _g.Where(x => !x.Value.Seen && d.Find(x.Key) == null).ToList()) { GL.DeleteVertexArray(g.Vao); GL.DeleteBuffer(g.Vb); GL.DeleteBuffer(g.Cb); _g.Remove(k); } foreach (var (k, c) in _c.Where(x => !x.Value.Seen && d.Find(x.Key) == null).ToList()) { c.L.Dispose(); _c.Remove(k); }
     }
 

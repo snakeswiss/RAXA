@@ -18,13 +18,16 @@ public sealed class Puppet
     /// <summary>Unit of the hips' way in the motion files.</summary>
     public const float Unit = 100;
 
+    static Vector3 Drift(Mtar.Motion m, float t) { if (m.Root.Length < 2) return default; var d = Mtar.At(m.Root, m.Frames) - Mtar.At(m.Root, 0); return new Vector3(d.X, 0, d.Z) * (t / m.Frames); }
+
+    /// <summary>The way that the motion goes in one round is taken out, so it stays on its place.</summary>
     public void Pose(Mtar.Motion? m, float frame)
     {
         var b = Model.Bones; if (b.Count == 0 || Model.Skin.Count == 0) return; float t = m == null ? 0 : frame % m.Frames;
         for (int i = 0; i < b.Count; i++)
         {
             var q = m != null && _joint[i] >= 0 && _joint[i] < m.Turns.Length ? Mtar.At(m.Turns[_joint[i]], t) : Quaternion.Identity; int p = b[i].Parent;
-            if (p < 0 || p >= i) { _turn[i] = q; _at[i] = m is { Root.Length: > 0 } ? Mtar.At(m.Root, t) * Unit : b[i].At; } else { _turn[i] = _turn[p] * q; _at[i] = _at[p] + Vector3.Transform(b[i].At - b[p].At, _turn[p]); }
+            if (p < 0 || p >= i) { _turn[i] = q; _at[i] = m is { Root.Length: > 0 } ? (Mtar.At(m.Root, t) - Drift(m, t)) * Unit : b[i].At; } else { _turn[i] = _turn[p] * q; _at[i] = _at[p] + Vector3.Transform(b[i].At - b[p].At, _turn[p]); }
         }
         var S = Model.Skin; var F = Model.Faces;
         for (int i = 0; i < P.Length && i < S.Count; i++)

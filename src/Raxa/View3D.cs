@@ -46,7 +46,7 @@ sealed partial class App
         {
             if (i.Hidden || !Shown(i)) continue; float t = float.MaxValue; if (i is LightObj { L.Kind: not LightKind.Shade } l) { if (Cam.Screen(l.L.At.F) is { } s && Vector2.Distance(s, mouse) < 12) t = Vector3.Distance(o, l.L.At.F); }
             else if (i is CatchObj c) { if (Cam.Screen(c.A.F) is { } a && Cam.Screen(c.B.F) is { } b && SegDist(mouse, a, b) < 9 || c.Kind == CatchKind.Railing && Cam.Screen(c.A.F + Vector3.UnitY * 1000) is { } e && Cam.Screen(c.B.F + Vector3.UnitY * 1000) is { } f && SegDist(mouse, e, f) < 9) t = Vector3.Distance(o, c.Position.F); }
-            else { var b = i.Bounds(); if (RayBox(o, d, b.Lo.F, b.Hi.F, out float h)) t = h + (i is ZoneObj ? 400 : 0); } if (t < near && t < lim + (i is ZoneObj ? 0 : 1500)) { near = t; id = i.Id; }
+            else { var b = _shown.TryGetValue(i.Id, out var sh) && i is GuardObj or ThingObj { Kind: ThingKind.Dog } ? new Box(sh.at - new V3(350, 0, 350), sh.at + new V3(350, i is GuardObj ? 1850 : 1000, 350)) : i.Bounds(); if (RayBox(o, d, b.Lo.F, b.Hi.F, out float h)) t = h + (i is ZoneObj ? 400 : 0); } if (t < near && t < lim + (i is ZoneObj ? 0 : 1500)) { near = t; id = i.Id; }
         }
         if (id != 0) return id; return wall is { item: not 0 } q && Doc.Find(q.item) is { Locked: false } ? q.item : 0;
     }
@@ -58,7 +58,7 @@ sealed partial class App
     {
         _vp = pos; _vs = size; ImGui.SetCursorScreenPos(pos); var io = ImGui.GetIO(); float sc = io.DisplayFramebufferScale.X; _target.Size((int)(size.X * sc), (int)(size.Y * sc)); Cam.W = Math.Max(1, (int)size.X); Cam.H = Math.Max(1, (int)size.Y); Cam.Tick(dt);
         ImGui.SetNextItemAllowOverlap(); ImGui.InvisibleButton("##view", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle); _hover = ImGui.IsItemHovered(); bool act = ImGui.IsItemActive(); W.Seen["view"] = (pos, pos + size); var m = io.MousePos - pos; if (Walking) WalkTick(dt); else { Navigate(io, act, dt); Work3D(io, m); }
-        OverMarks(m); _target.Begin(); Scene.Draw(Doc!, Cam, Walking ? WalkView : View, Sel, new(Theme.View.X, Theme.View.Y, Theme.View.Z)); _target.End(); var dl = ImGui.GetWindowDrawList(); dl.AddImage(_target.Tex, pos, pos + size, new(0, 1), new(1, 0)); dl.PushClipRect(pos, pos + size, true); if (!Walking) { Labels(dl); Gizmo(dl, io, m); } dl.PopClipRect(); if (Scene.Busy) dl.AddText(pos + new Vector2(14, size.Y - 26 * Theme.S), 0xFFFFFFFF, Loc.Show(L("Working out the light ...")));
+        PlayCast(dt); OverMarks(m); _target.Begin(); Scene.Draw(Doc!, Cam, Walking ? WalkView : View, Sel, new(Theme.View.X, Theme.View.Y, Theme.View.Z)); _target.End(); var dl = ImGui.GetWindowDrawList(); dl.AddImage(_target.Tex, pos, pos + size, new(0, 1), new(1, 0)); dl.PushClipRect(pos, pos + size, true); if (!Walking) { Labels(dl); Gizmo(dl, io, m); } dl.PopClipRect(); if (Scene.Busy) dl.AddText(pos + new Vector2(14, size.Y - 26 * Theme.S), 0xFFFFFFFF, Loc.Show(L("Working out the light ...")));
     }
 
     Vector2 _rdown; bool _flew;
@@ -228,9 +228,9 @@ sealed partial class App
     {
         if (!View.Labels) return; int n = 0; ImGui.PushFont(Theme.Small); var used = new List<Vector2>(); foreach (var i in Doc!.Items)
         {
-            if (i.Hidden) continue; bool on = Sel.Has(i.Id); bool show = i switch { PlaceObj => View.Places, GuardObj or ThingObj { Kind: ThingKind.Truck or ThingKind.Start or >= ThingKind.Goal } => View.Places, ZoneObj => View.Zones, LadderObj => View.Moves, _ => false } || on && i is not (MeshObj or ColObj or LightObj); if (!show) continue; var p = i.Position + new V3(0, i is PlaceObj or GuardObj ? 2000 : i is ZoneObj z ? z.Z.Half.Y : 0, 0); if (Cam.Screen(p.F) is not { } s || s.X < 0 || s.Y < 0 || s.X > _vs.X || s.Y > _vs.Y) continue; if (!on && (Vector3.Distance(Cam.Eye, p.F) > 60000 || used.Exists(q => Math.Abs(q.X - s.X) < 60 && Math.Abs(q.Y - s.Y) < 15)) || ++n > 160) continue; used.Add(s);
+            if (i.Hidden) continue; bool on = Sel.Has(i.Id); bool show = i switch { PlaceObj => View.Places, GuardObj or ThingObj { Kind: ThingKind.Truck or ThingKind.Start or >= ThingKind.Goal } => View.Places, ZoneObj => View.Zones, LadderObj => View.Moves, _ => false } || on && i is not (MeshObj or ColObj or LightObj); if (!show) continue; var p = (_shown.TryGetValue(i.Id, out var sh) ? sh.at : i.Position) + new V3(0, i is PlaceObj or GuardObj or ThingObj { Kind: ThingKind.Start or ThingKind.Boss } ? 2000 : i is ZoneObj z ? z.Z.Half.Y : 0, 0); if (Cam.Screen(p.F) is not { } s || s.X < 0 || s.Y < 0 || s.X > _vs.X || s.Y > _vs.Y) continue; if (!on && (Vector3.Distance(Cam.Eye, p.F) > 60000 || used.Exists(q => Math.Abs(q.X - s.X) < 60 && Math.Abs(q.Y - s.Y) < 15)) || ++n > 160) continue; used.Add(s);
             var t = Loc.Show(i is PlaceObj q2 ? PlaceTitle(q2) : i.Name); var ts = ImGui.CalcTextSize(t); var at = _vp + s - new Vector2(ts.X / 2, ts.Y); dl.AddRectFilled(at - new Vector2(5, 2), at + ts + new Vector2(5, 2), on ? Theme.U(Theme.Accent, .92f) : 0xB0101410); dl.AddText(at, on ? 0xFFFFFFFF : 0xFFDCE6EC, t);
         }
-        ImGui.PopFont();
+        StopLabels(dl); ImGui.PopFont();
     }
 }
