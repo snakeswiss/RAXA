@@ -136,6 +136,7 @@ sealed partial class App
     // ---------------------------------------------------------------- versus map to single player stage
     NewState? _solo;
     public void SoloDialog() { var l = Discs(0); _solo = new() { Mode = 1, Game = l.Any(d => d.Game == 2) || l.Count == 0 ? 2 : 1, From = l.Count > 0 ? 0 : 1 }; _solo.Stage = Usual(_solo); }
+    public void SoloBase(string stage) { if (_solo != null) { _solo.Need = Array.FindIndex(Needs, w => w == "guncamera"); _solo.Stage = stage; _soldiers = 2; } }
     void SoloWindow(Vector2 size)
     {
         var n = _solo!; bool open = true; if (Dialog(L("Make a single player stage from it"), size, 640, 0, ref open))

@@ -19,6 +19,16 @@ public sealed record Weather
 /// <summary>White breath at the mouth of the player's own soldier.</summary>
 public sealed record Breath { public int Opacity { get; init; } = 140; public int Period { get; init; } = 80; }
 
+/// <summary>Dust in the air in front of the camera, an effect of the game itself. Indoor zones switch it off.</summary>
+public sealed record Haze
+{
+    public byte R { get; init; } = 100; public byte G { get; init; } = 120; public byte B { get; init; } = 40;
+    /// <summary>How thick it is, 0 to 255.</summary>
+    public int Amount { get; init; } = 96;
+    /// <summary>Which way and how fast it drifts.</summary>
+    public int Speed { get; init; } = -20;
+}
+
 /// <summary>A model whose picture moves (water, clouds, conveyor ...).</summary>
 public sealed record Drift { public double U { get; init; } public double V { get; init; } }
 
@@ -51,7 +61,27 @@ public static class Effects
 
     static void DropScroll(Gcx g, HashSet<uint> models) { foreach (var b in g.Blocks().ToList()) b.RemoveAll(t => t.Kind == 0x60 && t.Cmd == Chara && t.Args.Count > 0 && t.Args[0].Kind == 6 && t.Args[0].Hash == Scroll && t.Opt('m')?.Args.FirstOrDefault()?.Hash is { } h && models.Contains(h)); }
 
-    // ---------------------------------------------------------------- snow, rain, dust
+    // ---------------------------------------------------------------- dust in the air
+    const uint HazeClass = 0xADC07D, HazeName = 0x7BF7C6;
+    static IEnumerable<Tok> Hazes(Gcx g) => g.Blocks().SelectMany(b => b).Where(t => t.Is(Chara, HazeClass));
+
+    /// <summary>The dust that the script starts; in a script with several cases the one of the case that runs.</summary>
+    public static Haze? ReadHaze(Gcx g, IReadOnlyDictionary<long, int>? cases = null)
+    {
+        var a = new GclRun(g, cases == null ? [] : cases.ToDictionary(c => c.Key, c => c.Value)).All.FirstOrDefault(a => a.Cmd == Chara && a.Class == HazeClass); if (a?.Opt('c') is not { Count: > 3 } c || !c.Take(4).All(v => v.Known)) return null;
+        return new Haze { R = (byte)c[0].N, G = (byte)c[1].N, B = (byte)c[2].N, Amount = c[3].N, Speed = a.Opt('s') is { Count: > 0 } s && s[0].Known ? s[0].N : -20 };
+    }
+
+    public static void SetHaze(Gcx g, Haze? h)
+    {
+        var blocks = g.Blocks().ToList(); bool Told(Tok t) => t.Kind == 0x60 && t.Cmd == GclRun.Mesg && t.Args.Count > 0 && t.Args[0].Kind == 6 && t.Args[0].Hash == HazeName; if (h == null) { foreach (var b in blocks) b.RemoveAll(t => t.Is(Chara, HazeClass) || Told(t)); return; }
+        var had = Hazes(g).ToList(); foreach (var t in had) { t.SetOpt('c', h.R, h.G, h.B, h.Amount); t.SetOpt('s', h.Speed); }
+        bool heard = blocks.Any(b => b.Any(Told)); string text = ""; if (had.Count == 0) text = $"chara h{HazeClass:x6} h{HazeName:x6} -c {h.R} {h.G} {h.B} {h.Amount} -s {h.Speed} -f 0\n";
+        // in and out of an indoor zone
+        if (!heard) text += $"trap h2826f3 h28dce6 -m h0014c9 -e {{\n if ($3 == h670d6b) {{\n mesg h{HazeName:x6} h000004\n }} elseif ($3 == h61d56b) {{\n mesg h{HazeName:x6} h000005\n }}\n}}\n"; if (text.Length > 0) AfterLevel(g, Gcl.Parse(text));
+    }
+
+    // ---------------------------------------------------------------- snow, rain
     public static bool HasWeather(Stage s) => s.Has("snow_a.mdp");
 
     public static void SetWeather(Stage st, MapDoc d, Weather? w, List<(string name, Gcx g)> scripts)

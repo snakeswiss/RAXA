@@ -66,7 +66,8 @@ sealed partial class App
         var d = Doc!.Freeze(); int n = _soldiers; Run(L("Looking for good places"), t => { d.Begin("x"); SoloMake.Layout(d, n, [], t); return d; }, r => { Edit(L("Suggest a layout"), () => { Doc!.Items = [.. Doc.Items.Where(i => i is not (GuardObj or RouteObj or ThingObj or PlaceObj)), .. r.Items.Where(i => i is GuardObj or RouteObj or ThingObj or PlaceObj)]; Doc.Dirty |= Part.Places | Part.Script; Doc.Renumber(); }); Sel.Clear(); Say(L("{0} soldiers with routes.", n), Grade.Good); }, true);
     }
 
-    void SetKind(int k)
+    public void SetArm(int n) => _arm = n;
+    public void SetKind(int k)
     {
         var d = Doc!; void Go() => Edit(L("Kind of mission"), () => { d.Mission = d.Mission! with { Kind = k }; d.Dirty |= Part.Script; if (!d.Mission.Own) Mission.Again(d); });
         if (!d.Mission!.Own && d.All<ThingObj>().Any(t => (t.Pos - t.From).Length > 1)) Ask(L("Soldiers and things are read from the script again. Your changes to them are lost."), L("Read again"), Go); else Go();

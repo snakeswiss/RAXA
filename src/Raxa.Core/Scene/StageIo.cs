@@ -30,7 +30,7 @@ public static class StageIo
             }
             foreach (var (file, at) in st.LevelParts) Try(file, () => d.Load(new MeshObj { Name = file[..^4], Mesh = new Mdp(st.Get(file)!).Faces, Role = Role.Prop, Model = file[..^4], Record = -3, Locked = true, Pos = at.F }));
             foreach (var p in sc.MovingPictures()) if (models.TryGetValue(p.Model, out var f) && !Own(f.name)) Try(f.name, () => d.Load(new MeshObj { Name = f.name[..^4], Mesh = new Mdp(f.data).Faces, Role = Role.Prop, Model = f.name[..^4], Record = -2, Pos = p.Pos, Drift = new Drift { U = p.U, V = p.V } }));
-            d.Fx = new Fx { Weather = Effects.HasWeather(st) ? new Weather() : null, Breath = Effects.HasBreath(st) ? new Breath() : null };
+            d.Fx = new Fx { Weather = Effects.HasWeather(st) ? new Weather() : null, Breath = Effects.HasBreath(st) ? new Breath() : null, Haze = Effects.ReadHaze(sc.G) };
         }
         if (st.GeomName is { } gn) Try(gn, () => LoadGeom(d, new Geom(st.Files[gn]), sc)); if (sc != null && d.Mission == null) Try("things", () => Fixtures.Read(d, sc.G, st)); d.SavedRev = d.Rev; return d;
     }
@@ -130,7 +130,7 @@ public static class StageIo
             var s = m.Mesh; if (m.Shared || m.Role == Role.Sky) { s = s.Clone(); s.C ??= Enumerable.Repeat(Vector3.One, s.P.Length).ToArray(); for (int t = 0; t < s.Count; t++) s.Mode[t] |= Draw.Unlit; }
             var r = MdpWriter.Write(s, Hash.Str24(m.Model!)); st.Put(m.Model + ".mdp", r.Mdp); st.Put(m.Model + ".mdpb", r.Mdpb); var codes = Enumerable.Range(0, m.Mesh.Count).Select(t => m.Mesh.Tex[t]).Distinct().Where(d.Textures.ContainsKey).ToList(); if (codes.Count > 0) st.Put(m.Model + ".txp", Txp.Write(codes.ConvertAll(c => Fit(d.Textures[c])))); notes.Add(m.Model + ".mdp: " + Tr.T("{0} faces", m.Mesh.Count));
         }
-        bool fx = d.Fx.WeatherNew || d.Fx.BreathNew || d.Fx.MapNew || d.Fx.Commands.Length > 0 || foreign && (d.Fx.Weather != null || d.Fx.Breath != null);
+        bool fx = d.Fx.HazeNew || foreign || d.Fx.WeatherNew || d.Fx.BreathNew || d.Fx.MapNew || d.Fx.Commands.Length > 0 || foreign && (d.Fx.Weather != null || d.Fx.Breath != null);
         if (!fresh && ((dirty & (Part.Script | Part.Look)) != 0 || d.Texts.Count > 0 || fx))
         {
             var list = new List<(string name, StageScript s)>(); var placed = new HashSet<uint>();
@@ -148,7 +148,7 @@ public static class StageIo
                 if ((dirty & Part.Look) != 0) s.WriteLook(s.ReadLook(), d.Look); list.Add((n, s));
             }
             if (!foreign && d.Mission is { Own: true } && Memory.GameOf(st) is var game and > 0) { var men = d.All<GuardObj>().ToList(); Arsenal.Undress(st, game, men.ConvertAll(o => o.Unit), h => list.Exists(l => l.s.Names(h)), notes); Arsenal.Dress(st, game, men.Select(o => o.Unit), notes); Arsenal.Fill(st, game, men.ConvertAll(o => o.Weapon), notes); }
-            var gs = list.ConvertAll(l => (l.name, l.s.G)); if (d.Fx.WeatherNew || foreign && d.Fx.Weather != null) Effects.SetWeather(st, d, d.Fx.Weather, gs); if (d.Fx.BreathNew || foreign && d.Fx.Breath != null) Effects.SetBreath(st, d.Fx.Breath, gs);
+            var gs = list.ConvertAll(l => (l.name, l.s.G)); if (d.Fx.WeatherNew || foreign && d.Fx.Weather != null) Effects.SetWeather(st, d, d.Fx.Weather, gs); if (d.Fx.HazeNew || foreign) foreach (var (_, x) in gs) Effects.SetHaze(x, d.Fx.Haze); if (d.Fx.BreathNew || foreign && d.Fx.Breath != null) Effects.SetBreath(st, d.Fx.Breath, gs);
             if (d.Fx.MapNew && d.Fx.Map != null) { var mm = MiniMap.Make(d, d.Fx.Map, new Finder(d).Reach); mm.Put(st, gs.Select(x => x.G)); notes.Add(Tr.T("mini map: {0} x {1}, {2} storeys", mm.W, mm.H, mm.Storeys.Count)); }
             if (d.Fx.Commands.Trim().Length > 0) foreach (var (_, x) in gs) Effects.AddText(x, d.Fx.Commands);
             // models that no script names any more
@@ -187,7 +187,7 @@ public static class StageIo
     public static MapDoc NewFrom(Stage st, string title, List<string> notes)
     {
         var d = Load(st, notes); d.Begin("new"); d.Title = title; foreach (var i in d.Items.ToList()) if (i is MeshObj { Role: Role.Level } or ColObj or ZoneObj or CornerObj or CatchObj or LadderObj or LightObj || i is MeshObj { Role: Role.Prop }) d.Remove(i.Id);
-        d.Lines = []; d.Sun = new LightSet(); if (d.Mission != null) Mission.Strip(d); d.Fx = new Fx { Bare = d.Mission == null, WeatherNew = d.Fx.Weather != null, BreathNew = d.Fx.Breath != null }; d.Dirty |= Part.Model | Part.Collision | Part.Light | Part.Script; d.ClearHistory(); return d;
+        d.Lines = []; d.Sun = new LightSet(); if (d.Mission != null) Mission.Strip(d); d.Fx = new Fx { HazeNew = true, Bare = d.Mission == null, WeatherNew = d.Fx.Weather != null, BreathNew = d.Fx.Breath != null }; d.Dirty |= Part.Model | Part.Collision | Part.Light | Part.Script; d.ClearHistory(); return d;
     }
 
     /// <summary>A map without a base stage: standard places in a ring, nothing else.</summary>
