@@ -26,6 +26,15 @@ public sealed class Light
         if (Kind == LightKind.Tube) { var e = At + Dir * Length; b.Add(e - r); b.Add(e + r); }
         return (b.Hi, b.Lo);
     }
+    /// <summary>What the lamp gives a point with this direction.</summary>
+    public Vector3 On(Vector3 p, Vector3 n)
+    {
+        var at = At.F; if (Kind == LightKind.Tube) { var d = Dir.F; at += d * Math.Clamp(Vector3.Dot(p - at, d), 0, (float)Length); }
+        var u = p - at; float r = u.Length(), R = (float)(2 * HalfReach); if (r >= R || r < 1e-3f) return default; u /= r;
+        float k = 1.5f * MathF.Max(0, -Vector3.Dot(n, u)) * (R - r) / R;
+        if (Kind == LightKind.Spot) k *= Math.Clamp((Vector3.Dot(u, Dir.F) - (float)CosOuter) / MathF.Max(1e-4f, (float)(CosFull - CosOuter)), 0, 1);
+        return new Vector3(Rgb[0], Rgb[1], Rgb[2]) * k;
+    }
 }
 
 /// <summary>Stage light file (.lt2) of MGS3, MGO1, MPO and MPO+.</summary>
@@ -111,11 +120,7 @@ public sealed class LightSet
         foreach (var l in near)
         {
             if (!l.Level || l.Kind == LightKind.Shade) continue;
-            var at = l.At.F; if (l.Kind == LightKind.Tube) { var d = l.Dir.F; at += d * Math.Clamp(Vector3.Dot(p - at, d), 0, (float)l.Length); }
-            var u = p - at; float r = u.Length(), R = (float)(2 * l.HalfReach); if (r >= R || r < 1e-3f) continue; u /= r;
-            float k = 1.5f * MathF.Max(0, -Vector3.Dot(n, u)) * (R - r) / R;
-            if (l.Kind == LightKind.Spot) k *= Math.Clamp((Vector3.Dot(u, l.Dir.F) - (float)l.CosOuter) / MathF.Max(1e-4f, (float)(l.CosFull - l.CosOuter)), 0, 1);
-            c += new Vector3(l.Rgb[0], l.Rgb[1], l.Rgb[2]) * k;
+            c += l.On(p, n);
         }
         return Vector3.Min(c, new Vector3(255));
     }

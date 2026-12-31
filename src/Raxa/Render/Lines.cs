@@ -19,6 +19,7 @@ sealed class Lines : IDisposable
     public void Line(Vector3 a, Vector3 b, uint c, float w = 1.5f) { _dirty = true; foreach (var (s, e) in Q) _l.Add(new LV { A = a, B = b, Side = s, End = e, Width = w, C = c }); }
     static readonly (float, float)[] Q = [(-1, 0), (1, 0), (1, 1), (-1, 0), (1, 1), (-1, 1)];
     public void Tri(Vector3 a, Vector3 b, Vector3 c, uint col) { _dirty = true; _t.Add(new TV { P = a, C = col }); _t.Add(new TV { P = b, C = col }); _t.Add(new TV { P = c, C = col }); }
+    public void Tri(Vector3 a, Vector3 b, Vector3 c, uint ca, uint cb, uint cc) { _dirty = true; _t.Add(new TV { P = a, C = ca }); _t.Add(new TV { P = b, C = cb }); _t.Add(new TV { P = c, C = cc }); }
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, uint col) { Tri(a, b, c, col); Tri(a, c, d, col); }
     public void Loop(ReadOnlySpan<Vector3> p, uint c, float w = 1.5f) { for (int i = 0; i < p.Length; i++) Line(p[i], p[(i + 1) % p.Length], c, w); }
     public void Box(Vector3 m, Vector3 h, float yaw, uint edge, uint fill, float w = 1.5f)

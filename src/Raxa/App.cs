@@ -96,7 +96,7 @@ sealed partial class App
     public void Undo() { if (Doc!.Undo()) { Clean(); } }
     public void Redo() { if (Doc!.Redo()) Clean(); }
     void Clean() { Sel.Ids.RemoveAll(i => Doc!.Find(i) == null); Sel.Faces.Clear(); Sel.Rev++; _picks.Clear(); foreach (var c in Doc!.All<ColObj>()) Scene.Forget(c.Id); }
-    public void Go(Step s) { Step = s; if (Sel.InFaces && s is not (Step.Model or Step.Pictures or Step.Collision)) Sel.InFaces = false; UseTool(_tool is Tool.Select or Tool.Move or Tool.Turn or Tool.Scale ? _tool : Tool.Select); }
+    public void Go(Step s) { var was = Step; Step = s; if (was != s) { if (Sel.InFaces && !(was is Step.Model or Step.Pictures && s is Step.Model or Step.Pictures)) Sel.InFaces = false; if (Doc != null && Chosen.Any(i => !Fits(i, s))) Sel.Set(Chosen.Where(i => Fits(i, s)).Select(i => i.Id).ToList()); } UseTool(_tool is Tool.Select or Tool.Move or Tool.Turn or Tool.Scale ? _tool : Tool.Select); }
 
     // ---------------------------------------------------------------- files
     /// <summary>The part of the map that is played on, without the scenery far away.</summary>
@@ -130,7 +130,7 @@ sealed partial class App
     public void FrameSel() { var b = Box.Empty; if (Sel.InFaces && Sel.Faces.Count > 0 && Doc!.Find(Sel.One) is { } it) { foreach (var p in FacePoints(it)) b.Add(p); } else foreach (var i in Chosen) b.Add(i.Bounds()); if (b.IsEmpty) b = Doc!.Bounds(); Cam.Frame(b); }
     public void DeleteSel()
     {
-        if (Sel.InFaces && Sel.Faces.Count > 0) { DeleteFaces(); return; } var l = Chosen.Where(i => !i.Locked && i is not PlaceObj).ToList(); if (l.Count == 0) { if (Chosen.Any(i => i is PlaceObj)) Say(L("Spawns and goals can be moved, but the game needs every one of them."), Grade.Warning); return; } Edit(L("Delete"), () => { foreach (var i in l) Doc!.Remove(i.Id); }); Sel.Clear();
+        if (Sel.InFaces) { if (Sel.Faces.Count > 0) DeleteFaces(); return; } var l = Chosen.Where(i => !i.Locked && i is not PlaceObj).ToList(); if (l.Count == 0) { if (Chosen.Any(i => i is PlaceObj)) Say(L("Spawns and goals can be moved, but the game needs every one of them."), Grade.Warning); return; } Edit(L("Delete"), () => { foreach (var i in l) Doc!.Remove(i.Id); }); Sel.Clear();
     }
     public void HideSel() { var l = Chosen.ToList(); if (l.Count == 0) return; bool h = !l[0].Hidden; Edit(h ? L("Hide") : L("Show"), () => { var dirty = Doc!.Dirty; foreach (var i in l) Doc.Own<Item>(i.Id)!.Hidden = h; Doc.Dirty = dirty; }); }
     public void SelectAll() { if (Doc == null) return; if (Sel.InFaces && Doc.Find(Sel.One) is { } it) { int n = it is MeshObj m ? m.Mesh.Count : it is ColObj c ? c.Faces.Count : 0; Sel.Faces.Clear(); for (int i = 0; i < n; i++) Sel.Faces.Add(i); Sel.Rev++; return; } Sel.Set(Doc.Items.Where(i => !i.Hidden && !i.Locked && Fits(i, Step)).Select(i => i.Id)); }

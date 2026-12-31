@@ -27,6 +27,9 @@ sealed class Scene3D
     public readonly Lines Over = new(), Top = new();
     /// <summary>The walking soldier.</summary>
     public readonly Lines Body = new();
+    static readonly List<Light> _noLight = [];
+    /// <summary>Light on a soldier at this point: his own sun of the script, and the lamps that light soldiers. 1 = the plain colour.</summary>
+    public Vector3 OnSoldier(MapDoc d, Vector3 p, Vector3 n) { var k = d.Look; var dir = k.SoldierDir; float s = dir.LengthSquared() > 0 ? MathF.Max(0, -Vector3.Dot(n, Vector3.Normalize(dir))) : 0; var c = k.SoldierAmbient + k.SoldierSun * s; if (_near.TryGetValue(Cell(p), out var l)) foreach (var x in l) if ((x.For & 0x100) != 0 && x.Kind != LightKind.Shade) c += x.On(p, n); return Vector3.Min(c / 128 + new Vector3(.10f), new(1.15f)); }
     public bool Busy => _g.Values.Any(g => g.Job != null);
 
     const string Vs = "layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 u; layout(location=3) in vec4 c; uniform mat4 m, vp; uniform vec3 eye; out vec3 N; out vec2 U; out vec4 C; out float D; void main(){ vec4 w=m*vec4(p,1); N=mat3(m)*n; U=u; C=c; D=distance(w.xyz,eye); gl_Position=vp*w; }";

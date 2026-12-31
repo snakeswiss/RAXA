@@ -22,14 +22,15 @@ sealed partial class App
     // ---------------------------------------------------------------- choosing
     Solid Pick(object key, Func<Solid> make) { if (!_picks.TryGetValue(key, out var s)) { if (_picks.Count > 400) _picks.Clear(); _picks[key] = s = make(); } return s; }
 
+    const int Cols = -1, Meshes = -2;
     /// <summary>Surface under the mouse. solidOnly: for placing, models and collision only.</summary>
     (V3 p, V3 n, int item, int face)? Hit(Vector2 mouse, bool solidOnly, int only = 0)
     {
         var (o, d) = Cam.Ray(mouse); float best = float.MaxValue; (V3, V3, int, int)? r = null; var v = View;
         foreach (var i in Doc!.Items)
         {
-            if (i.Hidden || only != 0 && i.Id != only) continue;
-            if (i is MeshObj m && m.Mesh.Count > 0 && m.Role != Role.Sky && (m.Role switch { Role.Prop => v.Props, Role.Guide => v.Guides, _ => v.Model } || only != 0))
+            if (i.Hidden || only > 0 && i.Id != only || only == Cols && i is not ColObj || only == Meshes && i is not MeshObj) continue;
+            if (i is MeshObj m && m.Mesh.Count > 0 && m.Role != Role.Sky && (m.Role switch { Role.Prop => v.Props, Role.Guide => v.Guides, _ => v.Model } || only > 0))
             {
                 var mt = m.Matrix; if (!Matrix4x4.Invert(mt, out var inv)) continue; var s = Pick(m.Mesh, () => Solid.Of(m.Mesh)); var lo = Vector3.Transform(o, inv); var ld = Vector3.TransformNormal(d, inv); bool side = v.OneSide && mt.GetDeterminant() > 0; var mesh = m.Mesh; if (s.Cast(lo, ld, best, out float t, out int tri, 0, side ? k => (mesh.Mode[s.Ref[k]] & Draw.BothSides) != 0 || Vector3.Dot(s.N[k], ld) < 0 : null)) { best = t; var n = Vector3.TransformNormal(s.N[tri], Matrix4x4.Transpose(inv)); n = Vector3.Normalize(n); if (Vector3.Dot(n, d) > 0) n = -n; r = (V3.From(o + d * t), V3.From(n), i.Id, s.Ref[tri]); }
             }
@@ -76,7 +77,7 @@ sealed partial class App
         if (_hover && ImGui.IsMouseReleased(ImGuiMouseButton.Left) && !_moved && _grab < 0)
         {
             if (placing) { if (_at is { } a) Click(a.p, a.n, a.item); return; }
-            if (Sel.InFaces) { if (Hit(m, false, Sel.One) is { } f) { if (!io.KeyShift && !io.KeyCtrl) Sel.Faces.Clear(); if (!Sel.Faces.Add(f.face)) Sel.Faces.Remove(f.face); Sel.Rev++; } else if (!io.KeyShift) { Sel.Faces.Clear(); Sel.Rev++; } return; }
+            if (Sel.InFaces) { if (Hit(m, false, Step == Step.Collision ? Cols : Meshes) is { } f) { if (f.item != Sel.One) Sel.Set(f.item); if (!io.KeyShift && !io.KeyCtrl) Sel.Faces.Clear(); if (!Sel.Faces.Add(f.face)) Sel.Faces.Remove(f.face); Sel.Rev++; } else if (!io.KeyShift) { Sel.Faces.Clear(); Sel.Rev++; } return; }
             int id = PickItem(m); if (id == 0) { if (!io.KeyShift) Sel.Clear(); } else if (io.KeyShift || io.KeyCtrl) Sel.Toggle(id); else Sel.Set(id);
         }
         if (_hover && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !placing && Sel.Ids.Count > 0) { if (Sel.InFaces) GrowFaces(); else FrameSel(); }
@@ -148,17 +149,17 @@ sealed partial class App
 
     void Gizmo(ImDrawListPtr dl, ImGuiIOPtr io, Vector2 m)
     {
-        _grabHover = -1; if (!CanGrab) return; var p = _grab >= 0 && _tool != Tool.Move ? _pivot : Pivot(); if (_grab < 0) _pivot = p; if (Cam.Screen(p.F) is not { } c) return; float len = HandleLen(p); var all = Chosen.ToList(); bool meshes = !Sel.InFaces && all.All(i => i is MeshObj); float bestD = 10 * Theme.S;
+        _grabHover = -1; if (!CanGrab) return; m += _vp; Vector2? At(Vector3 w) => Cam.Screen(w) is { } s ? s + _vp : null; var p = _grab >= 0 && _tool != Tool.Move ? _pivot : Pivot(); if (_grab < 0) _pivot = p; if (At(p.F) is not { } c) return; float len = HandleLen(p); var all = Chosen.ToList(); bool meshes = !Sel.InFaces && all.All(i => i is MeshObj); float bestD = 10 * Theme.S;
         if (_tool is Tool.Move or Tool.Scale)
         {
-            for (int k = 0; k < 3; k++) { if (Cam.Screen((p + Axes[k] * len).F) is not { } e || Vector2.Distance(c, e) < 6) continue; if (_hover && SegDist(m, Vector2.Lerp(c, e, .25f), e) is var q && q < bestD) { bestD = q; _grabHover = k; } }
-            if (_tool == Tool.Move && _hover) for (int k = 0; k < 3; k++) { var a = (p + (Axes[(k + 1) % 3] + Axes[(k + 2) % 3]) * (len * .32)).F; if (Cam.Screen(a) is { } s && Vector2.Distance(s, m) < 9 * Theme.S) _grabHover = 3 + k; }
-            for (int k = 0; k < 3; k++) { if (Cam.Screen((p + Axes[k] * len).F) is not { } e) continue; bool on = (_grab >= 0 ? _grab : _grabHover) == k; uint col = Theme.U(on ? new Vector4(1, .9f, .5f, 1) : AxC[k]); dl.AddLine(c, e, 0x90000000, 5.5f * Theme.S); dl.AddLine(c, e, col, 3 * Theme.S); if (_tool == Tool.Scale) dl.AddRectFilled(e - new Vector2(5.5f) * Theme.S, e + new Vector2(5.5f) * Theme.S, col, 1.5f); else { var d = e - c; if (d.LengthSquared() > 1) { d = Vector2.Normalize(d); var s = new Vector2(-d.Y, d.X); dl.AddTriangleFilled(e + d * 11 * Theme.S, e + s * 6 * Theme.S, e - s * 6 * Theme.S, col); } } }
-            if (_tool == Tool.Move) for (int k = 0; k < 3; k++) { var a = Axes[(k + 1) % 3] * (len * .22); var b = Axes[(k + 2) % 3] * (len * .22); if (Cam.Screen((p + a).F) is { } q0 && Cam.Screen((p + a * 1.9 + b * .0).F) is { } && Cam.Screen((p + a + b).F) is { } q1 && Cam.Screen((p + a * 1.9 + b).F) is { } q2 && Cam.Screen((p + a * 1.9 + b * 1.9).F) is { } q3 && Cam.Screen((p + a + b * 1.9).F) is { } q4) dl.AddQuadFilled(q1, q2, q3, q4, Theme.U(AxC[k], (_grab >= 0 ? _grab : _grabHover) == 3 + k ? .95f : .5f)); }
+            for (int k = 0; k < 3; k++) { if (At((p + Axes[k] * len).F) is not { } e || Vector2.Distance(c, e) < 6) continue; if (_hover && SegDist(m, Vector2.Lerp(c, e, .25f), e) is var q && q < bestD) { bestD = q; _grabHover = k; } }
+            if (_tool == Tool.Move && _hover) for (int k = 0; k < 3; k++) { var a = (p + (Axes[(k + 1) % 3] + Axes[(k + 2) % 3]) * (len * .32)).F; if (At(a) is { } s && Vector2.Distance(s, m) < 9 * Theme.S) _grabHover = 3 + k; }
+            for (int k = 0; k < 3; k++) { if (At((p + Axes[k] * len).F) is not { } e) continue; bool on = (_grab >= 0 ? _grab : _grabHover) == k; uint col = Theme.U(on ? new Vector4(1, .9f, .5f, 1) : AxC[k]); dl.AddLine(c, e, 0x90000000, 5.5f * Theme.S); dl.AddLine(c, e, col, 3 * Theme.S); if (_tool == Tool.Scale) dl.AddRectFilled(e - new Vector2(5.5f) * Theme.S, e + new Vector2(5.5f) * Theme.S, col, 1.5f); else { var d = e - c; if (d.LengthSquared() > 1) { d = Vector2.Normalize(d); var s = new Vector2(-d.Y, d.X); dl.AddTriangleFilled(e + d * 11 * Theme.S, e + s * 6 * Theme.S, e - s * 6 * Theme.S, col); } } }
+            if (_tool == Tool.Move) for (int k = 0; k < 3; k++) { var a = Axes[(k + 1) % 3] * (len * .22); var b = Axes[(k + 2) % 3] * (len * .22); if (At((p + a).F) is { } q0 && At((p + a + b).F) is { } q1 && At((p + a * 1.9 + b).F) is { } q2 && At((p + a * 1.9 + b * 1.9).F) is { } q3 && At((p + a + b * 1.9).F) is { } q4) dl.AddQuadFilled(q1, q2, q3, q4, Theme.U(AxC[k], (_grab >= 0 ? _grab : _grabHover) == 3 + k ? .95f : .5f)); }
         }
         else for (int k = 0; k < 3; k++)
         {
-            if (k != 1 && !meshes) continue; Vector2? last = null; var u = Axes[(k + 1) % 3]; var v = Axes[(k + 2) % 3]; bool on = (_grab >= 0 ? _grab : _grabHover) == k; float near = 1e9f; for (int pass = 0; pass < 2; pass++) { last = null; for (int i = 0; i <= 48; i++) { double a = i * Math.PI / 24; var s = Cam.Screen((p + (u * Math.Cos(a) + v * Math.Sin(a)) * len).F); if (s is { } x && last is { } y) { if (pass == 0) near = MathF.Min(near, SegDist(m, y, x)); else dl.AddLine(y, x, Theme.U(on ? new Vector4(1, .9f, .5f, 1) : AxC[k]), (on ? 4 : 2.6f) * Theme.S); } last = s; } if (pass == 0 && _hover && _grab < 0 && near < bestD) { bestD = near; _grabHover = k; for (int j = 0; j < k; j++) { } on = true; } }
+            if (k != 1 && !meshes) continue; Vector2? last = null; var u = Axes[(k + 1) % 3]; var v = Axes[(k + 2) % 3]; bool on = (_grab >= 0 ? _grab : _grabHover) == k; float near = 1e9f; for (int pass = 0; pass < 2; pass++) { last = null; for (int i = 0; i <= 48; i++) { double a = i * Math.PI / 24; var s = At((p + (u * Math.Cos(a) + v * Math.Sin(a)) * len).F); if (s is { } x && last is { } y) { if (pass == 0) near = MathF.Min(near, SegDist(m, y, x)); else dl.AddLine(y, x, Theme.U(on ? new Vector4(1, .9f, .5f, 1) : AxC[k]), (on ? 4 : 2.6f) * Theme.S); } last = s; } if (pass == 0 && _hover && _grab < 0 && near < bestD) { bestD = near; _grabHover = k; on = true; } }
         }
         if (_grabHover >= 0 && _hover) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand); if (_grab >= 0) { var t = _tool switch { Tool.Move => $"{(_pivotNow - _grabFrom).X / 1000:0.00}  {(_pivotNow - _grabFrom).Y / 1000:0.00}  {(_pivotNow - _grabFrom).Z / 1000:0.00} m", Tool.Turn => $"{_grabTurn:0} °", _ => $"x {_grabScale:0.00}" }; var ts = ImGui.CalcTextSize(t); var q = m + new Vector2(18, 14); dl.AddRectFilled(q - new Vector2(7, 4), q + ts + new Vector2(7, 4), 0xE0201C1E, 5); dl.AddText(q, 0xFFFFFFFF, t); }
     }
