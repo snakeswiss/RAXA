@@ -51,6 +51,7 @@ sealed class Target : IDisposable
     }
     public void Begin() { GL.BindFramebuffer(FramebufferTarget.Framebuffer, _ms); GL.Viewport(0, 0, W, H); }
     public void End() { GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, _ms); GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, _fbo); GL.BlitFramebuffer(0, 0, W, H, 0, 0, W, H, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest); GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0); }
+    public Picture Read() { var b = new byte[4 * W * H]; GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, _fbo); GL.PixelStore(PixelStoreParameter.PackAlignment, 1); GL.ReadBuffer(ReadBufferMode.ColorAttachment0); GL.ReadPixels(0, 0, W, H, PixelFormat.Rgba, PixelType.UnsignedByte, b); GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, 0); var o = new byte[b.Length]; for (int y = 0; y < H; y++) Array.Copy(b, 4 * W * y, o, 4 * W * (H - 1 - y), 4 * W); for (int i = 3; i < o.Length; i += 4) o[i] = 255; return new(W, H, o); }
     void Free() { if (Tex == 0) return; GL.DeleteTexture(Tex); GL.DeleteFramebuffer(_fbo); GL.DeleteFramebuffer(_ms); GL.DeleteRenderbuffer(_color); GL.DeleteRenderbuffer(_depth); Tex = 0; }
     public void Dispose() => Free();
 }

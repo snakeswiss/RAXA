@@ -16,7 +16,11 @@ public static class Exporter
         public bool Apart = true;
         /// <summary>Names without _us, _eu, _jp, and a packed _zar beside them, as on the disc.</summary>
         public bool Disc;
-        public string Name = "";
+        /// <summary>One ZIP with everything that somebody needs to judge the map and to put it into service.</summary>
+        public bool Package = true;
+        public string Name = "", Author = "", About = "";
+        /// <summary>Views of the map for the package: name and PNG.</summary>
+        public Dictionary<string, byte[]> Pictures = [];
         /// <summary>Stages of other games or modules that take the map over too: label and stage.</summary>
         public List<(string label, Stage stage)> Others = [];
         public StageIo.SaveOptions Save = new();
@@ -39,7 +43,24 @@ public static class Exporter
             if (o.Disc) foreach (var r in regions) { var f = st.ForRegion(r, true); var at = Path.Combine(root, "DISC", r.ToUpperInvariant(), name); Write(at, f, made); File.WriteAllBytes(Path.Combine(at, "_zar"), Zar.Write(Order(f).ConvertAll(x => new Member(x.Key, x.Value)), [])); made.Add(Path.Combine(at, "_zar")); }
         }
         bool more = o.Others.Count > 0; One(StageIo.Apply(d, o.Save, notes), more ? Path.Combine(dir, d.Base?.Module ?? name) : dir);
-        foreach (var (label, st) in o.Others) { notes.Add(label + ":"); One(StageIo.Apply(d, new StageIo.SaveOptions(), notes, st), Path.Combine(dir, label)); } return made;
+        foreach (var (label, st) in o.Others) { notes.Add(label + ":"); One(StageIo.Apply(d, new StageIo.SaveOptions(), notes, st), Path.Combine(dir, label)); }
+        if (o.Package && d.Base != null) made.Add(Package(d, dir, name, o)); return made;
+    }
+
+    /// <summary>Stage files of all regions, the project, the result of the check, a sheet with the facts and pictures.</summary>
+    static string Package(MapDoc d, string dir, string name, Options o)
+    {
+        Directory.CreateDirectory(dir); var at = Path.Combine(dir, name + "_package.zip"); var st = StageIo.Apply(d, o.Save, []); var r = Checks.Run(d); bool plus = Memory.GameOf(d.Base) == 2;
+        using (var z = System.IO.Compression.ZipFile.Open(at + ".tmp", System.IO.Compression.ZipArchiveMode.Create))
+        {
+            void Put(string n, byte[] b) { using var s = z.CreateEntry(name + "/" + n, System.IO.Compression.CompressionLevel.Optimal).Open(); s.Write(b); } var files = st.ForRegion(null, false); if (st.Has3.Count == 0) files = st.ForRegion(st.GuessRegion(), false);
+            foreach (var (n, b) in files.OrderBy(x => x.Key, StringComparer.Ordinal)) Put("stage/" + n, b); foreach (var (n, b) in o.Pictures) Put("pictures/" + n + ".png", b);
+            var tmp = Path.Combine(Path.GetTempPath(), "raxa_" + Guid.NewGuid().ToString("N") + ".raxa"); try { ProjectFile.Save(d, tmp); Put(name + ".raxa", File.ReadAllBytes(tmp)); } finally { File.Delete(tmp); }
+            var l = new List<string> { "RAXA map package", "", $"Name       {d.Title}", $"Author     {(o.Author.Length > 0 ? o.Author : "-")}", $"Game       {(plus ? "Portable Ops Plus" : "Portable Ops")}", $"Kind       {(d.Mission != null ? "single player mission" : "versus map")}", $"Base       {st.Name}", $"Regions    {(st.Has3.Count > 0 ? string.Join(" ", st.Has3).ToUpperInvariant() : st.GuessRegion().ToUpperInvariant())}", $"Made       {DateTime.Now:yyyy-MM-dd} with RAXA {typeof(Exporter).Assembly.GetName().Version?.ToString(3)}", "" };
+            if (o.About.Trim().Length > 0) { l.Add(o.About.Trim()); l.Add(""); } l.Add($"Check      {r.Errors} errors, {r.Warnings} warnings"); l.AddRange(r.Findings.Where(f => f.Grade != Grade.Good).Select(f => $"  {f.Grade}: {f.Text}")); l.AddRange(r.Budgets.Select(b => $"  {b.Name}: {b.Used} of {b.Limit}")); l.Add(""); l.Add("Files      CRC-32    bytes"); l.AddRange(files.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"  {Hash.Crc32(x.Value):X8}  {x.Value.Length,8}  {x.Key}"));
+            Put("about.txt", System.Text.Encoding.UTF8.GetBytes(string.Join("\r\n", l) + "\r\n"));
+        }
+        File.Move(at + ".tmp", at, true); return at;
     }
 
     /// <summary>In the order of data.cnf: the game reads the archive in one go, in another order it waits forever.</summary>

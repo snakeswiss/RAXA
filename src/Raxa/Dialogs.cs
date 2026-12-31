@@ -166,7 +166,7 @@ sealed partial class App
 
     // ---------------------------------------------------------------- export
     Exporter.Options? _export; string _exportDir = ""; List<string>? _exportNotes;
-    public void ExportDialog() { if (Doc == null) return; _export = new() { Name = Exporter.Clean(Doc.Title) }; _exportNotes = null; if (_exportDir.Length == 0) _exportDir = System.IO.Path.Combine(Directory.Exists(Set.LastDir) ? Set.LastDir : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "RAXA_export"); }
+    public void ExportDialog() { if (Doc == null) return; _export = new() { Name = Exporter.Clean(Doc.Title), Author = Set.Author }; _exportNotes = null; if (_exportDir.Length == 0) _exportDir = System.IO.Path.Combine(Directory.Exists(Set.LastDir) ? Set.LastDir : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "RAXA_export"); }
     void ExportWindow(Vector2 size)
     {
         var o = _export!; var d = Doc!; bool open = true; if (Dialog(L("Export the stage"), size, 760, 620, ref open))
@@ -182,6 +182,7 @@ sealed partial class App
                 }
                 W.Head(L("Folders")); W.Text(L("Name of the stage"), ref o.Name, 40); W.Text(L("Write into"), ref _exportDir, 600); W.Gap(1); if (W.Btn(L("Choose a folder ..."))) { var e = o; Pick(L("Choose a folder"), Need.Folder, p => { _exportDir = p; _export = e; }); }
                 W.Check(L("One folder for each region: US, EU, JP"), ref o.Apart); W.Check(L("All regions together in files/stage, with checksums (for SaveMGO)"), ref o.Together); W.Check(L("As on the disc too: names without a region, and a packed _zar"), ref o.Disc);
+                if (d.Base != null) { W.Head(L("Package to hand over")); W.Check(L("One ZIP with the stage, the project, the check and pictures"), ref o.Package); if (o.Package) { if (W.Text(L("Made by"), ref o.Author, 60)) Set.Author = o.Author; W.Text(L("About the map"), ref o.About, 300); W.Hint(L("Give this file to SaveMGO when you want them to look at your map.")); } }
                 W.Head(L("The other game or another module too")); W.Hint(L("The same map on the files of another stage, for example MPO beside MPO+. Choose the stage folder of each region.")); foreach (var (lab, st) in o.Others.ToList()) { W.Label($"{lab}: {st.Module}  {string.Join(" ", st.Has3).ToUpperInvariant()}"); W.Same(); if (W.Btn(L("Take away") + "##" + lab)) o.Others.RemoveAll(x => x.label == lab); } if (W.Btn(L("Add a stage ..."))) PickStage(p => { var s = Stage.Open(p); var g = s.GuessRegion(); if (s.Plain) s.SetRegion(g); var same = o.Others.FindIndex(x => x.stage.Module == s.Module); if (same >= 0) { foreach (var r in s.Has3) o.Others[same].stage.AddRegion(s.Plain ? s : One(s, r), r); } else o.Others.Add((s.Module?.EndsWith("kai") == true ? "MPO+ " + s.Module : "MPO " + s.Module, s)); _export = o; });
             } ImGui.EndChild();
             if (_exportNotes == null) { if (W.Btn(L("Export now"), true, 0, null, o.Apart || o.Together || o.Disc)) DoExport(o); W.Same(); if (W.Btn(L("Cancel"))) open = false; } else { if (W.Btn(L("Show the folder"), true)) OpenFolder(_exportDir); W.Same(); if (W.Btn(L("Try it in PPSSPP ..."), false, 0, L("Puts the map into a copy of your disc and starts the emulator"))) TryGame(); W.Same(); if (W.Btn(L("Close"))) open = false; } EndDialog();
@@ -192,7 +193,17 @@ sealed partial class App
     void AddRegion(Func<Stage> from, string r) => Try(() => { var s = from(); Edit(L("Regions"), () => { var b = Doc!.Base!.Copy(); b.AddRegion(s, r); Doc.Base = b; }); Say(L("{0} is there now.", r.ToUpperInvariant()), Grade.Good); });
     public void SetBase(string p) => SetBase(() => Stage.Open(p));
     void SetBase(Func<Stage> from) => Try(() => { var s = from(); if (s.Plain) s.SetRegion(s.GuessRegion()); Edit(L("Base stage"), () => { Doc!.Base = s; Doc.Dirty = (Part)0xFF; foreach (var m in Doc.All<MeshObj>().Where(m => m.Role is Role.Prop or Role.Sky).ToList()) Doc.Own<MeshObj>(m.Id)!.Record = m.Record == -2 ? -2 : -1; }); if (s.Folder is { } f) Remember(f); Say(L("{0} is the base now.", s.Name), Grade.Good); });
-    void DoExport(Exporter.Options o) { var d = Doc!.Freeze(); var dir = _exportDir; Run(L("Writing the files"), _ => { Directory.CreateDirectory(dir); var notes = new List<string>(); var made = Exporter.Run(d, dir, o, notes); notes.Add(L("{0} files written.", made.Count)); return notes; }, n => { _exportNotes = n; _export = o; Say(L("The stage is exported."), Grade.Good); }, true); }
+    void DoExport(Exporter.Options o) { if (o.Package) o.Pictures = MapViews(); Set.Save(); var d = Doc!.Freeze(); var dir = _exportDir; Run(L("Writing the files"), _ => { Directory.CreateDirectory(dir); var notes = new List<string>(); var made = Exporter.Run(d, dir, o, notes); notes.Add(L("{0} files written.", made.Count)); return notes; }, n => { _exportNotes = n; _export = o; Say(L("The stage is exported."), Grade.Good); }, true); }
+    /// <summary>The map from above and from four sides, as PNG.</summary>
+    Dictionary<string, byte[]> MapViews()
+    {
+        var o = new Dictionary<string, byte[]>(); var b = Core.Box.Empty; foreach (var m in Doc!.All<MeshObj>().Where(m => !m.Hidden && m.Role is not (Role.Sky or Role.Guide))) b.Add(m.Bounds()); if (b.IsEmpty) return o; using var t = new Render.Target(4); t.Size(1280, 720); var v = new Render.ViewSet { Grid = false, Labels = false, Fog = false, Guides = false }; float far = (float)Math.Max(b.Size.X, b.Size.Z);
+        foreach (var (n, yaw, pitch, dist) in new[] { ("above", 0f, 89f, 1.05f), ("side_1", 35f, 32f, 1.1f), ("side_2", 125f, 32f, 1.1f), ("side_3", 215f, 32f, 1.1f), ("side_4", 305f, 32f, 1.1f) })
+        {
+            var cam = new Render.Camera { Focus = b.Center.F, Dist = Math.Max(far * dist, 4000), Yaw = yaw, Pitch = pitch, W = t.W, H = t.H }; t.Begin(); Scene.Draw(Doc, cam, v, new(), new(.15f)); t.End(); o[n] = PictureFile.Png(t.Read());
+        }
+        return o;
+    }
     public void ExportTo(string dir) { ExportDialog(); _exportDir = dir; DoExport(_export!); }
     void OpenFolder(string p) { try { if (OperatingSystem.IsWindows()) Process.Start("explorer.exe", $"\"{p}\""); else Process.Start(new ProcessStartInfo("xdg-open", $"\"{p}\"") { UseShellExecute = false, RedirectStandardError = true }); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Say(p, Grade.Info); } }
 
