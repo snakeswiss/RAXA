@@ -147,10 +147,11 @@ public static class StageIo
                 }
                 if ((dirty & Part.Look) != 0) s.WriteLook(s.ReadLook(), d.Look); list.Add((n, s));
             }
-            if (!foreign && d.Mission is { Own: true } && Memory.GameOf(st) is var game and > 0) { var men = d.All<GuardObj>().ToList(); Arsenal.Undress(st, game, men.ConvertAll(o => o.Unit), h => list.Exists(l => l.s.Names(h)), notes); Arsenal.Dress(st, game, men.Select(o => o.Unit), notes); Arsenal.Fill(st, game, men.ConvertAll(o => o.Weapon), notes); if (d.All<ThingObj>().Any(t => t.Kind == ThingKind.Barrel)) Arsenal.Barrels(st, game); }
+            if (!foreign && d.Mission is { Own: true } && Memory.GameOf(st) is var game and > 0) { var men = d.All<GuardObj>().ToList(); Arsenal.Undress(st, game, men.ConvertAll(o => o.Unit), h => list.Exists(l => l.s.Names(h)), notes); Arsenal.Dress(st, game, men.Select(o => o.Unit), notes); Arsenal.Fill(st, game, men.ConvertAll(o => o.Weapon), notes); }
             var gs = list.ConvertAll(l => (l.name, l.s.G)); if (d.Fx.WeatherNew || foreign && d.Fx.Weather != null) Effects.SetWeather(st, d, d.Fx.Weather, gs); if (d.Fx.HazeNew || foreign) foreach (var (_, x) in gs) Effects.SetHaze(x, d.Fx.Haze); if (d.Fx.BreathNew || foreign && d.Fx.Breath != null) Effects.SetBreath(st, d.Fx.Breath, gs);
             if (d.Fx.MapNew && d.Fx.Map != null && MiniMap.Keys(st).Count > 0) { var keys = MiniMap.Keys(st); var plan = d.Fx.Map; if (plan.Storeys.Exists(x => !keys.Contains(x.Key))) { var l = plan.Storeys.Where(x => keys.Contains(x.Key)).ToList(); if (l.Count == 0) l = [new(keys[0], -100000)]; plan = plan with { Storeys = l }; } var mm = MiniMap.Make(d, plan, new Finder(d).Reach); mm.Put(st, gs.Select(x => x.G)); notes.Add(Tr.T("mini map: {0} x {1}, {2} storeys", mm.W, mm.H, mm.Storeys.Count)); }
             if (d.Fx.Commands.Trim().Length > 0) foreach (var (_, x) in gs) Effects.AddText(x, d.Fx.Commands);
+            if (!foreign && Memory.GameOf(st) is var disc and > 0 && list.Exists(l => l.s.Names(Mission.BarrelModel))) Arsenal.Barrels(st, disc);
             // models that no script names any more
             foreach (var f in st.All().Where(f => f.name.EndsWith(".mdp") && placed.Contains(Hash.Str24(f.name[..^4]))).ToList())
             {

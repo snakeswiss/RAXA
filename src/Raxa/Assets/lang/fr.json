@@ -1042,13 +1042,16 @@
  "Add a deadly box": "Ajouter une boîte mortelle",
  "Deadly for everybody who falls off the map": "Mortel pour tous ceux qui tombent de la map",
  "The base stage of this map has no deadly falls.": "Le stage de base de cette map n'a pas de chute mortelle.",
- "Take RAVINE ({0}) as the base": "Prendre RAVINE ({0}) comme base",
- "Script, sounds and program come from RAVINE then. Your map stays as it is.": "Le script, les sons et le programme viennent alors de RAVINE. Votre map reste telle quelle.",
  "Only versus maps on {0} have them.": "Seules les maps versus sur {0} en ont.",
  "Deadly below": "Mortel en dessous de",
  "Water level": "Niveau de l'eau",
  "Who sinks in it dies": "Qui s'y enfonce meurt",
  "Dies from this depth": "Meurt à partir de cette profondeur",
  "Show the surface": "Montrer la surface",
- "The top of the box is the surface. Who falls in makes the splash and the rings of the game.": "Le haut de la boîte est la surface. Qui tombe dedans fait les éclaboussures et les ronds du jeu."
+ "The top of the box is the surface. Who falls in makes the splash and the rings of the game.": "Le haut de la boîte est la surface. Qui tombe dedans fait les éclaboussures et les ronds du jeu.",
+ "Add a barrel": "Ajouter un baril",
+ "The base stage of this map has no barrels.": "Le stage de base de cette map n'a pas de barils.",
+ "Deadly falls need RAVINE, which is a map of MPO+.": "Les chutes mortelles ont besoin de RAVINE, qui est une map de MPO+.",
+ "Take {0} ({1}) as the base": "Prendre {0} ({1}) comme base",
+ "Script, sounds and program come from {0} then. Your map stays as it is.": "Le script, les sons et le programme viennent alors de {0}. Votre map reste telle quelle."
 }

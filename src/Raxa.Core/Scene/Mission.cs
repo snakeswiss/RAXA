@@ -85,7 +85,7 @@ public static partial class Mission
     public static void Read(MapDoc d, StageScript sc, Geom g)
     {
         int k = 0; var routes = new Dictionary<uint, ColRoute>(); foreach (var r in g.Paths) { routes.TryAdd(r.Name, r); d.Load(new RouteObj { R = r.Clone(), Name = Tr.T("Route {0}", ++k) }); }
-        if (!IsSolo(sc.G)) return; var was = d.Mission; var sg = sc.G; int way = was?.Kind ?? (Unmanned(sg) && d.Base?.Module?.EndsWith("03") == true ? 7 : -1); if (way >= 0) { sg = new Gcx(sg.Write()); WriteRules(sg, new MissionInfo { Kind = way, StockKind = was?.StockKind ?? way, Seconds = was?.Seconds ?? 0 }); } var run = new GclRun(sg, d.Cases); d.Mission = new MissionInfo { Cases = run.Cases.Where(c => c.Value.Count > 0 && GclRun.Saved(c.Key)).ToDictionary(c => c.Key, c => c.Value.ToArray()) }; var geomPlaces = g.Places.GroupBy(p => p.Name).ToDictionary(x => x.Key, x => x.First());
+        if (!IsSolo(sc.G)) { ReadBarrels(d, sc.G, g); return; } var was = d.Mission; var sg = sc.G; int way = was?.Kind ?? (Unmanned(sg) && d.Base?.Module?.EndsWith("03") == true ? 7 : -1); if (way >= 0) { sg = new Gcx(sg.Write()); WriteRules(sg, new MissionInfo { Kind = way, StockKind = was?.StockKind ?? way, Seconds = was?.Seconds ?? 0 }); } var run = new GclRun(sg, d.Cases); d.Mission = new MissionInfo { Cases = run.Cases.Where(c => c.Value.Count > 0 && GclRun.Saved(c.Key)).ToDictionary(c => c.Key, c => c.Value.ToArray()) }; var geomPlaces = g.Places.GroupBy(p => p.Name).ToDictionary(x => x.Key, x => x.First());
         var seen = new HashSet<string>(); k = 0;
         foreach (var a in run.All.Where(a => a.Class == SoldierClass && a.Cmd == GclRun.Chara && a.Args.Count > 1))
         {
@@ -159,7 +159,7 @@ public static partial class Mission
     /// <summary>Moves things and writes the list of soldiers into one script.</summary>
     public static void Write(MapDoc d, Gcx g, List<string> notes)
     {
-        if (d.Mission is not { } m) return; if (m.Own || m.Kind != m.StockKind || m.Seconds > 0) WriteRules(g, m); var moved = d.All<ThingObj>().Where(t => t.Seat == 0 && (t.Pos - t.From).Length > .5 || Math.Abs(Item.Wrap(t.Way - t.FromWay + 180) - 180) > .4).ToList();
+        if (d.Mission is not { } m) { WriteBarrels(d, g); return; } if (m.Own || m.Kind != m.StockKind || m.Seconds > 0) WriteRules(g, m); var moved = d.All<ThingObj>().Where(t => t.Seat == 0 && (t.Pos - t.From).Length > .5 || Math.Abs(Item.Wrap(t.Way - t.FromWay + 180) - 180) > .4).ToList();
         if (moved.Count > 0 || m.Gone.Count > 0)
         {
             var run = new GclRun(g, d.Cases); var at = Keys(run).Select((k, i) => (k, i)).ToDictionary(x => x.k, x => x.i); var done = new HashSet<(Tok, int)>();

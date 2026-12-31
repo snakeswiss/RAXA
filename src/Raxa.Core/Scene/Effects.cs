@@ -47,7 +47,7 @@ public static class Effects
     static bool Holds(byte[] b, uint h) { var p = new[] { (byte)h, (byte)(h >> 8), (byte)(h >> 16), (byte)0 }; return b.AsSpan().IndexOf(p) >= 0; }
 
     /// <summary>Puts commands behind the one that sets the level model up.</summary>
-    static void AfterLevel(Gcx g, List<Tok> l)
+    public static void AfterLevel(Gcx g, List<Tok> l)
     {
         foreach (var b in g.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Kind == 0x60 && b[i].Args.Count > 0 && b[i].Args[0].Kind == 6 && b[i].Args[0].Hash == LevelSet) { b.InsertRange(i + 1, l); return; }
         throw new MapError("this script has no level command to put new ones behind");

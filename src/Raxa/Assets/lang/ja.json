@@ -1042,13 +1042,16 @@
  "Add a deadly box": "落下死の箱を追加",
  "Deadly for everybody who falls off the map": "マップから落ちた全員が死にます",
  "The base stage of this map has no deadly falls.": "このマップの土台のステージには落下死がありません。",
- "Take RAVINE ({0}) as the base": "RAVINE（{0}）を土台にする",
- "Script, sounds and program come from RAVINE then. Your map stays as it is.": "スクリプト、音、プログラムはRAVINEのものになります。マップはそのままです。",
  "Only versus maps on {0} have them.": "{0} を土台にした対戦マップだけで使えます。",
  "Deadly below": "この高さより下で死亡",
  "Water level": "水面の高さ",
  "Who sinks in it dies": "沈むと死亡",
  "Dies from this depth": "死亡する深さ",
  "Show the surface": "水面を選ぶ",
- "The top of the box is the surface. Who falls in makes the splash and the rings of the game.": "箱の上面が水面です。落ちると、ゲームの水しぶきと波紋が出ます。"
+ "The top of the box is the surface. Who falls in makes the splash and the rings of the game.": "箱の上面が水面です。落ちると、ゲームの水しぶきと波紋が出ます。",
+ "Add a barrel": "ドラム缶を追加",
+ "The base stage of this map has no barrels.": "このマップの土台のステージにはドラム缶がありません。",
+ "Deadly falls need RAVINE, which is a map of MPO+.": "落下死にはMPO+のマップRAVINEが必要です。",
+ "Take {0} ({1}) as the base": "{0}（{1}）を土台にする",
+ "Script, sounds and program come from {0} then. Your map stays as it is.": "スクリプト、音、プログラムは{0}のものになります。マップはそのままです。"
 }

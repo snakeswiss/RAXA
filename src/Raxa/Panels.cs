@@ -31,7 +31,20 @@ sealed partial class App
     void WaterPanel()
     {
         W.Head(L("Water")); W.Hint(L("A surface with a level. Whoever falls in makes the splash and the rings that the game has in HARBOR.")); if (W.Btn(L("Add water"), true, -1)) AddWater(false); if (W.Btn(L("A sea under the whole map"), false, -1)) AddWater(true);
-        W.Head(L("Deadly fall")); W.Hint(L("Whoever falls into this box dies at once, as in RAVINE. Place, size and height are free.")); if (W.Btn(L("Add a deadly box"), false, -1)) AddDeadly(false); if (W.Btn(L("Under the whole map"), false, -1, L("Deadly for everybody who falls off the map"))) AddDeadly(true); if (Chosen.FirstOrDefault() is not ZoneObj) RavineBase("p");
+        W.Head(L("Deadly fall")); W.Hint(L("Whoever falls into this box dies at once, as in RAVINE. Place, size and height are free.")); if (W.Btn(L("Add a deadly box"), false, -1)) AddDeadly(false); if (W.Btn(L("Under the whole map"), false, -1, L("Deadly for everybody who falls off the map"))) AddDeadly(true); if (Chosen.FirstOrDefault() is not ZoneObj) RavineBase("p"); if (Doc!.Mission == null) BarrelPanel();
+    }
+
+    /// <summary>Barrels of a versus map. A mission has them in its list of people and things.</summary>
+    void BarrelPanel()
+    {
+        W.Head(L("Explosive barrels")); W.Hint(L("It blows up when it is shot or when something explodes beside it, and sets the place on fire. Players can walk through it.")); bool can = BaseScript() is { } sc && Mission.CanBarrel(sc.G); int n = Doc!.All<ThingObj>().Count(t => t.Kind == ThingKind.Barrel); if (n > 0) W.Info(L("Explosive barrels"), L("{0} of {1}", n, Mission.Most(ThingKind.Barrel)));
+        if (can) { if (W.Btn(L("Add a barrel"), false, -1)) AddBarrel(V3.From(Cam.Focus)); return; } BaseFor(L("The base stage of this map has no barrels."), GameOf(Doc!.Base) == 2 ? "n02kai" : "n02", "SOVIET PATROL BASE", "b");
+    }
+
+    void AddBarrel(V3 at)
+    {
+        var d = Doc!; if (d.All<ThingObj>().Count(t => t.Kind == ThingKind.Barrel) >= Mission.Most(ThingKind.Barrel)) { Say(L("The game's own stages have no more of these."), Grade.Warning); return; } var b = d.Bounds(); int id = 0; at = new(Math.Round(at.X / 50) * 50, Math.Max(at.Y, b.Lo.Y), Math.Round(at.Z / 50) * 50);
+        Edit(L("Add a barrel"), () => id = Mission.AddBarrel(d, at).Id); Sel.Set(id); UseTool(Tool.Move);
     }
 
     /// <summary>Water where the view looks, or round the whole map. The picture is the chosen one, else the water of HARBOR from the user's disc.</summary>
@@ -53,10 +66,17 @@ sealed partial class App
 
     StageScript? _killSc; Stage? _killOf;
     /// <summary>Only the program of RAVINE lets somebody die by a fall: one click takes it as the base.</summary>
-    void RavineBase(string id)
+    void RavineBase(string id) { if (Doc!.All<ZoneObj>().Any(Water.IsDeadly) && BaseScript() is { } sc && !Water.CanKill(sc)) { if (GameOf(Doc.Base) == 2) BaseFor(L("The base stage of this map has no deadly falls."), "n13kai", "RAVINE", id); else W.Para(L("Deadly falls need RAVINE, which is a map of MPO+."), 0, Theme.Warm); } }
+
+    StageScript? BaseScript()
     {
-        var d = Doc!; if (d.Base == null || !d.All<ZoneObj>().Any(Water.IsDeadly)) return; if (_killOf != d.Base) { _killOf = d.Base; _killSc = null; foreach (var n in d.Base.Scripts) try { _killSc = new StageScript(d.Base.Files[n]); break; } catch (Exception e) when (Known(e)) { } }
-        if (_killSc == null || Water.CanKill(_killSc)) return; int game = GameOf(d.Base); string name = game == 2 ? "n13kai" : "n13"; W.Para(L("The base stage of this map has no deadly falls."), 0, Theme.Warm); if (d.Mission == null && Discs(game).Count > 0) { if (W.Btn(L("Take RAVINE ({0}) as the base", name) + "##" + id, true, -1, L("Script, sounds and program come from RAVINE then. Your map stays as it is."))) SetBase(() => FromDiscs(game, name)); } else W.Hint(L("Only versus maps on {0} have them.", name));
+        if (Doc?.Base is not { } st) return null; if (_killOf != st) { _killOf = st; _killSc = null; foreach (var n in st.Scripts) try { _killSc = new StageScript(st.Files[n]); break; } catch (Exception e) when (Known(e)) { } } return _killSc;
+    }
+
+    /// <summary>The program of another stage is needed: one click takes it as the base.</summary>
+    void BaseFor(string why, string stage, string title, string id)
+    {
+        int game = GameOf(Doc!.Base); W.Para(why, 0, Theme.Warm); if (Doc.Mission == null && Discs(game).Count > 0) { if (W.Btn(L("Take {0} ({1}) as the base", title, stage) + "##" + id, true, -1, L("Script, sounds and program come from {0} then. Your map stays as it is.", title))) SetBase(() => FromDiscs(game, stage)); } else W.Hint(L("Only versus maps on {0} have them.", stage));
     }
 
     void DeadlyInspector(ZoneObj z, string key)

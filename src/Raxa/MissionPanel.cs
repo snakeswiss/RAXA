@@ -135,7 +135,7 @@ sealed partial class App
     // ---------------------------------------------------------------- marks in the view
     void SoloMarks(Lines l)
     {
-        if (Doc?.Mission == null || !View.Places && Step != Step.Spawns) return; uint red = Lines.Rgba(Scene3D.Red), hot = Lines.Rgba(1, .55f, .2f), dim = Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .55f), grey = Lines.Rgba(.85f, .85f, .85f, .9f); var guards = Doc.All<GuardObj>().ToList(); var dogs = Doc.All<ThingObj>().Where(t => t.Kind == ThingKind.Dog && !t.Hidden).ToList(); var mine = ChosenRoute(); var up = Vector3.UnitY;
+        if (Doc == null || Doc.Mission == null && !Doc.All<ThingObj>().Any() || !View.Places && Step != Step.Spawns) return; uint red = Lines.Rgba(Scene3D.Red), hot = Lines.Rgba(1, .55f, .2f), dim = Lines.Rgba(Scene3D.Red.X, Scene3D.Red.Y, Scene3D.Red.Z, .55f), grey = Lines.Rgba(.85f, .85f, .85f, .9f); var guards = Doc.All<GuardObj>().ToList(); var dogs = Doc.All<ThingObj>().Where(t => t.Kind == ThingKind.Dog && !t.Hidden).ToList(); var mine = ChosenRoute(); var up = Vector3.UnitY;
         foreach (var r in Doc.All<RouteObj>())
         {
             bool on = r == mine; bool used = guards.Exists(g => g.Route == r.R.Name && !g.Hidden) || dogs.Exists(g => g.Seat == r.R.Name); if (!on && !used) continue; uint c = on ? hot : dim; var s = r.R.Stops; float w = on ? 3 : 1.8f;

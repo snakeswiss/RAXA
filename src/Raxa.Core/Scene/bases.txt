@@ -95,62 +95,62 @@ plus trneko2001 men1 kinds
 plus trneko2002 men1 kinds
 plus trneko2003 men1 kinds
 plus trneko2004 men3 kinds
-ops st01 ladder rail men4 truck
+ops st01 ladder rail men4 truck barrel
 ops st0100 
-ops st01t1 ladder rail men4 truck
-ops st01t2 ladder rail men4 truck
-ops st02 ladder rail men4 truck
-ops st0204 ladder rail men4 truck
-ops st0205 ladder rail men4 truck
-ops st03t1 ladder rail men8 truck
-ops st03t2 ladder rail men8 truck
+ops st01t1 ladder rail men4 truck barrel
+ops st01t2 ladder rail men4 truck barrel
+ops st02 ladder rail men4 truck barrel
+ops st0204 ladder rail men4 truck barrel
+ops st0205 ladder rail men4 truck barrel
+ops st03t1 ladder rail men8 truck barrel
+ops st03t2 ladder rail men8 truck barrel
 ops st04 rail men2
 ops st04m1 rail men2
 ops st04m3 rail men2 dog
 ops st04vo rail
-ops st05 rail men2 dog truck
-ops st0501 rail men2 dog truck
-ops st0502 rail men2 truck
-ops st0503 rail men3 truck
-ops st0504 rail men2 truck
-ops st0505 rail men3 truck
-ops st0506 rail men2 truck
-ops st06 ladder rail men3 mine
-ops st0601 ladder rail men3 mine truck
-ops st0602 ladder rail men2 mine truck
-ops st0604 ladder rail men2 mine truck
-ops st0605 ladder rail men3 mine truck
-ops st07m1 men7 truck
-ops st07m2 men4 truck
-ops st07tn men7
-ops st07ts men7
-ops st08 men4 camera truck
-ops st0801 men4 camera truck
-ops st0802 men4 camera truck
-ops st09 ladder men3 camera truck
-ops st0902 ladder men3 camera truck
-ops st0903 ladder men3 camera truck
+ops st05 rail men2 dog truck barrel
+ops st0501 rail men2 dog truck barrel
+ops st0502 rail men2 truck barrel
+ops st0503 rail men3 truck barrel
+ops st0504 rail men2 truck barrel
+ops st0505 rail men3 truck barrel
+ops st0506 rail men2 truck barrel
+ops st06 ladder rail men3 mine barrel
+ops st0601 ladder rail men3 mine truck barrel
+ops st0602 ladder rail men2 mine truck barrel
+ops st0604 ladder rail men2 mine truck barrel
+ops st0605 ladder rail men3 mine truck barrel
+ops st07m1 men7 truck barrel
+ops st07m2 men4 truck barrel
+ops st07tn men7 barrel
+ops st07ts men7 barrel
+ops st08 men4 camera truck barrel
+ops st0801 men4 camera truck barrel
+ops st0802 men4 camera truck barrel
+ops st09 ladder men3 camera truck barrel
+ops st0902 ladder men3 camera truck barrel
+ops st0903 ladder men3 camera truck barrel
 ops st10 ladder men6
-ops st10_boss boss:MetalGear
+ops st10_boss boss:MetalGear barrel
 ops st10m1 ladder men6
 ops st11_boss rail boss:Python
-ops st11t0 ladder rail men3 truck
-ops st11t1 ladder rail men3 camera truck
-ops st12tn ladder men4
-ops st12tnf ladder men4
-ops st12ts ladder men4
-ops st12tsf ladder men4
-ops st13t0 ladder rail men3
-ops st13t1 ladder rail men3
-ops st14 ladder rail men2 truck
-ops st1401 ladder rail men1 truck
-ops st1402 ladder rail men2 truck
-ops st1403 ladder rail men1 truck
-ops st1404 ladder rail men1 truck
-ops st1405 ladder rail men1 truck
-ops st15 rail men2 truck
-ops st1501 rail men2 truck
-ops st1502 rail men2 truck
+ops st11t0 ladder rail men3 truck barrel
+ops st11t1 ladder rail men3 camera truck barrel
+ops st12tn ladder men4 barrel
+ops st12tnf ladder men4 barrel
+ops st12ts ladder men4 barrel
+ops st12tsf ladder men4 barrel
+ops st13t0 ladder rail men3 barrel
+ops st13t1 ladder rail men3 barrel
+ops st14 ladder rail men2 truck barrel
+ops st1401 ladder rail men1 truck barrel
+ops st1402 ladder rail men2 truck barrel
+ops st1403 ladder rail men1 truck barrel
+ops st1404 ladder rail men1 truck barrel
+ops st1405 ladder rail men1 truck barrel
+ops st15 rail men2 truck barrel
+ops st1501 rail men2 truck barrel
+ops st1502 rail men2 truck barrel
 ops st16 men3 camera truck
 ops st1601 men3 camera truck
 ops st1602 men3 camera truck

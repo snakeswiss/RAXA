@@ -24,7 +24,7 @@ sealed partial class App
 
     Cast? TheCast()
     {
-        if (Doc is not { Mission: not null } d) return null; var disc = DiscOf(GameOf(d.Base)); if (_cast == null || !ReferenceEquals(_castBase, d.Base) || _castDisc != (disc != null)) { _cast = new Cast(d.Base, disc); _castBase = d.Base; _castDisc = disc != null; _actors.Clear(); } return _cast;
+        if (Doc is not { } d || d.Mission == null && !d.All<ThingObj>().Any()) return null; var disc = DiscOf(GameOf(d.Base)); if (_cast == null || !ReferenceEquals(_castBase, d.Base) || _castDisc != (disc != null)) { _cast = new Cast(d.Base, disc); _castBase = d.Base; _castDisc = disc != null; _actors.Clear(); } return _cast;
     }
 
     readonly Dictionary<(string, string), Stage?> _donors = [];
@@ -39,12 +39,12 @@ sealed partial class App
     }
 
     /// <summary>The model that an item is shown with, null = marks only.</summary>
-    Figure? FigureOf(Item i) => TheCast() is { } c ? i switch { GuardObj g => c.Of(g), ThingObj t => c.Of(t), PlaceObj p when p.P.Name != 0 && p.P.Name == Doc!.Mission!.Start => c.Player, _ => null } : null;
+    Figure? FigureOf(Item i) => TheCast() is { } c ? i switch { GuardObj g => c.Of(g), ThingObj t => c.Of(t), PlaceObj p when p.P.Name != 0 && p.P.Name == Doc!.Mission?.Start => c.Player, _ => null } : null;
 
     /// <summary>Stands everybody on his place for this frame.</summary>
     void PlayCast(float dt)
     {
-        Scene.Actors.Clear(); Scene3D.Real.Clear(); _shown.Clear(); if (Doc is not { Mission: not null } d || TheCast() is not { } cast || !View.Places && Step != Step.Spawns && !Walking) return; if (View.Play) _round += dt;
+        Scene.Actors.Clear(); Scene3D.Real.Clear(); _shown.Clear(); if (Doc is not { } d || TheCast() is not { } cast || !View.Places && Step != Step.Spawns && !Walking) return; if (View.Play) _round += dt;
         var routes = d.All<RouteObj>().GroupBy(r => r.R.Name).ToDictionary(g => g.Key, g => g.First()); float sec = (float)Now;
         foreach (var i in d.Items)
         {
