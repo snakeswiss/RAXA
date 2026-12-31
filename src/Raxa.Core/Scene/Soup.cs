@@ -9,7 +9,7 @@ public enum Draw : uint
 {
     Solid = 0,
     Late = 0x10,      // drawn after the characters, does not write depth (light cones)
-    BothSides = 0x20,
+    OneSide = 0x20,   // left out when seen from behind; without it both sides are drawn
     Unlit = 0x40,
     Decal = 0x100,    // lies on another face
     Cutout = 0x200,   // picture with holes or soft edges

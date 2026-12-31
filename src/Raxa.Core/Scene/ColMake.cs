@@ -17,10 +17,13 @@ public static class ColMake
             return o;
         }
         var w = m.World(); var piece = w.Pieces(out int np, 2); var size = Enumerable.Repeat(Box.Empty, np).ToArray(); for (int t = 0; t < w.Count; t++) for (int k = 0; k < 3; k++) size[piece[t]].Add(V3.From(w.P[3 * t + k]));
+        // a fence of one sheet stops from both sides; many models bring a second sheet for the back
+        static bool Sheet(Draw d) => (d & (Draw.Cutout | Draw.OneSide)) == Draw.Cutout; static (int, int, int) Mid(Soup s, int t) { var c = (s.P[3 * t] + s.P[3 * t + 1] + s.P[3 * t + 2]) / 30; return ((int)MathF.Round(c.X), (int)MathF.Round(c.Y), (int)MathF.Round(c.Z)); }
+        var sheets = Enumerable.Range(0, w.Count).Where(t => Sheet(w.Mode[t])).CountBy(t => Mid(w, t)).ToDictionary();
         for (int t = 0; t < w.Count; t++)
         {
             if ((w.Mode[t] & (Draw.Late | Draw.Decal)) != 0 || size[piece[t]].Size.MaxPart < least) continue; var v = new[] { V3.From(w.P[3 * t]).Round, V3.From(w.P[3 * t + 1]).Round, V3.From(w.P[3 * t + 2]).Round }; var n = V3.Newell(v); if (n.Length < 100) continue;
-            uint mat = m.ColMat != Surface.Auto ? m.ColMat : (w.Mode[t] & Draw.Cutout) != 0 && Math.Abs(n.Unit.Y) < .5 ? Surface.Fence : Surface.For(Surface.Auto, n.Unit); o.Add(new ColFace { V = v, Mat = mat & 0x0FFFFFFF | slot }); if ((w.Mode[t] & Draw.BothSides) != 0) o.Add(new ColFace { V = [v[0], v[2], v[1]], Mat = mat & 0x0FFFFFFF | slot });
+            uint mat = m.ColMat != Surface.Auto ? m.ColMat : (w.Mode[t] & Draw.Cutout) != 0 && Math.Abs(n.Unit.Y) < .5 ? Surface.Fence : Surface.For(Surface.Auto, n.Unit); o.Add(new ColFace { V = v, Mat = mat & 0x0FFFFFFF | slot }); if (Sheet(w.Mode[t]) && sheets[Mid(w, t)] == 1) o.Add(new ColFace { V = [v[0], v[2], v[1]], Mat = mat & 0x0FFFFFFF | slot });
         }
         return FaceMerge.Run(o);
     }

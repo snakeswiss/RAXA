@@ -13,7 +13,7 @@ public static class Export
 {
     public sealed class Options { public bool Models = true, Collision, Zones, Places, Props; }
 
-    internal static string MatName(uint tex, Draw m) { var s = "x" + tex.ToString("x6"); if ((m & Draw.Decal) != 0) s += "+decal"; if ((m & Draw.Cutout) != 0) s += "+cut"; if ((m & Draw.Unlit) != 0) s += "+unlit"; if ((m & Draw.BothSides) != 0) s += "+two"; if ((m & Draw.Late) != 0) s += "+late"; return s; }
+    internal static string MatName(uint tex, Draw m) { var s = "x" + tex.ToString("x6"); if ((m & Draw.Decal) != 0) s += "+decal"; if ((m & Draw.Cutout) != 0) s += "+cut"; if ((m & Draw.Unlit) != 0) s += "+unlit"; if ((m & Draw.OneSide) != 0) s += "+one"; if ((m & Draw.Late) != 0) s += "+late"; return s; }
     sealed record Prim(string Mat, uint Tex, Draw Mode, List<int> Tris);
     static List<Prim> Prims(Soup s) => Enumerable.Range(0, s.Count).GroupBy(t => (s.Tex[t], s.Mode[t])).Select(g => new Prim(MatName(g.Key.Item1, g.Key.Item2), g.Key.Item1, g.Key.Item2, [.. g])).ToList();
 
@@ -26,7 +26,7 @@ public static class Export
         {
             if (matAt.TryGetValue(name, out int i)) return i; var pbr = new JsonObject { ["metallicFactor"] = 0, ["roughnessFactor"] = 1 }; if (color != null) pbr["baseColorFactor"] = new JsonArray(color[0], color[1], color[2], color[3]);
             if (color == null && d.Textures.TryGetValue(tex, out var e)) { if (!picAt.TryGetValue(tex, out int p)) { images.Add(new JsonObject { ["bufferView"] = View(PictureFile.Png(e.Pic)), ["mimeType"] = "image/png", ["name"] = "x" + tex.ToString("x6") }); texs.Add(new JsonObject { ["source"] = images.Count - 1 }); picAt[tex] = p = texs.Count - 1; } pbr["baseColorTexture"] = new JsonObject { ["index"] = p }; }
-            var m = new JsonObject { ["name"] = name, ["pbrMetallicRoughness"] = pbr, ["doubleSided"] = (mode & Draw.BothSides) != 0 || color != null }; if ((mode & Draw.Cutout) != 0) { m["alphaMode"] = "MASK"; m["alphaCutoff"] = .5; } else if ((mode & (Draw.Late | Draw.Decal)) != 0 || color != null) m["alphaMode"] = "BLEND"; mats.Add(m); matAt[name] = mats.Count - 1; return mats.Count - 1;
+            var m = new JsonObject { ["name"] = name, ["pbrMetallicRoughness"] = pbr, ["doubleSided"] = (mode & (Draw.Cutout | Draw.OneSide)) == Draw.Cutout || color != null }; if ((mode & Draw.Cutout) != 0) { m["alphaMode"] = "MASK"; m["alphaCutoff"] = .5; } else if ((mode & (Draw.Late | Draw.Decal)) != 0 || color != null) m["alphaMode"] = "BLEND"; mats.Add(m); matAt[name] = mats.Count - 1; return mats.Count - 1;
         }
         JsonObject Prim(int n, Func<int, Vector3> P, Func<int, Vector3>? N, Func<int, Vector2>? U, Func<int, Vector4>? C, int mat)
         {

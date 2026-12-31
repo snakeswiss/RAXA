@@ -161,7 +161,7 @@ public sealed class Imported
     unsafe void Material(Assimp ai, Silk.NET.Assimp.Scene* s, Material* m, string dir, int index, out uint code, out Draw mode, out string name, out float alpha)
     {
         AssimpString n = default; ai.GetMaterialString(m, Assimp.MaterialNameBase, 0, 0, ref n); name = n.AsString; mode = Draw.Solid; alpha = 1; int plus = name.IndexOf('+');
-        if (plus >= 0) { var f = name[plus..]; if (f.Contains("+decal")) mode |= Draw.Decal; if (f.Contains("+cut")) mode |= Draw.Cutout; if (f.Contains("+unlit")) mode |= Draw.Unlit; if (f.Contains("+two")) mode |= Draw.BothSides; if (f.Contains("+late")) mode |= Draw.Late; }
+        if (plus >= 0) { var f = name[plus..]; if (f.Contains("+decal")) mode |= Draw.Decal; if (f.Contains("+cut")) mode |= Draw.Cutout; if (f.Contains("+unlit")) mode |= Draw.Unlit; if (f.Contains("+one")) mode |= Draw.OneSide; if (f.Contains("+late")) mode |= Draw.Late; }
         Picture? p = null; string pn = plus > 0 ? name[..plus] : name;
         foreach (var kind in new[] { TextureType.Diffuse, TextureType.BaseColor, TextureType.Emissive })
         {

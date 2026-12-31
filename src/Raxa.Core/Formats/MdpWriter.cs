@@ -18,6 +18,8 @@ public static class MdpWriter
         public double Cell = 5000, Reach = 6000; public int Few = 12;
         public double Far = 40000, FarCell = 20000, FarReach = 26000; public int FarFew = 60;
         public double DecalCell = 8000, DecalReach = 10000; public int DecalFew = 60;
+        /// <summary>For a model that stands around the camera: faces of one order make a piece, without vertex colours. The game leaves out every see-through piece whose middle is behind the camera.</summary>
+        public bool Around;
     }
 
     readonly record struct Vtx(int X, int Y, int Z, short Nx, short Ny, short Nz, int U, int V, byte R, byte G, byte B, byte A);
@@ -52,7 +54,7 @@ public static class MdpWriter
         {
             bool decal = (flag & 0x100) != 0;
             var (cell, reach, few) = decal ? (opt.DecalCell, opt.DecalReach, opt.DecalFew) : far ? (opt.FarCell, opt.FarReach, opt.FarFew) : (opt.Cell, opt.Reach, opt.Few);
-            foreach (var g in Cells(s, tris, cell, reach, few)) meshes.Add(MakeMesh(s, flag, g, decal));
+            foreach (var g in opt.Around ? tris.GroupBy(t => s.Order[t]).Select(q => q.ToList()) : Cells(s, tris, cell, reach, few)) meshes.Add(MakeMesh(s, opt.Around ? flag & ~4u : flag, g, decal));
         }
         return Encode(meshes.Where(m => m.Strips.Count > 0).ToList(), nameHash);
     }
@@ -299,7 +301,7 @@ public static class MdpWriter
             foreach (var s in m.Strips) { var l = new List<int>(); foreach (var v in s.V) { if (!num.TryGetValue(v, out var k)) { num[v] = k = V.Count; V.Add(v); } l.Add(k); } idx.Add(l); }
             if (V.Count > 65535) throw new InvalidOperationException("too many corners in one cell");
             w.Pad(16); int vb = body + w.Length;
-            foreach (var v in V) w.U16(v.U).U16(v.V).U8(v.R).U8(v.G).U8(v.B).U8(v.A).U16(v.Nx).U16(v.Ny).U16(v.Nz).U16(v.X - (int)c.X).U16(v.Y - (int)c.Y).U16(v.Z - (int)c.Z);
+            foreach (var v in V) ((m.Flag & 4) != 0 ? w.U16(v.U).U16(v.V).U8(v.R).U8(v.G).U8(v.B).U8(v.A) : w.U16(v.U).U16(v.V)).U16(v.Nx).U16(v.Ny).U16(v.Nz).U16(v.X - (int)c.X).U16(v.Y - (int)c.Y).U16(v.Z - (int)c.Z);
             var sb = new (V3, V3)[m.Strips.Count];
             for (int k = 0; k < m.Strips.Count; k++)
             {

@@ -14,7 +14,7 @@ namespace Raxa.Core.Scene;
 /// <summary>Working file (.raxa): a zip with the items as JSON, the models, the pictures as PNG and the files of the base stage.</summary>
 public static class ProjectFile
 {
-    public const int Version = 1;
+    public const int Version = 2;
     sealed class V3Json : JsonConverter<V3>
     {
         public override V3 Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o) { var a = new double[3]; r.Read(); for (int i = 0; i < 3; i++) { a[i] = r.GetDouble(); r.Read(); } return new(a[0], a[1], a[2]); }
@@ -80,7 +80,7 @@ public static class ProjectFile
     public static MapDoc Open(string path)
     {
         using var z = ZipFile.OpenRead(path); byte[] Get(string n) { var e = z.GetEntry(n) ?? throw new MapError("this file is damaged or of a kind that RAXA does not know"); using var s = e.Open(); var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); }
-        var so = new SoupJson(); var o = Options(so); var h = JsonSerializer.Deserialize<Head>(Get("map.json"), o)!; if (h.Version > Version) throw new MapError("this project was made by a newer version of RAXA"); for (int i = 0; i < h.Models; i++) so.All.Add(Unpack(Get($"models/{i}.bin")));
+        var so = new SoupJson(); var o = Options(so); var h = JsonSerializer.Deserialize<Head>(Get("map.json"), o)!; if (h.Version > Version) throw new MapError("this project was made by a newer version of RAXA"); for (int i = 0; i < h.Models; i++) { var s = Unpack(Get($"models/{i}.bin")); if (h.Version < 2) for (int t = 0; t < s.Count; t++) if ((s.Mode[t] & Draw.Cutout) != 0) s.Mode[t] &= ~Draw.OneSide; so.All.Add(s); }
         var d = new MapDoc { Title = h.Title, Path = path, Look = h.Look, Fx = h.Fx, Mission = h.Mission, Cases = h.Cases, Cells = h.Cells, Sounds = h.Sounds, Texts = h.Texts, Sun = new LightSet { SunDir = h.Sun.Dir, Sun = h.Sun.Sun, Ambient = h.Sun.Ambient } };
         foreach (var l in h.Lines) { var c = new ColLine { Id = l.Id }; for (int i = 0; i + 1 < l.P.Count; i += 2) c.Points.Add((l.P[i], l.P[i + 1])); d.Lines.Add(c); }
         foreach (var p in h.Pictures) { var pic = PictureFile.Read(Get($"pictures/{p.Code:x6}.png")); pic.Tiles = p.Tiles; d.Textures[p.Code] = new TexEntry { Code = p.Code, Name = p.Name, File = p.File, Colors = p.Colors, Changed = p.Changed, Pic = pic }; }

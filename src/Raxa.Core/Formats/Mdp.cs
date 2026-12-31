@@ -23,7 +23,7 @@ public sealed class Mdp
     public readonly List<int> MeshOf = [];
 
     static int Stride(uint t) => t switch
-    { 1 => 18, 2 => 20, 3 => 24, 4 => 20, 9 => 16, 0xA => 18, 0xB => 22, 0xC => 18, 0xD => 20, 0xE => 24, _ => throw new FormatException($"vertex type {t:X}") };
+    { 0 => 16, 1 => 18, 2 => 20, 3 => 24, 4 => 20, 9 => 16, 0xA => 18, 0xB => 22, 0xC => 18, 0xD => 20, 0xE => 24, _ => throw new FormatException($"vertex type {t:X}") };
 
     public static bool Is(byte[] d) => d.Length > 0x50 && d[0] == 'M' && d[1] == 'D' && d[2] == 'P' && d[3] == ' ';
 

@@ -99,7 +99,7 @@ public static class Effects
 
     /// <summary>The length of one round of the falling pictures; every sheet repeats a whole number of times in it.</summary>
     const double Round = 3000;
-    static readonly (double r, double top, int repeat, double strength)[] Sheets = [(5500, 13000, 2, 1), (10000, 19000, 1, .9)];
+    static readonly (double r, double top, int repeat)[] Sheets = [(5500, 12000, 2), (10000, 16000, 1)];
     static readonly byte[] VarS = Big(Var + 12), VarR = Big(Var + 16);
 
     /// <summary>Narrow sheets with flakes stand around the player's own soldier, two round ones farther out. The script moves them with him and lets them sink; after a whole round they start again, which nobody sees.</summary>
@@ -110,8 +110,7 @@ public static class Effects
         bool rain = w.Kind == Fall.Rain; var rgb = rain ? w.Night ? new Vector3(120, 130, 140) : new(190, 200, 210) : w.Night ? new Vector3(150, 158, 160) : new(235, 240, 245); string name = FallNames[0];
         // the zone calls 60 times a second
         int steps = Math.Clamp((int)Math.Round(Round * 60 / ((rain ? 9000 : 1866) * Math.Max(.1, w.Speed))), 8, 2000), side = (int)Math.Round((rain ? 900 : 726) * w.Wind / 60 * 100), down = (int)Math.Round(Round * 100 / steps); double slant = side / (double)down;
-        // one piece: the game drops quarters of it when the camera stands in the middle
-        var r = MdpWriter.Write(Shell(w, rgb / 128, slant, H(name)), H(name), new MdpWriter.Options { Cell = double.PositiveInfinity }); st.Put(name + ".mdp", r.Mdp); st.Put(name + ".mdpb", r.Mdpb); st.Put(name + ".txp", Txp.Write([new Txp.Item(H(name), Flakes(w.Kind, w.Amount), 4)]));
+        var r = MdpWriter.Write(Shell(slant, H(name)), H(name), new MdpWriter.Options { Around = true }); st.Put(name + ".mdp", r.Mdp); st.Put(name + ".mdpb", r.Mdpb); st.Put(name + ".txp", Txp.Write([new Txp.Item(H(name), Flakes(w.Kind, w.Amount, rgb, w.Opacity), 4)]));
         foreach (var (_, g) in scripts)
         {
             int proc = g.AddProc(Block([X("S", "S", 1, "+", steps, "%", "="), Cmd(If, [X("R", 0, "=="), Block([Msg(name, 2, X("$1", "S", side, "*", 100, "/", "+"), X("$2", "S", -down, "*", 100, "/", "+"), X("$3"), 1), Msg(name, 1)])], Tok.Option('e', Block([X("R", "R", -1, "+", "="), Msg(name, 0)])))]));
@@ -123,44 +122,45 @@ public static class Effects
     /// <summary>Runs in every picture while the player's own soldier is in a zone.</summary>
     static Tok Inside(uint zone, Tok what) => Cmd(Trap, [Tok.Str(zone), Tok.Str(0x28DCE6)], Tok.Option('m', Tok.Str(0x54A56B)), Tok.Option('e', Block([what])));
 
-    static Soup Shell(Weather w, Vector3 color, double slant, uint tex)
+    static Soup Shell(double slant, uint tex)
     {
-        var s = new Soup(); const double low = -500; Vector3 At(double x, double y, double z) => new((float)(x - y * slant), (float)y, (float)z);
-        void Quad((Vector3 p, Vector2 t, float a) A, (Vector3 p, Vector2 t, float a) B, (Vector3 p, Vector2 t, float a) D, (Vector3 p, Vector2 t, float a) E, int order)
+        var s = new Soup(); const int sectors = 12, near = 36; const double low = -500, third = Round / 3, half = third / 2, step = Round; Vector3 At(double x, double y, double z) => new((float)(x - y * slant), (float)y, (float)z);
+        // a piece for every direction and height: only pieces in front of the camera are drawn
+        void Quad(int piece, (Vector3 p, Vector2 t) A, (Vector3 p, Vector2 t) B, (Vector3 p, Vector2 t) D, (Vector3 p, Vector2 t) E)
         {
-            void T(params (Vector3 p, Vector2 t, float a)[] l) { int t = s.Add(tex, Draw.Late | Draw.Unlit | Draw.Cutout | Draw.BothSides, order); for (int z = 0; z < 3; z++) s.Corner(t, z, l[z].p, Vector3.UnitY, l[z].t, l[z].a, color); }
+            void T(params (Vector3 p, Vector2 t)[] l) { int t = s.Add(tex, Draw.Late | Draw.Unlit | Draw.Cutout, piece); for (int z = 0; z < 3; z++) s.Corner(t, z, l[z].p, Vector3.UnitY, l[z].t); }
             T(A, B, E); T(A, E, D);
         }
-        // turned at random and fading to their sides: a closed ring would show its two edges
-        var rnd = new Random(5); const int near = 34; const double half = 700, nearTop = 8500, third = Round / 3;
+        // turned at random: a closed ring would show its two edges
+        var rnd = new Random(5);
         for (int i = 0; i < near; i++)
         {
-            double g = i * 137.508 * Math.PI / 180, r = 700 + 3000 * Math.Sqrt((i + .5) / near), turn = g + (rnd.NextDouble() - .5) * 1.4, cx = r * Math.Sin(g), cz = r * Math.Cos(g), u = rnd.NextDouble(), v = rnd.NextDouble();
-            foreach (var (y0, y1) in new[] { (low, 4000.0), (4000.0, nearTop) })
+            int sector = i % sectors; double g = (sector + (i / sectors + .5) / 3) * 2 * Math.PI / sectors, r = 900 + 1000 * ((i / sectors + sector) % 3) + 500 * rnd.NextDouble(), turn = g + (rnd.NextDouble() - .5) * 1.4, cx = r * Math.Sin(g), cz = r * Math.Cos(g), v = rnd.NextDouble();
+            for (int band = 0; band < 3; band++)
             {
-                (Vector3, Vector2, float) C(int side, double y) => (At(cx + side * half * Math.Cos(turn), y, cz - side * half * Math.Sin(turn)), new((float)(u + (side + 1) * half / third), (float)(v + Math.Floor(y1 / third) - y / third)), side == 0 && y < nearTop ? w.Opacity : 0);
-                for (int side = -1; side < 1; side++) Quad(C(side, y0), C(side + 1, y0), C(side, y1), C(side + 1, y1), 0);
+                double y = low + band * step; (Vector3, Vector2) C(int side, double h) => (At(cx + side * half * Math.Cos(turn), h, cz - side * half * Math.Sin(turn)), new((side + 1) / 2, (float)(v + (low + (band + 1) * step - h) / third)));
+                Quad(sector * 3 + band, C(-1, y), C(1, y), C(-1, y + step), C(1, y + step));
             }
         }
         for (int k = 0; k < Sheets.Length; k++)
         {
-            const int sides = 14, bands = 6; var (r, top, repeat, strength) = Sheets[k]; double tile = Round / repeat, turn = Math.Max(1, Math.Round(2 * Math.PI * r / tile)); double a = Math.Min(255, w.Opacity * strength);
-            for (int i = 0; i < sides; i++) for (int j = 0; j < bands; j++)
+            var (r, top, repeat) = Sheets[k]; double tile = Round / repeat, turn = Math.Round(2 * Math.PI * r / tile);
+            for (int i = 0; i < sectors; i++) for (int band = 0; band < 3; band++)
             {
-                double y0 = low + (top - low) * j / bands, y1 = low + (top - low) * (j + 1) / bands, v = Math.Floor(y1 / tile), u = Math.Floor(turn * i / sides);
-                (Vector3, Vector2, float) C(int q, double y) { double g = 2 * Math.PI * (q % sides) / sides; return (At(r * Math.Sin(g), y, r * Math.Cos(g)), new((float)(turn * q / sides - u + k * .37), (float)(v - y / tile)), (float)(y >= top - 1 ? 0 : a)); }
-                Quad(C(i, y0), C(i + 1, y0), C(i, y1), C(i + 1, y1), k + 1);
+                double y0 = low + band * step, y1 = band == 2 ? top : y0 + step, u = Math.Floor(turn * i / sectors);
+                (Vector3, Vector2) C(int q, double y) { double g = 2 * Math.PI * (q % sectors) / sectors; return (At(r * Math.Sin(g), y, r * Math.Cos(g)), new((float)(turn * q / sectors - u + k * .37), (float)((low + Math.Ceiling((y1 - low) / tile) * tile - y) / tile))); }
+                Quad((sectors + i) * 3 + band, C(i, y0), C(i + 1, y0), C(i, y1), C(i + 1, y1));
             }
         }
         return s;
     }
 
-    static Picture Flakes(Fall k, double amount)
+    static Picture Flakes(Fall k, double amount, Vector3 rgb, int opacity)
     {
         const int n = 128; var a = new double[n * n]; var rnd = new Random(7); int count = (int)Math.Round((k == Fall.Rain ? 60 : 80) * Math.Clamp(amount, .25, 3)); var pts = new List<(double x, double y)>(); double least = n / (1.6 * Math.Sqrt(count)); static double W(double d) => (d % n + n + n / 2.0) % n - n / 2.0;
-        for (int tries = 0; pts.Count < count && tries < 20000; tries++) { var p = (x: rnd.NextDouble() * n, y: rnd.NextDouble() * n); if (pts.TrueForAll(q => Math.Sqrt(W(p.x - q.x) * W(p.x - q.x) + W(p.y - q.y) * W(p.y - q.y)) > least)) pts.Add(p); }
+        for (int tries = 0; pts.Count < count && tries < 20000; tries++) { var p = (x: 4 + rnd.NextDouble() * (n - 8), y: rnd.NextDouble() * n); if (pts.TrueForAll(q => Math.Sqrt(W(p.x - q.x) * W(p.x - q.x) + W(p.y - q.y) * W(p.y - q.y)) > least)) pts.Add(p); }
         foreach (var (px, py) in pts) { double r = .75 + rnd.NextDouble() * .7, st = .75 + rnd.NextDouble() * .25, rx = k == Fall.Rain ? .7 : r, ry = k == Fall.Rain ? 9 + rnd.NextDouble() * 6 : r; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { double dx = W(x - px) / rx, dy = W(y - py) / ry; a[y * n + x] = Math.Max(a[y * n + x], Math.Exp(-(dx * dx + dy * dy)) * st); } }
-        var b = new byte[4 * n * n]; for (int i = 0; i < n * n; i++) { b[4 * i] = b[4 * i + 1] = b[4 * i + 2] = 255; b[4 * i + 3] = (byte)(Math.Round(Math.Clamp(a[i], 0, 1) * 15) * 17); } return new(n, n, b);
+        var b = new byte[4 * n * n]; for (int i = 0; i < n * n; i++) { b[4 * i] = (byte)rgb.X; b[4 * i + 1] = (byte)rgb.Y; b[4 * i + 2] = (byte)rgb.Z; b[4 * i + 3] = (byte)(Math.Round(Math.Clamp(a[i], 0, 1) * 15) * 17 * Math.Clamp(opacity, 0, 255) / 255); } return new(n, n, b);
     }
 
     // ---------------------------------------------------------------- breath

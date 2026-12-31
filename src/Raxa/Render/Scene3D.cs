@@ -77,7 +77,7 @@ sealed class Scene3D
             var g = Buffer(a, moved && pass == 1); GL.BindVertexArray(g.Vao); _sh.Set("m", at); _sh.Set("tint", new Vector4(1, .45f, .15f, on ? .22f : 0));
             foreach (var (tex, mode, from, n) in g.B)
             {
-                int rank = (mode & Mode.Late) != 0 ? 4 : (mode & Mode.Decal) != 0 ? 3 : (mode & Mode.Cutout) != 0 ? 2 : 1; if (rank != pass) continue; _sh.Set("cut", rank == 1 ? 0 : rank == 2 ? 1 : 2); GL.DepthMask(rank < 3); if (v.OneSide && (mode & Mode.BothSides) == 0) GL.Enable(EnableCap.CullFace); else GL.Disable(EnableCap.CullFace);
+                int rank = (mode & Mode.Late) != 0 ? 4 : (mode & Mode.Decal) != 0 ? 3 : (mode & Mode.Cutout) != 0 ? 2 : 1; if (rank != pass) continue; _sh.Set("cut", rank == 1 ? 0 : rank == 2 ? 1 : 2); GL.DepthMask(rank < 3); if (v.OneSide && (mode & (Mode.Cutout | Mode.OneSide)) != Mode.Cutout) GL.Enable(EnableCap.CullFace); else GL.Disable(EnableCap.CullFace);
                 int t = _white; if (v.Shade != Shade.Plain && a.Figure.Pictures.TryGetValue(tex, out var p) && !_pics.TryGetValue(p, out t)) _pics[p] = t = Tex.Make(p, true, true); GL.BindTexture(TextureTarget.Texture2D, t); GL.DrawArrays(PrimitiveType.Triangles, from, n);
             }
         }
@@ -134,7 +134,7 @@ sealed class Scene3D
                 foreach (var (tex, mode, at, n) in g.B)
                 {
                     int rank = (mode & Mode.Late) != 0 ? 4 : (mode & Mode.Decal) != 0 ? 3 : (mode & Mode.Cutout) != 0 ? 2 : 1; if (!sky && rank != pass) continue; _sh.Set("cut", rank == 1 ? sky ? 2 : 0 : rank == 2 ? 1 : 2); GL.DepthMask(!sky && rank < 3); if (rank == 3) { GL.Enable(EnableCap.PolygonOffsetFill); GL.PolygonOffset(-2, -4); } else GL.Disable(EnableCap.PolygonOffsetFill);
-                    if ((v.OneSide || sky) && (mode & Mode.BothSides) == 0) GL.Enable(EnableCap.CullFace); else GL.Disable(EnableCap.CullFace); GL.BindTexture(TextureTarget.Texture2D, v.Shade == Shade.Plain && rank != 2 ? _white : Texture(d, tex)); GL.DrawArrays(PrimitiveType.Triangles, at, n);
+                    if ((v.OneSide || sky) && (mode & (Mode.Cutout | Mode.OneSide)) != Mode.Cutout) GL.Enable(EnableCap.CullFace); else GL.Disable(EnableCap.CullFace); GL.BindTexture(TextureTarget.Texture2D, v.Shade == Shade.Plain && rank != 2 ? _white : Texture(d, tex)); GL.DrawArrays(PrimitiveType.Triangles, at, n);
                 }
                 if (sky) _sh.Set("fog", new Vector4(look.Fog / 255, fog ? 1 : 0));
             }
