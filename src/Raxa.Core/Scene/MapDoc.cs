@@ -65,6 +65,9 @@ public sealed class MapDoc
     public void Cancel() { if (Undo()) _redo.Clear(); }
     public void ClearHistory() { _undo.Clear(); _redo.Clear(); _key = null; }
 
+    /// <summary>A copy for work in the background; later changes here do not touch it.</summary>
+    public MapDoc Freeze() { _stamp++; return new MapDoc { Items = [.. Items], Textures = new(Textures), Sun = Sun, Look = Look, Sounds = [.. Sounds], Lines = [.. Lines], Texts = new(Texts), Fx = Fx, Base = Base, Dirty = Dirty, Title = Title, Path = Path, _next = _next, Rev = Rev }; }
+
     public Item? Find(int id) { foreach (var i in Items) if (i.Id == id) return i; return null; }
     public T? Find<T>(int id) where T : Item => Find(id) as T;
     public IEnumerable<T> All<T>() where T : Item => Items.OfType<T>();

@@ -26,7 +26,7 @@ sealed unsafe class ImGuiLayer
         GLFW.SetCharCallback(w.WindowPtr, _char); GLFW.SetScrollCallback(w.WindowPtr, _scroll); GLFW.SetMouseButtonCallback(w.WindowPtr, _mouse); GLFW.SetKeyCallback(w.WindowPtr, _key);
         var plat = ImGui.GetPlatformIO(); _get = _ => { try { var s = GLFW.GetClipboardString(_w.WindowPtr) ?? ""; if (_clip != 0) Marshal.FreeCoTaskMem(_clip); return _clip = Marshal.StringToCoTaskMemUTF8(s); } catch (Exception) { return 0; } }; _set = (_, s) => { try { GLFW.SetClipboardString(_w.WindowPtr, Marshal.PtrToStringUTF8(s) ?? ""); } catch (Exception) { } };
         plat.Platform_GetClipboardTextFn = Marshal.GetFunctionPointerForDelegate(_get); plat.Platform_SetClipboardTextFn = Marshal.GetFunctionPointerForDelegate(_set);
-        foreach (var (c, s) in new[] { (ImGuiMouseCursor.Arrow, CursorShape.Arrow), (ImGuiMouseCursor.TextInput, CursorShape.IBeam), (ImGuiMouseCursor.ResizeEW, CursorShape.HResize), (ImGuiMouseCursor.ResizeNS, CursorShape.VResize), (ImGuiMouseCursor.Hand, CursorShape.Hand) }) _cursors[(int)c] = (nint)GLFW.CreateStandardCursor(s);
+        foreach (var (c, s) in new[] { (ImGuiMouseCursor.Arrow, CursorShape.Arrow), (ImGuiMouseCursor.TextInput, CursorShape.IBeam), (ImGuiMouseCursor.ResizeEW, CursorShape.ResizeEW), (ImGuiMouseCursor.ResizeNS, CursorShape.ResizeNS), (ImGuiMouseCursor.Hand, CursorShape.PointingHand) }) _cursors[(int)c] = (nint)GLFW.CreateStandardCursor(s);
     }
     delegate nint GetClip(nint ctx); delegate void SetClip(nint ctx, nint s); readonly GetClip _get; readonly SetClip _set; nint _clip;
 
