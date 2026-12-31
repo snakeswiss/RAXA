@@ -15,7 +15,7 @@ enum Tool { Select, Move, Turn, Scale, Shape, Zone, Lamp, Rail, Ledge, Ladder, C
 sealed partial class App
 {
     Tool _tool = Tool.Select; Vector2 _vp, _vs; bool _hover; readonly Dictionary<object, Solid> _picks = new(ReferenceEqualityComparer.Instance); readonly List<V3> _clicks = []; (V3 p, V3 n, int item)? _at; Vector2 _down; bool _moved; int _grab = -1, _grabHover = -1; V3 _grabFrom, _pivot; double _grabT, _grabTurn; int _dragNo; Dictionary<int, Item> _before = []; public double Snap = 0; public bool Snapping;
-    public ShapeSpec Shape = ShapeSpec.Default(ShapeKind.Box); public string ShapePic = "concrete"; public int ZoneType; public LightKind LampKind = LightKind.Lamp; public string? PropModel; List<CatchObj>? _finds; Report? _report;
+    public ShapeSpec Shape = ShapeSpec.Default(ShapeKind.Box); public int ZoneType; public LightKind LampKind = LightKind.Lamp; public string? PropModel; List<CatchObj>? _finds; Report? _report;
 
     public void UseTool(Tool t) { _tool = t; _clicks.Clear(); if (t is not (Tool.Select or Tool.Move or Tool.Turn or Tool.Scale)) Sel.InFaces = false; }
 
@@ -57,15 +57,17 @@ sealed partial class App
     void Viewport(Vector2 pos, Vector2 size, float dt)
     {
         _vp = pos; _vs = size; ImGui.SetCursorScreenPos(pos); var io = ImGui.GetIO(); float sc = io.DisplayFramebufferScale.X; _target.Size((int)(size.X * sc), (int)(size.Y * sc)); Cam.W = Math.Max(1, (int)size.X); Cam.H = Math.Max(1, (int)size.Y); Cam.Tick(dt);
-        ImGui.InvisibleButton("##view", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle); _hover = ImGui.IsItemHovered(); bool act = ImGui.IsItemActive(); W.Seen["view"] = (pos, pos + size); var m = io.MousePos - pos; if (Walking) WalkTick(dt); else { Navigate(io, act, dt); Work3D(io, m); }
-        OverMarks(m); _target.Begin(); Scene.Draw(Doc!, Cam, Walking ? WalkView : View, Sel, new(Theme.View.X, Theme.View.Y, Theme.View.Z)); _target.End(); var dl = ImGui.GetWindowDrawList(); dl.AddImageRounded(_target.Tex, pos, pos + size, new(0, 1), new(1, 0), 0xFFFFFFFF, 6 * Theme.S); dl.PushClipRect(pos, pos + size, true); if (!Walking) { Labels(dl); Gizmo(dl, io, m); } dl.PopClipRect(); if (Scene.Busy) dl.AddText(pos + new Vector2(14, size.Y - 26 * Theme.S), Theme.U(Theme.Muted), Loc.Show(L("Working out the light ...")));
+        ImGui.SetNextItemAllowOverlap(); ImGui.InvisibleButton("##view", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle); _hover = ImGui.IsItemHovered(); bool act = ImGui.IsItemActive(); W.Seen["view"] = (pos, pos + size); var m = io.MousePos - pos; if (Walking) WalkTick(dt); else { Navigate(io, act, dt); Work3D(io, m); }
+        OverMarks(m); _target.Begin(); Scene.Draw(Doc!, Cam, Walking ? WalkView : View, Sel, new(Theme.View.X, Theme.View.Y, Theme.View.Z)); _target.End(); var dl = ImGui.GetWindowDrawList(); dl.AddImage(_target.Tex, pos, pos + size, new(0, 1), new(1, 0)); dl.PushClipRect(pos, pos + size, true); if (!Walking) { Labels(dl); Gizmo(dl, io, m); } dl.PopClipRect(); if (Scene.Busy) dl.AddText(pos + new Vector2(14, size.Y - 26 * Theme.S), 0xFFFFFFFF, Loc.Show(L("Working out the light ...")));
     }
 
+    Vector2 _rdown; bool _flew;
     void Navigate(ImGuiIOPtr io, bool act, float dt)
     {
         if (_hover && io.MouseWheel != 0) { var h = Hit(io.MousePos - _vp, false); Cam.Zoom(io.MouseWheel, h?.p.F); }
-        if (!act) return; var d = io.MouseDelta; if (ImGui.IsMouseDown(ImGuiMouseButton.Middle) || ImGui.IsMouseDown(ImGuiMouseButton.Right) && io.KeyShift) Cam.Pan(d.X, d.Y);
-        else if (ImGui.IsMouseDown(ImGuiMouseButton.Right)) { Cam.Look(d.X, d.Y); var v = Vector3.Zero; bool K(ImGuiKey k) => ImGui.IsKeyDown(k); if (K(ImGuiKey.W) || K(ImGuiKey.UpArrow)) v += Cam.Dir; if (K(ImGuiKey.S) || K(ImGuiKey.DownArrow)) v -= Cam.Dir; if (K(ImGuiKey.D) || K(ImGuiKey.RightArrow)) v += Cam.Right; if (K(ImGuiKey.A) || K(ImGuiKey.LeftArrow)) v -= Cam.Right; if (K(ImGuiKey.E)) v += Vector3.UnitY; if (K(ImGuiKey.Q)) v -= Vector3.UnitY; if (v != Vector3.Zero) Cam.Walk(Vector3.Normalize(v) * dt * 9000 * Set.Speed * (io.KeyShift ? 4 : 1)); }
+        if (_hover && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { _rdown = io.MousePos; _flew = false; } if (_hover && ImGui.IsMouseReleased(ImGuiMouseButton.Right) && !_flew && Vector2.Distance(_rdown, io.MousePos) < 4) { if (_tool is not (Tool.Select or Tool.Move or Tool.Turn or Tool.Scale)) { UseTool(Tool.Select); return; } int id = PickItem(io.MousePos - _vp); if (id != 0 && !Sel.Has(id) && !Sel.InFaces) Sel.Set(id); _ctx = true; _ctxAt = io.MousePos - _vp; }
+        if (!act) return; var d = io.MouseDelta; bool mid = ImGui.IsMouseDown(ImGuiMouseButton.Middle), left = ImGui.IsMouseDown(ImGuiMouseButton.Left); if (mid && BlenderKeys && !io.KeyShift || left && io.KeyAlt) { if (mid && io.KeyCtrl) Cam.Zoom(-d.Y * .05f); else Cam.Orbit(d.X, d.Y); } else if (mid || ImGui.IsMouseDown(ImGuiMouseButton.Right) && io.KeyShift && !_flew) Cam.Pan(d.X, d.Y);
+        else if (ImGui.IsMouseDown(ImGuiMouseButton.Right)) { if (d != default && Vector2.Distance(_rdown, io.MousePos) > 3 || _flew) { _flew = true; Cam.Look(d.X, d.Y); } var v = Vector3.Zero; bool K(ImGuiKey k) => ImGui.IsKeyDown(k); if (K(ImGuiKey.W) || K(ImGuiKey.UpArrow)) v += Cam.Dir; if (K(ImGuiKey.S) || K(ImGuiKey.DownArrow)) v -= Cam.Dir; if (K(ImGuiKey.D) || K(ImGuiKey.RightArrow)) v += Cam.Right; if (K(ImGuiKey.A) || K(ImGuiKey.LeftArrow)) v -= Cam.Right; if (K(ImGuiKey.E)) v += Vector3.UnitY; if (K(ImGuiKey.Q)) v -= Vector3.UnitY; if (v != Vector3.Zero) { _flew = true; Cam.Walk(Vector3.Normalize(v) * dt * 9000 * Set.Speed * (io.KeyShift ? 4 : 1)); } }
         else if (ImGui.IsMouseDown(ImGuiMouseButton.Left) && _grab < 0 && _moved && _tool is Tool.Select or Tool.Move or Tool.Turn or Tool.Scale && _grab < 0 && ImGui.IsMouseDown(ImGuiMouseButton.Left) && _moved) Cam.Orbit(d.X, d.Y);
     }
 
@@ -116,7 +118,7 @@ sealed partial class App
 
     public MeshObj PutShape(V3 p, V3 n)
     {
-        var d = Doc!; MeshObj m = null!; Edit(L("Building block"), () => { uint tex = Patterns.Names.Contains(ShapePic) ? Patterns.Use(d, ShapePic) : Convert.ToUInt32(ShapePic, 16); var s = Shape with { Tex = tex }; m = d.Add(new MeshObj { Name = ShapeTitle(Shape.Kind), Mesh = s.Make(), Pos = (Math.Abs(n.Y) < .5 && Shape.Kind == ShapeKind.Box ? p + n * (Shape.D / 2) : p).F, Collide = ColMode.Faces, Sound = _colSound }); if (Math.Abs(n.Y) < .5) m.Rot = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)Math.Atan2(n.X, n.Z)); ColMake.Update(d, m); if (Shape.Kind == ShapeKind.Railing && Shape.H is > 700 and < 1500) Say(L("Tip: 'Find railings and ledges' in the Movement step makes it climbable."), Grade.Info); }); Sel.Set(m.Id); if (!ImGui.GetIO().KeyShift) UseTool(Tool.Move); return m;
+        var d = Doc!; MeshObj m = null!; Edit(L("Building block"), () => { uint tex = _pic != 0 && d.Textures.ContainsKey(_pic) ? _pic : Plain.Use(d); var s = Shape with { Tex = tex }; m = d.Add(new MeshObj { Name = ShapeTitle(Shape.Kind), Mesh = s.Make(), Pos = (Math.Abs(n.Y) < .5 && Shape.Kind == ShapeKind.Box ? p + n * (Shape.D / 2) : p).F, Collide = ColMode.Faces, Sound = _colSound }); if (Math.Abs(n.Y) < .5) m.Rot = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)Math.Atan2(n.X, n.Z)); ColMake.Update(d, m); if (Shape.Kind == ShapeKind.Railing && Shape.H is > 700 and < 1500) Say(L("Tip: 'Find railings and ledges' in the Movement step makes it climbable."), Grade.Info); }); Sel.Set(m.Id); if (!ImGui.GetIO().KeyShift) UseTool(Tool.Move); return m;
     }
 
     public CatchObj AddCatch(V3 a, V3 b, CatchKind k, Vector3 eye)
@@ -226,7 +228,7 @@ sealed partial class App
         if (!View.Labels) return; int n = 0; ImGui.PushFont(Theme.Small); var used = new List<Vector2>(); foreach (var i in Doc!.Items)
         {
             if (i.Hidden) continue; bool on = Sel.Has(i.Id); bool show = i switch { PlaceObj => View.Places, ZoneObj => View.Zones, LadderObj => View.Moves, _ => false } || on && i is not (MeshObj or ColObj or LightObj); if (!show) continue; var p = i.Position + new V3(0, i is PlaceObj ? 2000 : i is ZoneObj z ? z.Z.Half.Y : 0, 0); if (Cam.Screen(p.F) is not { } s || s.X < 0 || s.Y < 0 || s.X > _vs.X || s.Y > _vs.Y) continue; if (!on && (Vector3.Distance(Cam.Eye, p.F) > 60000 || used.Exists(q => Math.Abs(q.X - s.X) < 60 && Math.Abs(q.Y - s.Y) < 15)) || ++n > 160) continue; used.Add(s);
-            var t = Loc.Show(i is PlaceObj q2 ? PlaceTitle(q2) : i.Name); var ts = ImGui.CalcTextSize(t); var at = _vp + s - new Vector2(ts.X / 2, ts.Y); dl.AddRectFilled(at - new Vector2(5, 2), at + ts + new Vector2(5, 2), on ? Theme.U(Theme.Accent, .92f) : 0xB01A161A, 4); dl.AddText(at, on ? 0xFFFFFFFF : 0xFFDCE6EC, t);
+            var t = Loc.Show(i is PlaceObj q2 ? PlaceTitle(q2) : i.Name); var ts = ImGui.CalcTextSize(t); var at = _vp + s - new Vector2(ts.X / 2, ts.Y); dl.AddRectFilled(at - new Vector2(5, 2), at + ts + new Vector2(5, 2), on ? Theme.U(Theme.Accent, .92f) : 0xB0101410); dl.AddText(at, on ? 0xFFFFFFFF : 0xFFDCE6EC, t);
         }
         ImGui.PopFont();
     }

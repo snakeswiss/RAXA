@@ -9,6 +9,8 @@ public static class StageIo
 {
     const string LevelKey = "Level", ColKey = "Collision";
 
+    /// <summary>A dome round the map, not a gate or a far hill that is drawn the same way.</summary>
+    static bool IsSky(string name, Soup s) { if (name.Contains("sky", StringComparison.OrdinalIgnoreCase)) return true; var b = s.Bounds().Size; return b.X > 60000 && b.Z > 60000 && b.Y > 15000; }
     public static MapDoc Open(string dir, List<string> notes) => Load(Stage.Open(dir), notes);
 
     public static MapDoc Load(Stage st, List<string> notes)
@@ -23,8 +25,8 @@ public static class StageIo
             Try("look", () => d.Look = sc.ReadLook()); int r = -1; var models = st.All().Where(f => f.name.EndsWith(".mdp")).GroupBy(f => Hash.Str24(f.name[..^4])).ToDictionary(g => g.Key, g => g.First()); var cache = new Dictionary<uint, Soup>();
             foreach (var p in sc.Props())
             {
-                r++; if (!models.TryGetValue(p.Model, out var f)) { notes.Add(Tr.T("scenery: model {0} is not in the stage", p.Model.ToString("x6"))); d.Load(new MeshObj { Name = p.Model.ToString("x6"), Role = p.Sky ? Role.Sky : Role.Prop, Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale, Rotor = p.Rotor, Shared = p.Shared }); continue; }
-                Try(f.name, () => { if (!cache.TryGetValue(p.Model, out var s)) cache[p.Model] = s = new Mdp(f.data).Faces; d.Load(new MeshObj { Name = f.name[..^4], Mesh = s, Role = p.Sky ? Role.Sky : Role.Prop, Model = f.name[..^4], Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale, Rotor = p.Rotor, Shared = p.Shared }); });
+                r++; if (!models.TryGetValue(p.Model, out var f)) { notes.Add(Tr.T("scenery: model {0} is not in the stage", p.Model.ToString("x6"))); d.Load(new MeshObj { Name = p.Model.ToString("x6"), Role = Role.Prop, Behind = p.Sky, Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale, Rotor = p.Rotor, Shared = p.Shared }); continue; }
+                Try(f.name, () => { if (!cache.TryGetValue(p.Model, out var s)) cache[p.Model] = s = new Mdp(f.data).Faces; d.Load(new MeshObj { Name = f.name[..^4], Mesh = s, Role = p.Sky && IsSky(f.name, s) ? Role.Sky : Role.Prop, Behind = p.Sky, Model = f.name[..^4], Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale, Rotor = p.Rotor, Shared = p.Shared }); });
             }
             foreach (var p in sc.MovingPictures()) if (models.TryGetValue(p.Model, out var f) && !Own(f.name)) Try(f.name, () => d.Load(new MeshObj { Name = f.name[..^4], Mesh = new Mdp(f.data).Faces, Role = Role.Prop, Model = f.name[..^4], Record = -2, Pos = p.Pos, Drift = new Drift { U = p.U, V = p.V } }));
             d.Fx = new Fx { Weather = Effects.HasWeather(st) ? new Weather() : null, Breath = Effects.HasBreath(st) ? new Breath() : null };
@@ -134,7 +136,7 @@ public static class StageIo
                 if ((dirty & Part.Script) != 0)
                 {
                     foreach (var p in s.Props()) placed.Add(p.Model);
-                    s.SetProps(props.Where(m => m.Drift == null).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0);
+                    s.SetProps(props.Where(m => m.Drift == null).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky || m.Behind, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0);
                     s.SetMovingPictures(props.Where(m => m.Drift != null).Select(m => new StageScript.MovingPicture(Hash.Str24(m.Model!), m.Pos, m.Drift!.U, m.Drift.V)).ToList(), h => FallCodes.Contains(h));
                     Part2(d, s, n, foreign, notes);
                 }

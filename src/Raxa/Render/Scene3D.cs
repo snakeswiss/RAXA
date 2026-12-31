@@ -25,11 +25,6 @@ sealed class Scene3D
     readonly Dictionary<int, G> _g = []; readonly Dictionary<int, C> _c = []; readonly Dictionary<uint, (Picture p, int t)> _tex = []; Shader? _sh; int _white, _none, _lightRev; LightSet? _light; object? _lightKey; Dictionary<(int, int, int), List<Light>> _near = []; readonly Lines _frame = new(); Lines _grid = new(); float _gridStep;
     /// <summary>Lines and faces of tools, over everything of this frame.</summary>
     public readonly Lines Over = new(), Top = new();
-    /// <summary>The walking soldier.</summary>
-    public readonly Lines Body = new();
-    static readonly List<Light> _noLight = [];
-    /// <summary>Light on a soldier at this point: his own sun of the script, and the lamps that light soldiers. 1 = the plain colour.</summary>
-    public Vector3 OnSoldier(MapDoc d, Vector3 p, Vector3 n) { var k = d.Look; var dir = k.SoldierDir; float s = dir.LengthSquared() > 0 ? MathF.Max(0, -Vector3.Dot(n, Vector3.Normalize(dir))) : 0; var c = k.SoldierAmbient + k.SoldierSun * s; if (_near.TryGetValue(Cell(p), out var l)) foreach (var x in l) if ((x.For & 0x100) != 0 && x.Kind != LightKind.Shade) c += x.On(p, n); return Vector3.Min(c / 128 + new Vector3(.10f), new(1.15f)); }
     public bool Busy => _g.Values.Any(g => g.Job != null);
 
     const string Vs = "layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 u; layout(location=3) in vec4 c; uniform mat4 m, vp; uniform vec3 eye; out vec3 N; out vec2 U; out vec4 C; out float D; void main(){ vec4 w=m*vec4(p,1); N=mat3(m)*n; U=u; C=c; D=distance(w.xyz,eye); gl_Position=vp*w; }";
@@ -95,18 +90,17 @@ sealed class Scene3D
         {
             foreach (var (m, g) in list)
             {
-                bool sky = m.Role == Role.Sky; if (sky != (pass == 0)) continue; var mt = m.Matrix; if (sky) mt.Translation += cam.Eye with { Y = MathF.Max(0, cam.Eye.Y - 8000) }; _sh.Set("m", mt); _sh.Set("lit", g.Lit ? 1 : 0); if (sky) _sh.Set("fog", new Vector4(look.Fog / 255, 0)); bool on = sel.Has(m.Id) && !sel.InFaces; _sh.Set("tint", new Vector4(1, .45f, .15f, on ? .16f : 0)); GL.BindVertexArray(g.Vao); bool flip = mt.GetDeterminant() < 0; GL.FrontFace(flip ? FrontFaceDirection.Cw : FrontFaceDirection.Ccw);
+                bool sky = m.Role == Role.Sky; if (sky != (pass == 0)) continue; var mt = m.Matrix; _sh.Set("m", mt); _sh.Set("lit", g.Lit ? 1 : 0); if (sky) _sh.Set("fog", new Vector4(look.Fog / 255, 0)); bool on = sel.Has(m.Id) && !sel.InFaces; _sh.Set("tint", new Vector4(1, .45f, .15f, on ? .16f : 0)); GL.BindVertexArray(g.Vao); bool flip = mt.GetDeterminant() < 0; GL.FrontFace(flip ? FrontFaceDirection.Cw : FrontFaceDirection.Ccw);
                 foreach (var (tex, mode, at, n) in g.B)
                 {
                     int rank = (mode & Mode.Late) != 0 ? 4 : (mode & Mode.Decal) != 0 ? 3 : (mode & Mode.Cutout) != 0 ? 2 : 1; if (!sky && rank != pass) continue; _sh.Set("cut", rank == 1 ? sky ? 2 : 0 : rank == 2 ? 1 : 2); GL.DepthMask(!sky && rank < 3); if (rank == 3) { GL.Enable(EnableCap.PolygonOffsetFill); GL.PolygonOffset(-2, -4); } else GL.Disable(EnableCap.PolygonOffsetFill);
-                    if (v.OneSide && !sky && (mode & Mode.BothSides) == 0) GL.Enable(EnableCap.CullFace); else GL.Disable(EnableCap.CullFace); GL.BindTexture(TextureTarget.Texture2D, v.Shade == Shade.Plain && rank != 2 ? _white : Texture(d, tex)); GL.DrawArrays(PrimitiveType.Triangles, at, n);
+                    if ((v.OneSide || sky) && (mode & Mode.BothSides) == 0) GL.Enable(EnableCap.CullFace); else GL.Disable(EnableCap.CullFace); GL.BindTexture(TextureTarget.Texture2D, v.Shade == Shade.Plain && rank != 2 ? _white : Texture(d, tex)); GL.DrawArrays(PrimitiveType.Triangles, at, n);
                 }
                 if (sky) _sh.Set("fog", new Vector4(look.Fog / 255, fog ? 1 : 0));
             }
         }
         GL.Disable(EnableCap.PolygonOffsetFill); GL.Disable(EnableCap.CullFace); GL.FrontFace(FrontFaceDirection.Ccw); GL.DepthMask(true);
         if (v.Wire) { GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line); GL.Enable(EnableCap.PolygonOffsetLine); GL.PolygonOffset(-1, -2); _sh.Set("cut", 2); _sh.Set("fog", Vector4.Zero); _sh.Set("tint", new Vector4(1, 1, 1, 1)); GL.BindTexture(TextureTarget.Texture2D, _white); GL.BlendColor(0, 0, 0, .16f); GL.BlendFunc(BlendingFactor.ConstantAlpha, BlendingFactor.OneMinusConstantAlpha); foreach (var (m, g) in list) { if (m.Role == Role.Sky) continue; _sh.Set("m", m.Matrix); GL.BindVertexArray(g.Vao); GL.DrawArrays(PrimitiveType.Triangles, 0, g.N); } GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha); GL.Disable(EnableCap.PolygonOffsetLine); GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill); }
-        if (!Body.Empty) { GL.Enable(EnableCap.CullFace); Body.Draw(vp, scr); GL.Disable(EnableCap.CullFace); }
         if (v.Grid) Grid(cam, vp, scr);
         if (v.Collision) foreach (var c in d.All<ColObj>()) { if (c.Hidden) continue; var l = Kept(c.Id, c.Faces, x => { foreach (var f in c.Faces) { var q = Export.ColColor(f.Mat); var fill = Lines.Rgba(q[0], q[1], q[2], .38f); for (int k = 1; k + 1 < f.V.Length; k++) x.Tri(f.V[0].F, f.V[k].F, f.V[k + 1].F, fill); for (int k = 0; k < f.V.Length; k++) x.Line(f.V[k].F, f.V[(k + 1) % f.V.Length].F, Lines.Rgba(q[0] * .8f, q[1] * .8f, q[2] * .8f, .9f), .7f); } }); GL.DepthMask(false); l.Draw(vp, scr, sel.Has(c.Id) && !sel.InFaces ? 1.6f : 1, .00002f * (cam.Flat ? .1f : 1)); GL.DepthMask(true); }
         _frame.Clear(); Marks(d, cam, v, sel, _frame); GL.DepthMask(false); GL.Disable(EnableCap.DepthTest); _frame.Draw(vp, scr, .22f); GL.Enable(EnableCap.DepthTest); _frame.Draw(vp, scr, 1, .00004f); Over.Draw(vp, scr, 1, .00006f); GL.Disable(EnableCap.DepthTest); Over.Draw(vp, scr, .35f); Top.Draw(vp, scr); GL.DepthMask(true);

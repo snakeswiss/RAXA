@@ -31,7 +31,7 @@ static class Program
     [System.Runtime.InteropServices.DllImport("user32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int MessageBox(nint w, string t, string c, uint k);
     [System.Runtime.InteropServices.DllImport("kernel32")] static extern bool AttachConsole(int p);
 
-    static MapDoc Load(string p, List<string> notes) => p.EndsWith(".raxa") ? ProjectFile.Open(p) : p == "example" ? Example.Make() : StageIo.Open(p, notes);
+    static MapDoc Load(string p, List<string> notes) => p.EndsWith(".raxa") ? ProjectFile.Open(p) : StageIo.Open(p, notes);
 
     static int Tool(string[] a)
     {

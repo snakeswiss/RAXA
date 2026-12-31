@@ -70,51 +70,10 @@ public sealed record ShapeSpec(ShapeKind Kind)
     }
 }
 
-/// <summary>Pictures made by code, so that a new map can start without any file.</summary>
-public static class Patterns
+/// <summary>The grey of a surface that has no picture yet.</summary>
+public static class Plain
 {
-    public static readonly string[] Names = ["concrete", "brick", "metal", "wood", "grass", "dirt", "tiles", "asphalt", "snow", "rock", "hazard", "window", "fence", "grate", "crate", "plaster"];
-    public static uint Code(string n) => Hash.Str24("rx_" + n);
-
-    static double Hash2(int x, int y, int s) { uint h = (uint)(x * 374761393 + y * 668265263 + s * 1274126177); h = (h ^ h >> 13) * 1274126177; return ((h ^ h >> 16) & 0xFFFFFF) / (double)0xFFFFFF; }
-    /// <summary>Noise that repeats every size pixels.</summary>
-    static double Noise(double x, double y, int cell, int size, int s)
-    {
-        int n = Math.Max(1, size / cell); double u = x / cell, v = y / cell; int i = (int)Math.Floor(u), j = (int)Math.Floor(v); double fu = u - i, fv = v - j; fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv); double H(int a, int b) => Hash2(((a % n) + n) % n, ((b % n) + n) % n, s);
-        return (H(i, j) * (1 - fu) + H(i + 1, j) * fu) * (1 - fv) + (H(i, j + 1) * (1 - fu) + H(i + 1, j + 1) * fu) * fv;
-    }
-
-    public static Picture Make(string name, int S = 128)
-    {
-        var px = new byte[4 * S * S]; double Fbm(double x, double y, int s) => Noise(x, y, S / 4, S, s) * .45 + Noise(x, y, S / 8, S, s + 1) * .3 + Noise(x, y, S / 16, S, s + 2) * .15 + Noise(x, y, S / 64, S, s + 3) * .1; double k = S / 128.0;
-        for (int y = 0; y < S; y++)
-            for (int x = 0; x < S; x++)
-            {
-                double f = Fbm(x, y, name[0] * 7 + name.Length), g = Hash2(x, y, 5), X = x / k, Y = y / k; double r = 0, gr = 0, b = 0, a = 255; void C(double R, double G, double B, double m) { r = R * m; gr = G * m; b = B * m; }
-                switch (name)
-                {
-                    case "concrete": C(150, 146, 138, .72 + .42 * f + .05 * g); if (X % 64 < 1 || Y % 64 < 1) { r *= .7; gr *= .7; b *= .7; } break;
-                    case "brick": { int row = (int)(Y / 16); double bx = X + (row % 2) * 16; int col = (int)(bx / 32) % 4; bool joint = bx % 32 < 2 || Y % 16 < 2; double v = .75 + .3 * Hash2(col, row, 3) + .25 * (f - .5) + .06 * g; if (joint) C(150, 142, 130, .75 + .2 * f); else C(150, 82, 62, v); break; }
-                    case "metal": { double v = .75 + .18 * Noise(x, y * 8, S / 4, S, 9) + .1 * f; if (X % 64 < 1.5 || Y % 64 < 1.5) v *= .55; else if (X % 64 < 3 || Y % 64 < 3) v *= 1.15; double rx = X % 64 - 6, ry = Y % 64 - 6; if (rx * rx + ry * ry < 5) v *= .7; C(122, 128, 134, v); break; }
-                    case "wood": { int p = (int)(X / 32); double v = .7 + .3 * Noise(x * 6, y + p * 37, S / 4, S, 21 + p) + .12 * Hash2(p, 0, 4); if (X % 32 < 1.5) v *= .45; C(148, 108, 70, v); break; }
-                    case "grass": C(86, 112, 56, .6 + .6 * f + .25 * g); break;
-                    case "dirt": C(128, 104, 76, .65 + .55 * f + .1 * g); break;
-                    case "tiles": { bool j = X % 32 < 1.5 || Y % 32 < 1.5; bool dark = ((int)(X / 32) + (int)(Y / 32)) % 2 == 0; C(dark ? 104 : 168, dark ? 112 : 166, dark ? 118 : 158, j ? .55 : .86 + .16 * f); break; }
-                    case "asphalt": C(82, 82, 86, .7 + .3 * f + .25 * g); break;
-                    case "snow": C(224, 232, 240, .86 + .14 * f); break;
-                    case "rock": { double v = Math.Abs(Fbm(x, y, 77) - .5) * 2; C(126, 120, 112, .5 + .5 * f + .35 * v); break; }
-                    case "hazard": { bool q = ((int)((X + Y) / 16)) % 2 == 0; double v = .8 + .25 * f; if (q) C(214, 168, 40, v); else C(42, 40, 38, v); break; }
-                    case "window": { bool fr = X % 64 < 5 || Y % 64 < 5 || Math.Abs(X % 64 - 32) < 1.5; double v = .6 + .5 * (1 - Y % 64 / 64) + .1 * f; if (fr) C(92, 88, 82, .9); else C(74, 96, 116, v); break; }
-                    case "fence": { double u = (X + Y) % 16, w = ((X - Y) % 16 + 16) % 16; bool wire = u < 2 || w < 2 || Y < 4 || X % 128 < 3; if (wire) C(150, 154, 158, .8 + .2 * f); else { C(120, 122, 124, 1); a = 0; } break; }
-                    case "grate": { bool bar = X % 16 < 4 || Y % 64 < 5; if (bar) C(112, 114, 116, .75 + .3 * f); else { C(60, 60, 62, 1); a = 0; } break; }
-                    case "crate": { bool edge = X < 10 || Y < 10 || X > 117 || Y > 117, diag = Math.Abs(X - Y) < 8; double v = .7 + .3 * Noise(x * (edge || diag ? 1 : 5), y, S / 4, S, 31); if (!edge && !diag && X % 24 < 1.5) v *= .5; if (edge && (Math.Abs(X - 10) < 1.2 || Math.Abs(Y - 10) < 1.2 || Math.Abs(X - 117) < 1.2 || Math.Abs(Y - 117) < 1.2)) v *= .6; C(150, 122, 80, edge || diag ? v * 1.08 : v * .92); break; }
-                    default: C(186, 178, 160, .82 + .2 * f + .03 * g); if (Fbm(x, y, 55) > .72) C(140, 130, 116, .9); break;
-                }
-                int i = 4 * (y * S + x); px[i] = (byte)Math.Clamp(r, 0, 255); px[i + 1] = (byte)Math.Clamp(gr, 0, 255); px[i + 2] = (byte)Math.Clamp(b, 0, 255); px[i + 3] = (byte)a;
-            }
-        return new Picture(S, S, px) { Name = "rx_" + name };
-    }
-
-    /// <summary>Code of a pattern, put into the document when it is not there yet.</summary>
-    public static uint Use(MapDoc d, string name) { uint c = Code(name); if (!d.Textures.ContainsKey(c)) d.SetTexture(c, Make(name), "rx_" + name, 16); return c; }
+    public const string Name = "plain"; public static readonly uint Code = Hash.Str24("rx_plain");
+    /// <summary>Puts it into the document when it is not there yet.</summary>
+    public static uint Use(MapDoc d) { if (!d.Textures.ContainsKey(Code)) { var px = new byte[4 * 16 * 16]; for (int i = 0; i < px.Length; i++) px[i] = i % 4 == 3 ? (byte)255 : (byte)160; d.SetTexture(Code, new Picture(16, 16, px) { Name = "rx_plain" }, "rx_plain", 16); } return Code; }
 }

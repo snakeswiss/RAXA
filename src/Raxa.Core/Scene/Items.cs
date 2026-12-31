@@ -53,6 +53,8 @@ public sealed class MeshObj : Item
     public Drift? Drift;
     /// <summary>Prop: all places share one model with its own colours, the lamps of the stage leave it alone. Saves memory.</summary>
     public bool Shared;
+    /// <summary>The script places it as background (option X) like a sky.</summary>
+    public bool Behind;
     /// <summary>The level as it is in the file.</summary>
     public bool Original;
     Box? _b;

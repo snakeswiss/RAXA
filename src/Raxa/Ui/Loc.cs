@@ -22,6 +22,8 @@ static class Loc
     {
         if (!All.Any(a => a.code == code)) code = "en"; Code = code; _map = code == "en" ? [] : Load(code); Missing.Clear(); Tr.Map = s => { if (Code == "en") return s; if (_map.TryGetValue(s, out var t)) return t; Missing.Add(s); return s; };
     }
+    /// <summary>Every character that the texts of this language use.</summary>
+    public static IEnumerable<char> Letters() => _map.Values.SelectMany(v => v).Concat(All.SelectMany(a => a.name)).Distinct();
     /// <summary>Language of the computer when the program has it.</summary>
     public static string System()
     {

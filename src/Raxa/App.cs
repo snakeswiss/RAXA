@@ -25,7 +25,7 @@ enum Step { Model, Pictures, Collision, Moves, Zones, Spawns, Light, Effects, Fi
 
 sealed class Settings
 {
-    public string Lang { get; set; } = ""; public float Scale { get; set; } = 0; public List<string> Recent { get; set; } = []; public string? Blender { get; set; } public string LastDir { get; set; } = ""; public bool Vsync { get; set; } = true; public float Speed { get; set; } = 1; public bool Guide { get; set; } = true; public int AutoSave { get; set; } = 3; public List<string> OtherStages { get; set; } = []; public string? Ppsspp { get; set; } public string? Disc { get; set; }
+    public string Lang { get; set; } = ""; public float Scale { get; set; } = 0; public List<string> Recent { get; set; } = []; public string? Blender { get; set; } public string LastDir { get; set; } = ""; public bool Vsync { get; set; } = true; public float Speed { get; set; } = 1; public bool Guide { get; set; } = true; public int AutoSave { get; set; } = 3; public List<string> OtherStages { get; set; } = []; public string? Ppsspp { get; set; } public List<string> Discs { get; set; } = []; public string Keys { get; set; } = "unity"; public bool Night { get; set; }
     static string Dir => Environment.GetEnvironmentVariable("RAXA_HOME") ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "RAXA"); public static string At(string n) { Directory.CreateDirectory(Dir); return System.IO.Path.Combine(Dir, n); }
     public static Settings Load() { try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(At("settings.json"))) ?? new(); } catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); } }
     public void Save() { try { File.WriteAllText(At("settings.json"), JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
@@ -38,7 +38,7 @@ sealed class Job { public string Name = ""; public CancellationTokenSource Stop 
 sealed partial class App
 {
     public readonly Settings Set; public MapDoc? Doc; public readonly Selection Sel = new(); public readonly Camera Cam = new(); public readonly Scene3D Scene = new(); public Step Step; public readonly ViewSet[] Views = new ViewSet[9]; public ViewSet View => Views[(int)Step];
-    readonly NativeWindow _w; readonly ImGuiLayer _gui; readonly Target _target = new(4); readonly ConcurrentQueue<Action> _later = new(); readonly List<Job> _jobs = []; readonly List<(string t, Grade g, double at)> _toasts = []; public readonly List<(string t, Grade g)> Log = []; int _logo, _logoW, _logoH, _rci, _rciW, _rciH; public double Now; double _lastSave; public UiTest? Test; int _savedAuto = -1; string? _crash;
+    readonly NativeWindow _w; readonly ImGuiLayer _gui; readonly Target _target = new(4); readonly ConcurrentQueue<Action> _later = new(); readonly List<Job> _jobs = []; readonly List<(string t, Grade g, double at)> _toasts = []; public readonly List<(string t, Grade g)> Log = []; int _logo, _logoW, _logoH, _rci, _rciW, _rciH, _smgo, _smgoW, _smgoH; public double Now; double _lastSave; public UiTest? Test; int _savedAuto = -1; string? _crash;
 
     public static NativeWindow Window(bool hidden, int w, int h)
     {
@@ -48,10 +48,11 @@ sealed partial class App
 
     public App(NativeWindow w)
     {
-        _w = w; Set = Settings.Load(); Loc.Set(Set.Lang.Length > 0 ? Set.Lang : Loc.System()); _gui = new ImGuiLayer(w); Theme.Style(); for (int i = 0; i < 9; i++) Views[i] = new(); Views[2].Collision = true; Views[2].Shade = Shade.Plain; Views[3].Moves = Views[3].Corners = true; Views[3].Shade = Shade.Bright; Views[4].Zones = true; Views[4].Shade = Shade.Bright; Views[5].Places = true; Views[5].Shade = Shade.Bright; Views[6].Lights = true; Views[1].Shade = Shade.Bright; Views[8].Places = false; Views[8].Grid = false; Views[7].Grid = false;
-        var l = Trim(PictureFile.Read(Loc.Asset("raxa.png"))); _logo = Tex.Make(l, true, false); (_logoW, _logoH) = (l.W, l.H); var r = PictureFile.Read(Loc.Asset("redcode.png")); _rci = Tex.Make(r, true, false); (_rciW, _rciH) = (r.W, r.H);
-        w.FileDrop += e => { foreach (var f in e.FileNames.Take(8)) Later(() => OpenAny(f)); }; w.Closing += e => { if (Doc is { Unsaved: true } && !_quit) { e.Cancel = true; Ask(L("There are changes that are not saved."), L("Save and quit"), () => SaveProject(false, () => { _quit = true; _w.Close(); }), L("Quit without saving"), () => { _quit = true; _w.Close(); }); } }; _crash = File.Exists(Settings.At("autosave.raxa")) ? Settings.At("autosave.raxa") : null;
+        _w = w; Set = Settings.Load(); Loc.Set(Set.Lang.Length > 0 ? Set.Lang : Loc.System()); _gui = new ImGuiLayer(w); Theme.Night = Set.Night; Theme.Game = 2; Theme.Style(); for (int i = 0; i < 9; i++) Views[i] = new(); Views[2].Collision = true; Views[2].Shade = Shade.Plain; Views[3].Moves = Views[3].Corners = true; Views[3].Shade = Shade.Bright; Views[4].Zones = true; Views[4].Shade = Shade.Bright; Views[5].Places = true; Views[5].Shade = Shade.Bright; Views[6].Lights = true; Views[1].Shade = Shade.Bright; Views[8].Places = false; Views[8].Grid = false; Views[7].Grid = false;
+        var l = Trim(PictureFile.Read(Loc.Asset("raxa.png"))); _logo = Tex.Make(l, true, false); (_logoW, _logoH) = (l.W, l.H); var r = PictureFile.Read(Loc.Asset("redcode.png")); _rci = Tex.Make(r, true, false); (_rciW, _rciH) = (r.W, r.H); var q = PictureFile.Read(Loc.Asset("savemgo.png")); _smgo = Tex.Make(q, true, false); (_smgoW, _smgoH) = (q.W, q.H);
+        w.FileDrop += e => { foreach (var f in e.FileNames.Take(8)) Later(() => OpenAny(f)); }; w.Closing += e => { if (Doc is { Unsaved: true } && !_quit) { e.Cancel = true; AskQuit(); } }; _crash = File.Exists(Settings.At("autosave.raxa")) ? Settings.At("autosave.raxa") : null;
     }
+    void AskQuit() => Ask(L("There are changes that are not saved."), L("Save and quit"), () => SaveProject(false, () => { _quit = true; _w.Close(); }), L("Quit without saving"), () => { _quit = true; _w.Close(); });
     bool _quit; public static string L(string s, params object[] a) => T(s, a);
     public void Later(Action a) => _later.Enqueue(a);
     public void Say(string t, Grade g = Grade.Info) { Log.Add((t, g)); if (Log.Count > 500) Log.RemoveAt(0); _toasts.Add((t, g, Now)); if (_toasts.Count > 5) _toasts.RemoveAt(0); }
@@ -83,15 +84,17 @@ sealed partial class App
 
     void Frame(float dt)
     {
-        GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0); GL.ClearColor(Theme.Bg.X, Theme.Bg.Y, Theme.Bg.Z, 1); GL.Clear(ClearBufferMask.ColorBufferBit); _gui.Begin(dt); W.Seen.Clear(); var io = ImGui.GetIO(); var size = io.DisplaySize; Keys(); if (Doc == null) Welcome(size); else Work(size, dt); Dialogs(size); Toasts(size); Busy(size); _gui.End();
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0); GL.ClearColor(0, 0, 0, 1); GL.Clear(ClearBufferMask.ColorBufferBit); _gui.Begin(dt); W.Seen.Clear(); W.Frame(); W.InDialog = false; var io = ImGui.GetIO(); var size = io.DisplaySize; Keys(); if (Doc == null) Welcome(size); else Work(size, dt); Dialogs(size); Toasts(size); Busy(size); _gui.End();
     }
 
     void Keys()
     {
-        var io = ImGui.GetIO(); if (Doc == null || io.WantTextInput || Walking || AnyDialog) return; bool K(ImGuiKey k) => ImGui.IsKeyPressed(k, false);
-        if (io.KeyCtrl) { if (K(ImGuiKey.Z)) { if (io.KeyShift) Redo(); else Undo(); } if (K(ImGuiKey.Y)) Redo(); if (K(ImGuiKey.S)) SaveProject(io.KeyShift); if (K(ImGuiKey.O)) PickOpen(); if (K(ImGuiKey.N)) NewDialog(); if (K(ImGuiKey.D)) Duplicate(); if (K(ImGuiKey.A)) SelectAll(); if (K(ImGuiKey.E)) ExportDialog(); return; }
-        if (io.MouseDown[1]) return; if (K(ImGuiKey.Q)) UseTool(Tool.Select); if (K(ImGuiKey.W) || K(ImGuiKey.G)) UseTool(Tool.Move); if (K(ImGuiKey.E) || K(ImGuiKey.R)) UseTool(Tool.Turn); if (K(ImGuiKey.T)) UseTool(Tool.Scale); if (K(ImGuiKey.F)) FrameSel(); if (K(ImGuiKey.Delete)) DeleteSel(); if (K(ImGuiKey.H)) HideSel(); if (K(ImGuiKey.Tab)) ToggleFaces(); if (K(ImGuiKey.Escape)) Escape(); if (K(ImGuiKey.F1)) _help = true; if (K(ImGuiKey.F5)) StartWalk();
-        for (int i = 0; i < 9; i++) if (K(ImGuiKey._1 + i)) Go((Step)i);
+        var io = ImGui.GetIO(); if (io.WantTextInput || Walking || AnyDialog) return; bool K(ImGuiKey k) => ImGui.IsKeyPressed(k, false); bool bl = BlenderKeys;
+        if (io.KeyCtrl) { if (K(ImGuiKey.O)) PickOpen(); if (K(ImGuiKey.N)) NewDialog(); if (K(ImGuiKey.I)) PickImport(); if (Doc == null) return; if (K(ImGuiKey.Z)) { if (io.KeyShift) Redo(); else Undo(); } if (K(ImGuiKey.Y)) Redo(); if (K(ImGuiKey.S)) SaveProject(io.KeyShift); if (K(ImGuiKey.D)) Duplicate(); if (K(ImGuiKey.A)) SelectAll(); if (K(ImGuiKey.E)) ExportDialog(); for (int i = 0; i < 9; i++) if (K(ImGuiKey._1 + i)) Go((Step)i); return; }
+        if (K(ImGuiKey.F1)) _help = true; if (Doc == null || io.MouseDown[1]) return; if (K(ImGuiKey.Q)) UseTool(Tool.Select); if (K(ImGuiKey.F) || K(ImGuiKey.KeypadDecimal) || K(ImGuiKey.Home)) FrameSel(); if (K(ImGuiKey.Delete)) DeleteSel(); if (K(ImGuiKey.H)) { if (io.KeyAlt) ShowAll(); else HideSel(); } if (K(ImGuiKey.Tab)) ToggleFaces(); if (K(ImGuiKey.Escape)) Escape(); if (K(ImGuiKey.F5)) StartWalk(); if (K(ImGuiKey.F6)) { Go(Step.Finish); CheckMap(); } if (K(ImGuiKey.Z)) View.Wire = !View.Wire;
+        if (K(ImGuiKey.Keypad7)) LookFrom(Cam.Yaw, 89.9f); if (K(ImGuiKey.Keypad1)) LookFrom(0, 0); if (K(ImGuiKey.Keypad3)) LookFrom(90, 0); if (K(ImGuiKey.Keypad5)) Cam.Flat = !Cam.Flat;
+        if (bl) { if (K(ImGuiKey.G)) UseTool(Tool.Move); if (K(ImGuiKey.R)) UseTool(Tool.Turn); if (K(ImGuiKey.S)) UseTool(Tool.Scale); if (K(ImGuiKey.X)) DeleteSel(); if (K(ImGuiKey.A)) SelectAll(); if (K(ImGuiKey.D) && io.KeyShift) Duplicate(); }
+        else { if (K(ImGuiKey.W)) UseTool(Tool.Move); if (K(ImGuiKey.E)) UseTool(Tool.Turn); if (K(ImGuiKey.R)) UseTool(Tool.Scale); for (int i = 0; i < 9; i++) if (K(ImGuiKey._1 + i)) Go((Step)i); }
     }
     public void Undo() { if (Doc!.Undo()) { Clean(); } }
     public void Redo() { if (Doc!.Redo()) Clean(); }

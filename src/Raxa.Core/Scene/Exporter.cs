@@ -22,9 +22,12 @@ public static class Exporter
         public StageIo.SaveOptions Save = new();
     }
 
+    /// <summary>Letters, digits and _ only: the game and the servers take nothing else.</summary>
+    public static string Clean(string n) { var s = new string([.. n.Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_')]).Trim('_'); return s.Length == 0 ? "map" : s; }
+
     public static List<string> Run(MapDoc d, string dir, Options o, List<string> notes)
     {
-        var made = new List<string>(); string name = o.Name.Length > 0 ? o.Name : d.Title; foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+        var made = new List<string>(); string name = o.Name.Length > 0 ? o.Name : d.Title; name = Clean(name); if (d.Base == null) notes.Add(Tr.T("This map has no base stage: script, sounds, letters and program module are missing. These files alone do not run in the game."));
         void One(Stage st, string root)
         {
             var has = st.Has3; var regions = has.Count > 0 ? has.Where(o.Regions.Contains).ToList() : [st.GuessRegion()];
