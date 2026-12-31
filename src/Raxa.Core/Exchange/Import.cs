@@ -33,6 +33,7 @@ public sealed class Imported
     // ---------------------------------------------------------------- entry
     public static readonly string[] SceneEndings = [".fbx", ".glb", ".gltf", ".obj", ".dae", ".blend", ".3ds", ".ply", ".stl", ".x3d", ".ase", ".lwo", ".ac", ".x"];
     public static readonly string[] GameEndings = [".mdp", ".mdl", ".mdc", ".mdb", ".kms", ".kmd", ".rcm", ".mdn", ".geom", ".lt2", ".txp", ".tri", ".txn", ".dar", ".qar", ".dlz", ".dld"];
+    public static readonly string[] DiscEndings = [".bin", ".img", ".iso"];
     static string Ext(string p) => Path.GetExtension(p).ToLowerInvariant();
     public static bool Known(string p) => SceneEndings.Contains(Ext(p)) || GameEndings.Contains(Ext(p)) || PictureFile.Is(p);
 
@@ -42,6 +43,13 @@ public sealed class Imported
         var e = Ext(path); if (e == ".blend") { o.Blend(path, blender); return o; } if (SceneEndings.Contains(e)) { o.Scene(path); return o; }
         if (PictureFile.Is(path)) { var p = PictureFile.Read(path); var n = Path.GetFileNameWithoutExtension(path); o.AddPicture(CodeOf(n), p, n); return o; }
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!; var near = Directory.EnumerateFiles(dir).Where(f => f != Path.GetFullPath(path) && (Ext(f) is ".txp" or ".tri" or ".txn" or ".dld" or ".dlz" or ".pcx" || Path.GetFileName(f) == "cache.qar")).Take(3000).ToList(); near.Insert(0, Path.GetFullPath(path)); o.Game(near, Path.GetFullPath(path)); return o;
+    }
+
+    /// <summary>One stage of a disc image of the first Metal Gear Solid. The map is what has collision beside it; people and things stay unticked.</summary>
+    public static Imported OpenDisc(string path, string stage)
+    {
+        using var d = Ps1Disc.Open(path) ?? throw new MapError("this file is damaged or of a kind that RAXA does not know"); var l = d.Files(stage); var o = new Imported { Source = stage }; o.Game(l.ConvertAll(m => (m.Name, m.Data, m.Name.EndsWith(".kmd"))));
+        o.Models.RemoveAll(m => m.Mesh.Count <= 2); var map = l.Where(m => m.Name.EndsWith(".hzm")).Select(m => m.Name[..^4]).ToHashSet(); if (o.Models.Exists(m => map.Contains(m.Name))) foreach (var m in o.Models) m.Take = map.Contains(m.Name); return o;
     }
 
     /// <summary>Name word of a picture: exported ones carry it as x123456.</summary>
@@ -57,6 +65,14 @@ public sealed class Imported
             all.Add((n, d, main));
         }
         foreach (var f in files) { var i = new FileInfo(f); if (i.Length is 0 or > 400 << 20) continue; if (!GameEndings.Contains(Ext(f)) && Ext(f) != ".pcx" && only != f) continue; Add(Path.GetFileName(f), File.ReadAllBytes(f), only == null || only == f, 0); }
+        Game(all);
+    }
+
+    /// <summary>16 bit word of a picture name; discs keep only the word, as in h1a2b.</summary>
+    static uint Word16(string n) => n.Length == 5 && n[0] == 'h' && uint.TryParse(n.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var v) ? v : Kmd.NameHash(n);
+
+    void Game(List<(string name, byte[] data, bool main)> all)
+    {
         var by16 = new Dictionary<uint, uint>(); var blobs = new List<Mgs4.Blob>(); var lists = new List<(string, byte[])>();
         foreach (var (n, d, _) in all)
             Try(n, () =>
@@ -65,7 +81,7 @@ public sealed class Imported
                 {
                     case ".txp": foreach (var (c, p) in Txp.Read(d)) AddPicture(c, p, c.ToString("x6")); break;
                     case ".tri": foreach (var (c, p) in Tri.Read(d)) AddPicture(c, p, c.ToString("x6")); break;
-                    case ".pcx": { var nm = Path.GetFileNameWithoutExtension(n); var p = PictureFile.Read(d, nm); uint c = Hash.Str24(nm); AddPicture(c, p, nm); by16[Kmd.NameHash(nm)] = c; break; }
+                    case ".pcx": { var nm = Path.GetFileNameWithoutExtension(n); var p = PictureFile.Read(d, nm); uint c = Hash.Str24(nm); AddPicture(c, p, nm); by16[Word16(nm)] = c; break; }
                     case ".dlz": if (Mgs4.IsSegs(d)) blobs.AddRange(Mgs4.Dld(Mgs4.Unpack(d), d[0] == 's')); else throw new MapError("still encrypted: decrypt the stage first"); break;
                     case ".dld": blobs.AddRange(Mgs4.Dld(d, d.Length > 0x20 && new Bin(d, true).I32(16) is > 0 and < 1 << 27)); break;
                     case ".txn": lists.Add((n, d)); break;

@@ -1052,5 +1052,6 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "낙사에는 MPO+의 맵인 RAVINE이 필요합니다.",
  "Take {0} ({1}) as the base": "{0} ({1})을(를) 기본으로 쓰기",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "그러면 스크립트, 소리, 프로그램이 {0}에서 옵니다. 맵은 그대로입니다.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "부서지는 것과 폭발하는 드럼통은 온라인에서 작동하지 않습니다: 두 번째 플레이어가 들어올 때 그 사람의 게임이 멈춥니다. 미션에서만 쓰세요."
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "부서지는 것과 폭발하는 드럼통은 온라인에서 작동하지 않습니다: 두 번째 플레이어가 들어올 때 그 사람의 게임이 멈춥니다. 미션에서만 쓰세요.",
+ "Choose a stage": "스테이지 선택"
 }

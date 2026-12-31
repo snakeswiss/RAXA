@@ -22,7 +22,7 @@ public static class Kmd
         {
             int o = 0x20 + 0x58 * i, nf = r.I32(o + 4), p = r.I32(o + 0x2C), vo = r.I32(o + 0x38), fo = r.I32(o + 0x3C), no = r.I32(o + 0x44), nfo = r.I32(o + 0x48), uo = r.I32(o + 0x4C), mo = r.I32(o + 0x50);
             Vector3 P(int k) { int q = vo + 8 * k; return new Vector3(r.I16(q), r.I16(q + 2), r.I16(q + 4)) + (r.I16(q + 6) == -1 || p < 0 || p >= n ? W[i] : W[p]); }
-            Vector3 N(int k) { if (no == 0) return Vector3.Zero; int q = no + 8 * k; return new Vector3(r.I16(q), r.I16(q + 2), r.I16(q + 4)) / -4096f; }
+            Vector3 N(int k) { int q = no + 8 * k; if (no == 0 || q + 6 > b.Length) return Vector3.Zero; return new Vector3(r.I16(q), r.I16(q + 2), r.I16(q + 4)) / -4096f; }
             for (int f = 0; f < nf; f++)
             {
                 uint tex = r.U16(mo + 2 * f);

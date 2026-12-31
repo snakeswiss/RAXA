@@ -1052,5 +1052,6 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "落下死にはMPO+のマップRAVINEが必要です。",
  "Take {0} ({1}) as the base": "{0}（{1}）を土台にする",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "スクリプト、音、プログラムは{0}のものになります。マップはそのままです。",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "壊れる物と爆発するドラム缶はオンラインでは使えません。2人目が参加するとその人のゲームが止まります。ミッションだけで使ってください。"
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "壊れる物と爆発するドラム缶はオンラインでは使えません。2人目が参加するとその人のゲームが止まります。ミッションだけで使ってください。",
+ "Choose a stage": "ステージを選択"
 }

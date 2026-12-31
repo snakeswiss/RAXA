@@ -1052,5 +1052,6 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "坠落死亡需要 RAVINE，它是 MPO+ 的地图。",
  "Take {0} ({1}) as the base": "以 {0}（{1}）为基础",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "此时脚本、声音和程序来自 {0}。你的地图保持不变。",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "可破坏的物品和爆炸桶不能联机使用：第二位玩家加入时，他的游戏会停止。请只在任务中使用。"
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "可破坏的物品和爆炸桶不能联机使用：第二位玩家加入时，他的游戏会停止。请只在任务中使用。",
+ "Choose a stage": "选择关卡"
 }

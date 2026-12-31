@@ -1052,5 +1052,6 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "Для смертельных падений нужна RAVINE, это карта из MPO+.",
  "Take {0} ({1}) as the base": "Взять за основу {0} ({1})",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "Скрипт, звуки и программа тогда берутся из {0}. Ваша карта остаётся как есть.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Бьющиеся предметы и взрывные бочки не работают в сети: у второго игрока игра останавливается, когда он входит. Используйте их только в миссиях."
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Бьющиеся предметы и взрывные бочки не работают в сети: у второго игрока игра останавливается, когда он входит. Используйте их только в миссиях.",
+ "Choose a stage": "Выберите уровень"
 }

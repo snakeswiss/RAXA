@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.2.0
+
+- Metal Gear Solid 1: open the image of your disc and choose a stage; its map comes in with its pictures
+
 ## 7.1.0
 
 - Window in eleven languages: German, Spanish, Italian, Portuguese, Russian, Korean, Chinese and Arabic are new

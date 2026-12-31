@@ -1052,5 +1052,6 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "Les chutes mortelles ont besoin de RAVINE, qui est une map de MPO+.",
  "Take {0} ({1}) as the base": "Prendre {0} ({1}) comme base",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "Le script, les sons et le programme viennent alors de {0}. Votre map reste telle quelle.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Les choses cassables et les barils explosifs ne marchent pas en ligne : le jeu du deuxième joueur s'arrête quand il rejoint. À n'utiliser que dans les missions."
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "Les choses cassables et les barils explosifs ne marchent pas en ligne : le jeu du deuxième joueur s'arrête quand il rejoint. À n'utiliser que dans les missions.",
+ "Choose a stage": "Choisir un stage"
 }

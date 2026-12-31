@@ -1052,5 +1052,6 @@
  "Deadly falls need RAVINE, which is a map of MPO+.": "السقوط القاتل يحتاج إلى RAVINE وهي خريطة من MPO+.",
  "Take {0} ({1}) as the base": "استخدم {0} ({1}) أساسًا",
  "Script, sounds and program come from {0} then. Your map stays as it is.": "عندها يأتي السكربت والأصوات والبرنامج من {0}. تبقى خريطتك كما هي.",
- "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "الأشياء التي تنكسر والبراميل المتفجرة لا تعمل عبر الشبكة: تتوقف لعبة اللاعب الثاني عندما ينضم. استخدمها في المهمات فقط."
+ "Breakable things and explosive barrels do not work online: the game of the second player stops when he joins. Use them in missions only.": "الأشياء التي تنكسر والبراميل المتفجرة لا تعمل عبر الشبكة: تتوقف لعبة اللاعب الثاني عندما ينضم. استخدمها في المهمات فقط.",
+ "Choose a stage": "اختر مرحلة"
 }

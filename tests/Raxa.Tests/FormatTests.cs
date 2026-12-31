@@ -68,4 +68,20 @@ public class FormatTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    [Fact] public void OldDisc()
+    {
+        var dir = Directory.CreateTempSubdirectory("raxa").FullName;
+        try
+        {
+            // directory of one stage at sector 1: a plain file, then a list of loaded ones
+            var d = new byte[2048 * 5]; void I(int at, int v) => BitConverter.TryWriteBytes(d.AsSpan(at), v); void Entry(int at, int word, char mode, int kind, int v) { BitConverter.TryWriteBytes(d.AsSpan(at), (ushort)word); d[at + 2] = (byte)mode; d[at + 3] = (byte)kind; I(at + 4, v); }
+            I(0, 12); Encoding.ASCII.GetBytes("s01a").CopyTo(d, 4); I(12, 1); d[2048 + 2] = 4;
+            Entry(2052, 0x1111, 'r', 'h', 100); Entry(2060, 0x2222, 'c', 'k', 0); Entry(2068, 0x3333, 'c', 'p', 40); Entry(2076, 0, 'c', 0xFF, 90);
+            Noise(100, 1).CopyTo(d, 4096); Noise(90, 2).CopyTo(d, 6144); var iso = Path.Combine(dir, "old.bin"); File.WriteAllBytes(iso, Iso.Make(new() { ["MGS/STAGE.DIR"] = d }));
+            using (var x = Ps1Disc.Open(iso)) { Assert.NotNull(x); Assert.Equal(["s01a"], x.Stages); var l = x.Files("s01a"); Assert.Equal(["h1111.hzm", "h2222.kmd", "h3333.pcx"], l.Select(m => m.Name)); Assert.Equal(Noise(100, 1), l[0].Data); Assert.Equal(Noise(90, 2)[..40], l[1].Data); Assert.Equal(Noise(90, 2)[40..], l[2].Data); }
+            File.WriteAllBytes(iso, Noise(60000, 3)); Assert.Null(Ps1Disc.Open(iso));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

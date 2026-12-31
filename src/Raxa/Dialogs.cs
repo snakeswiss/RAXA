@@ -54,7 +54,7 @@ sealed partial class App
     void Dialogs(Vector2 size)
     {
         if (_pick != null) PickWindow(size); else if (_ask is { } q) { bool open = true; if (Dialog("RAXA", size, 520, 0, ref open)) { W.Para(q.text); W.Gap(8); if (W.Btn(q.a, true)) { _ask = null; q.ga(); } W.Same(); if (q.b != null && W.Btn(q.b)) { _ask = null; q.gb!(); } W.Same(); if (W.Btn(L("Cancel"))) _ask = null; EndDialog(); } if (!open) _ask = null; }
-        else if (_new != null) NewWindow(size); else if (_solo != null) SoloWindow(size); else if (_import != null) ImportWindow(size); else if (_export != null) ExportWindow(size); else if (_settings) SettingsWindow(size); else if (_help) HelpWindow(size); else if (_logOpen) LogWindow(size); else if (_memOpen && Doc != null) MemoryWindow(size);
+        else if (_new != null) NewWindow(size); else if (_solo != null) SoloWindow(size); else if (_import != null) ImportWindow(size); else if (_oldDisc != null) OldDiscWindow(size); else if (_export != null) ExportWindow(size); else if (_settings) SettingsWindow(size); else if (_help) HelpWindow(size); else if (_logOpen) LogWindow(size); else if (_memOpen && Doc != null) MemoryWindow(size);
     }
 
     void Toasts(Vector2 size)
@@ -99,7 +99,7 @@ sealed partial class App
     void Done(PickState p, string path) { _pick = null; Set.LastDir = p.Dir; Set.Save(); Try(() => p.Go(path)); }
 
     public void PickOpen() => Pick(L("Open a stage or project"), Need.Any, OpenAny, "", [".raxa", "_zar", ".dar", ".qar", ".cnf", ".gcx", ".gcx_us", ".gcx_eu", ".gcx_jp"], true);
-    public void PickImport() => Pick(L("Import a model or map"), Need.Any, ImportFrom, "", [.. Imported.SceneEndings, .. Imported.GameEndings, .. PictureFile.Endings]);
+    public void PickImport() => Pick(L("Import a model or map"), Need.Any, ImportFrom, "", [.. Imported.SceneEndings, .. Imported.GameEndings, .. Imported.DiscEndings, .. PictureFile.Endings]);
 
     // ---------------------------------------------------------------- new map
     sealed class NewState { public string Name = "my_map"; public string? Base; public int Start, Game = 2, From, Mode, Need; public string Stage = "n01kai"; } NewState? _new;
@@ -150,6 +150,16 @@ sealed partial class App
     }
 
     // ---------------------------------------------------------------- import
+    /// <summary>The stages of a disc of the first game: one click brings its map.</summary>
+    void OldDiscWindow(Vector2 size)
+    {
+        var (path, stages, find) = _oldDisc!.Value; bool open = true; if (Dialog(L("Choose a stage"), size, 560, 600, ref open))
+        {
+            W.Label(System.IO.Path.GetFileName(path), null, Theme.Bold); W.Search("##old", ref find); _oldDisc = (path, stages, find); ImGui.BeginChild("##olds", new(0, -12 * Theme.S)); foreach (var s in stages.Where(s => s.Contains(find, StringComparison.OrdinalIgnoreCase))) if (W.Line("o" + s, s, false, null, false, null, 0, 24, 0, null, true, true)) { _oldDisc = null; ImportFrom(path, s); } ImGui.EndChild(); EndDialog();
+        }
+        if (!open) _oldDisc = null;
+    }
+
     void ImportWindow(Vector2 size)
     {
         var im = _import!; var o = _importOpt; bool open = true; if (_importRole is { } r0) { o.Role = r0; _importRole = null; } if (Dialog(L("Import"), size, 760, 600, ref open))
