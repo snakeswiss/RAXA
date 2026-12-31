@@ -6,7 +6,7 @@ namespace Raxa.Core.Scene;
 /// <summary>What soldiers need to use a weapon: its motions in the stage, and the weapon itself in memory.</summary>
 public static class Arsenal
 {
-    static readonly (int from, int to)[] Short = [(280, 304), (309, 309), (422, 425)], Long = [(309, 335), (426, 429)], Rocket = [(309, 335), (365, 378), (380, 385), (418, 421)], Pump = [(340, 360)], Launcher = [(280, 304), (309, 309), (422, 425), (460, 466)], Revolver = [(404, 410)], Shield = [(430, 433), (436, 458)];
+    static readonly (int from, int to)[] Small = [(280, 304), (309, 309), (422, 425)], Long = [(309, 335), (426, 429)], Rocket = [(309, 335), (365, 378), (380, 385), (418, 421)], Pump = [(340, 360)], Launcher = [(280, 304), (309, 309), (422, 425), (460, 466)], Revolver = [(404, 410)], Shield = [(430, 433), (436, 458)];
     /// <summary>Stages that have the motions, for each game.</summary>
     static readonly string[] First = ["st1802", "st05", "st17"], Plus = ["trneko0104", "trneko1000", "trneko0600", "trneko1700"];
     /// <summary>Weapons that fit in memory at once: those of the player, of the boxes and of the soldiers.</summary>
@@ -66,7 +66,14 @@ public static class Arsenal
         }
     }
 
-    static (int from, int to)[] Of(int number) => number == WithShield ? Shield : Arms.Item(number) switch { 3 => Revolver, 4 or 5 => Short, 9 or 10 => Pump, 12 or 13 => Long, 14 => Rocket, 18 => Launcher, _ => [] };
+    /// <summary>What the base stage lacks for these soldiers and the user's discs cannot give: bodies and weapon numbers.</summary>
+    public static (List<string> bodies, List<int> weapons) Short(Stage st, int game, IReadOnlyCollection<GuardObj> men)
+    {
+        var b = Strange(st, game, men.Select(m => m.Unit)).Where(n => Source == null || !(game == 1 ? FirstBodies : PlusBodies).TryGetValue(n, out var at) || Source(game, "", at)?.Has(n + "_def.mdp") != true).ToList();
+        var arms = men.Select(m => m.Weapon).Distinct().ToList(); return (b, Missing(st, arms).Count == 0 ? [] : Fill(st.Copy(), game, arms, []));
+    }
+
+    static (int from, int to)[] Of(int number) => number == WithShield ? Shield : Arms.Item(number) switch { 3 => Revolver, 4 or 5 => Small, 9 or 10 => Pump, 12 or 13 => Long, 14 => Rocket, 18 => Launcher, _ => [] };
     /// <summary>The European Portable Ops Plus numbers its motions differently and has some fewer.</summary>
     const int European = 409;
     static IEnumerable<int> Slots(int number, int count) => Of(number).SelectMany(r => Enumerable.Range(r.from, r.to - r.from + 1)).Select(i => count != European ? i : i < 412 ? i - 36 : i >= 434 ? i - 58 : -1).Where(i => i >= 0 && i < count);
