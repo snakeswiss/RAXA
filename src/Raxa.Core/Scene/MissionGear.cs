@@ -89,6 +89,28 @@ public static partial class Mission
 
     static List<Tok> Made(MapDoc d, ThingObj t, Gear p) => Gcl.Parse(p.Text.Replace("{0}", (t.No / 10 * 16 + t.No % 10).ToString(CultureInfo.InvariantCulture)).Replace("{1}", t.Seat.ToString("x6")).Replace("{2}", (d.Base?.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0).ToString("x6")));
 
+    /// <summary>Breakable things of this versus stage work for every player.</summary>
+    public static bool CanBarrel(Stage st) { var l = st.Files.Where(f => f.Key.Contains(".rlc")).ToList(); return l.Count > 0 && l.TrueForAll(f => ModuleLink.CanBreak(f.Value)); }
+    /// <summary>The map has breakable things of its own: placed barrels or own commands.</summary>
+    public static bool Breaks(MapDoc d) => d.All<ThingObj>().Any(t => t.Kind == ThingKind.Barrel) || d.Fx.Commands.Contains(CrateClass.ToString("x6"), StringComparison.OrdinalIgnoreCase);
+    /// <summary>Links the module of every region for them.</summary>
+    internal static void LinkBarrels(Stage st) { foreach (var (n, b) in st.Files.Where(f => f.Key.Contains(".rlc")).ToList()) if (ModuleLink.Breakable(b) is { } x && !ReferenceEquals(x, b)) st.Put(n, x); }
+    static bool IsOurs(Tok t) => Makes(t, c => c == CrateClass) && t.Args.Count > 1 && t.Args[1].Kind == 0xD && t.Args[1].Hash == BarrelWord;
+
+    public static ThingObj AddBarrel(MapDoc d, V3 at) => AddGear(d, Barrel(), at, new(0, 0, 1));
+
+    /// <summary>Barrels of a versus map.</summary>
+    static void ReadBarrels(MapDoc d, Gcx g, Geom geom)
+    {
+        int no = 0; foreach (var t in g.Blocks().SelectMany(b => b).Where(IsOurs)) if (t.Opt('e')?.Args.FirstOrDefault(x => x.Kind == 6).Hash is { } seat && geom.Places.Find(p => p.Name == seat) is { } p) { var o = new ThingObj { Kind = ThingKind.Barrel, Word = BarrelWord, No = ++no, Seat = seat, Free = true, Name = Title(ThingKind.Barrel) + " " + no }; SeatThing(o, p, null); d.Load(o); }
+        if (no > 0) foreach (var p in d.Items.OfType<PlaceObj>()) if (p.P.Name >> 12 == NewPlace >> 12) p.Hidden = true;
+    }
+
+    static void WriteBarrels(MapDoc d, Gcx g)
+    {
+        foreach (var b in g.Blocks().ToList()) b.RemoveAll(IsOurs); var l = d.All<ThingObj>().Where(t => t.Kind == ThingKind.Barrel).OrderBy(t => t.No).SelectMany(t => Made(d, t, Barrel()).Where(x => x.Kind != 0)).ToList(); if (l.Count > 0) Effects.AfterPlayers(g, l);
+    }
+
     static bool Makes(Tok t, Func<uint, bool> of) => t.Kind == 0x60 && t.Cmd == GclRun.Chara && t.Args.Count > 0 && t.Args[0].Kind == 6 && of(t.Args[0].Hash);
 
     /// <summary>Exactly the cameras, mines and dogs of the list: the script's own ones go, ours are made where the soldiers are.</summary>

@@ -152,6 +152,7 @@ public static class StageIo
             var gs = list.ConvertAll(l => (l.name, l.s.G)); if (d.Fx.WeatherNew || foreign && d.Fx.Weather != null) Effects.SetWeather(st, d, d.Fx.Weather, gs); if (d.Fx.HazeNew || foreign) foreach (var (_, x) in gs) Effects.SetHaze(x, d.Fx.Haze); if (d.Fx.BreathNew || foreign && d.Fx.Breath != null) Effects.SetBreath(st, d.Fx.Breath, gs);
             if (d.Fx.MapNew && d.Fx.Map != null && MiniMap.Keys(st).Count > 0) { var keys = MiniMap.Keys(st); var plan = d.Fx.Map; if (plan.Storeys.Exists(x => !keys.Contains(x.Key))) { var l = plan.Storeys.Where(x => keys.Contains(x.Key)).ToList(); if (l.Count == 0) l = [new(keys[0], -100000)]; plan = plan with { Storeys = l }; } var mm = MiniMap.Make(d, plan, new Finder(d).Reach); mm.Put(st, gs.Select(x => x.G)); notes.Add(Tr.T("mini map: {0} x {1}, {2} storeys", mm.W, mm.H, mm.Storeys.Count)); }
             if (d.Fx.Commands.Trim().Length > 0) foreach (var (_, x) in gs) Effects.AddText(x, d.Fx.Commands);
+            if (d.Mission == null && Mission.Breaks(d) && gs.Count > 0 && !Mission.IsSolo(gs[0].G)) Mission.LinkBarrels(st);
             if (!foreign && Memory.GameOf(st) is var disc and > 0 && list.Exists(l => l.s.Names(Mission.BarrelModel))) Arsenal.Barrels(st, disc);
             // models that no script names any more
             foreach (var f in st.All().Where(f => f.name.EndsWith(".mdp") && placed.Contains(Hash.Str24(f.name[..^4]))).ToList())
