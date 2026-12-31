@@ -143,4 +143,12 @@ public static partial class Mission
         if (m.Seconds > 0) { var n = m.Seconds.ToString(CultureInfo.InvariantCulture); s = Fixed.Replace(s, x => int.Parse(x.Groups[3].Value, CultureInfo.InvariantCulture) == 60 * int.Parse(x.Groups[1].Value, CultureInfo.InvariantCulture) ? $"%1 = {n}{x.Groups[2].Value}%2 = {60 * m.Seconds}" : x.Value); s = Passed.Replace(s, x => x.Groups[1].Value + n + x.Groups[2].Value + (60 * m.Seconds).ToString(CultureInfo.InvariantCulture)); }
         if (s != o) Gcl.Apply(g, s);
     }
+
+    static readonly Regex WayProc = new(@"^\s*return \(\{\s*proc_\d+ \$game_018_int \$1\s*\}\)\s*$");
+    /// <summary>For a test: the Infinity stages open only the goals that lead to the next place of a running series; without one the first goal is opened.</summary>
+    public static bool OpenGoal(Gcx g)
+    {
+        foreach (var b in g.Body) if (g.ProcOf(b) > 0 && b.Args.Count(t => t.Kind != 0) == 1 && WayProc.IsMatch(Gcl.Write(b.Args.Where(x => x.Kind != 0)))) { b.Args.Clear(); b.Args.AddRange(Gcl.Parse("if ($1 == 1) {\n    return ($game_018_int + 2)\n}\nreturn 0").Where(x => x.Kind != 0)); b.Args.Add(Tok.End); return true; }
+        return false;
+    }
 }
