@@ -34,7 +34,7 @@ sealed partial class App
             var arms = Arsenal.Allowed(game, u); bool on = _tool == Tool.Soldier && _unit == u; var f = cast?.Of(new GuardObj { Unit = u }); if (!Cell("u" + u, Troops.Name(game, u), L("Click him, then click where he stands: or drag him into the view."), f, on, m.Kits.Count > 0 && (f != null || d.Base?.Has(Troops.Model(game, u) + "_def.mdp") == true), 20, true)) continue;
             _unit = u; if (!arms.Contains(_arm)) _arm = arms[0]; Go(Step.Spawns); UseTool(Tool.Soldier);
         }
-        foreach (var kind in new[] { ThingKind.Camera, ThingKind.GunCamera, ThingKind.Claymore, ThingKind.Mine, ThingKind.Dog })
+        foreach (var kind in new[] { ThingKind.Camera, ThingKind.GunCamera, ThingKind.Claymore, ThingKind.Mine, ThingKind.Dog, ThingKind.Barrel })
         {
             var g = m.Gears.Find(x => x.Kind == kind); int n = d.All<ThingObj>().Count(t => t.Kind == kind), most = Mission.Most(kind); if (!Cell("g" + kind, ThingTitle(kind), L("{0} of {1}", n, most), cast?.Of(new ThingObj { Kind = kind, Word = g?.Word ?? 0 }), _tool == Tool.Gear && _gear?.Kind == kind, g != null && n < most, kind is ThingKind.Camera or ThingKind.GunCamera ? 0 : 35, true, 0x2C2F36)) continue;
             _gear = g; Go(Step.Spawns); UseTool(Tool.Gear);

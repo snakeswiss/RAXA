@@ -24,7 +24,7 @@ public static class Arsenal
     /// <summary>Every stage that bodies or motions are taken from.</summary>
     public static IEnumerable<string> Stages(int game) => (game == 1 ? First : Plus).Concat((game == 1 ? FirstBodies : PlusBodies).Values).Distinct();
     /// <summary>Only the bodies and motions of a stage: what the program keeps in memory.</summary>
-    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.StartsWith("researcher.mt") || f.name.Contains("_def") || f.name.Contains("_lod")));
+    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.StartsWith("researcher.mt") || f.name.Contains("_def") || f.name.Contains("_lod") || f.name.StartsWith(Mission.BarrelName)));
     /// <summary>Units to choose from: one for each body.</summary>
     public static IEnumerable<int> Units(int game) => Enumerable.Range(0, 32).Where(u => Troops.Model(game, u).Length > 0).GroupBy(u => Troops.Model(game, u)).Select(g => g.First()).Where(u => (game == 1 ? FirstBodies : PlusBodies).ContainsKey(Troops.Model(game, u)));
 
@@ -52,6 +52,12 @@ public static class Arsenal
             notes.Add(Tr.T("Body {0} added, {1} bytes", n, size));
         }
         return Strange(st, game, units);
+    }
+
+    /// <summary>Model of the explosive barrel for a stage that has none.</summary>
+    public static void Barrels(Stage st, int game)
+    {
+        if (st.Has(Mission.BarrelName + ".mdp") || Source?.Invoke(game, "", game == 1 ? "st01" : "trneko0100") is not { } from) return; foreach (var e in new[] { ".mdp", ".mdpb", ".txp" }) if (from.Get(Mission.BarrelName + e) is { } b) st.Put(Mission.BarrelName + e, b);
     }
 
     /// <summary>Bodies that nobody on the list wears leave the stage: each one takes about 300 KB.</summary>

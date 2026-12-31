@@ -26,11 +26,12 @@ sealed partial class App
     };
     public static string ListTitle(string l) => l switch { "DM" => L("Deathmatch"), "TDM1_A" => L("Team: first spawn, RED"), "TDM1_B" => L("Team: first spawn, BLUE"), "TDMR_A" => L("Team: respawn, RED"), "TDMR_B" => L("Team: respawn, BLUE"), "TCM1_A" => L("Team Capture: first spawn, RED"), "TCM1_B" => L("Team Capture: first spawn, BLUE"), "TCMR_A" => L("Team Capture: respawn, RED"), "TCMR_B" => L("Team Capture: respawn, BLUE"), "CM_GOAL" => L("Capture goal"), "TARGET" => L("Shooting range target"), "KEROTAN" => L("Kerotan"), "GOAL_A" => L("Team goal, red mark"), "GOAL_B" => L("Team goal, blue mark"), "CAMERA" => L("Camera of the lobby"), _ => l };
     public static string PlaceTitle(PlaceObj p) => PlaceNames.Find(p.P.Name, out int l, out int k) ? PlaceNames.Lists[l].count == 1 ? ListTitle(PlaceNames.Lists[l].list) : $"{ListTitle(PlaceNames.Lists[l].list)} {k}" : p.Name;
-    public static string ZoneTitle(string key) => key switch { "zone.crawl" => "Crawl space (first person)", "zone.indoor" => "Indoor (no dust)", "zone.fence" => "Fence to hold on to", "zone.hang" => "Hang edge", "zone.hang2" => "Hang edge 2", "zone.kill" => "Kill zone 1", "zone.kill2" => "Kill zone 2", "zone.kill3" => "Kill zone 3", "zone.kill4" => "Kill zone 4", "zone.water" => "Water", _ => key };
-    static readonly string[] _zoneTexts = [L("Crawl space (first person)"), L("Indoor (no dust)"), L("Fence to hold on to"), L("Hang edge"), L("Hang edge 2"), L("Kill zone 1"), L("Kill zone 2"), L("Kill zone 3"), L("Kill zone 4"), L("Water"), L("Railing"), L("Ledge")];
+    public static string ZoneTitle(string key) => key switch { "zone.crawl" => "Crawl space (first person)", "zone.indoor" => "Indoor (no dust)", "zone.fence" => "Fence to hold on to", "zone.hang" => "Hang edge", "zone.hang2" => "Hang edge 2", "zone.kill" => "Deadly fall", "zone.water" => "Water", _ => key };
+    static readonly string[] _zoneTexts = [L("Crawl space (first person)"), L("Indoor (no dust)"), L("Fence to hold on to"), L("Hang edge"), L("Hang edge 2"), L("Deadly fall"), L("Water"), L("Railing"), L("Ledge")];
     void WaterPanel()
     {
         W.Head(L("Water")); W.Hint(L("A surface with a level. Whoever falls in makes the splash and the rings that the game has in HARBOR.")); if (W.Btn(L("Add water"), true, -1)) AddWater(false); if (W.Btn(L("A sea under the whole map"), false, -1)) AddWater(true);
+        W.Head(L("Deadly fall")); W.Hint(L("Whoever falls into this box dies at once, as in RAVINE. Place, size and height are free.")); if (W.Btn(L("Add a deadly box"), false, -1)) AddDeadly(false); if (W.Btn(L("Under the whole map"), false, -1, L("Deadly for everybody who falls off the map"))) AddDeadly(true); if (Chosen.FirstOrDefault() is not ZoneObj) RavineBase("p");
     }
 
     /// <summary>Water where the view looks, or round the whole map. The picture is the chosen one, else the water of HARBOR from the user's disc.</summary>
@@ -44,6 +45,25 @@ sealed partial class App
         }); Sel.Set(id);
     }
 
+    void AddDeadly(bool all)
+    {
+        var d = Doc!; var b = Core.Box.Empty; foreach (var c in d.All<ColObj>()) b.Add(c.Bounds()); if (b.IsEmpty) b = d.Bounds(); var f = V3.From(Cam.Focus); int id = 0; int n = d.All<ZoneObj>().Count(Water.IsDeadly) + 1;
+        Edit(L("Deadly fall"), () => id = d.Add(new ZoneObj { Name = L("Deadly fall") + " " + n, Z = all ? new ColZone { Id = Water.KillId, Center = new(b.Center.X, b.Lo.Y - 6000, b.Center.Z), Half = new(b.Size.X / 2 + 10000, 2000, b.Size.Z / 2 + 10000) } : new ColZone { Id = Water.KillId, Center = new(Math.Round(f.X / 250) * 250, Math.Max(f.Y, b.Lo.Y) - 500, Math.Round(f.Z / 250) * 250), Half = new(3000, 1000, 3000) } }).Id); Sel.Set(id);
+    }
+
+    StageScript? _killSc; Stage? _killOf;
+    /// <summary>Only the program of RAVINE lets somebody die by a fall: one click takes it as the base.</summary>
+    void RavineBase(string id)
+    {
+        var d = Doc!; if (d.Base == null || !d.All<ZoneObj>().Any(Water.IsDeadly)) return; if (_killOf != d.Base) { _killOf = d.Base; _killSc = null; foreach (var n in d.Base.Scripts) try { _killSc = new StageScript(d.Base.Files[n]); break; } catch (Exception e) when (Known(e)) { } }
+        if (_killSc == null || Water.CanKill(_killSc)) return; int game = GameOf(d.Base); string name = game == 2 ? "n13kai" : "n13"; W.Para(L("The base stage of this map has no deadly falls."), 0, Theme.Warm); if (d.Mission == null && Discs(game).Count > 0) { if (W.Btn(L("Take RAVINE ({0}) as the base", name) + "##" + id, true, -1, L("Script, sounds and program come from RAVINE then. Your map stays as it is."))) SetBase(() => FromDiscs(game, name)); } else W.Hint(L("Only versus maps on {0} have them.", name));
+    }
+
+    void DeadlyInspector(ZoneObj z, string key)
+    {
+        double top = z.Z.Center.Y + z.Z.Half.Y; if (W.Metres(L("Deadly below"), ref top)) Edit(L("Deadly below"), () => Water.SetLevel(Doc!.Own<ZoneObj>(z.Id)!, top), key + "db"); RavineBase("d");
+    }
+
     Picture? SeaPicture()
     {
         foreach (var i in Discs(0).OrderByDescending(i => i.Game)) try { using var disc = new Core.Formats.Disc(i.Path); if (disc.Open(i.Game == 2 ? "n14kai" : "n14") is not { } st) continue; var m = StageIo.Load(st, []); if (m.All<MeshObj>().FirstOrDefault(o => o.Model?.Contains("_sea_") == true) is { } o && o.Mesh.Count > 0 && m.Textures.TryGetValue(o.Mesh.Tex.Take(o.Mesh.Count).GroupBy(x => x).MaxBy(g => g.Count())!.Key, out var t)) return t.Pic; } catch (Exception e) when (Known(e)) { }
@@ -53,6 +73,8 @@ sealed partial class App
     void WaterInspector(ZoneObj z, string key)
     {
         double y = Water.Level(z); if (W.Metres(L("Water level"), ref y)) Edit(L("Water level"), () => Water.SetLevel(Doc!.Own<ZoneObj>(z.Id)!, y), key + "wl");
+        var kill = Water.Deadly(Doc!, z); bool dead = kill != null; if (W.Check(L("Who sinks in it dies"), ref dead)) Edit(L("Water"), () => Water.SetDeadly(Doc!, z, dead ? 1000 : -1));
+        if (kill != null) { double deep = Water.Level(z) - (kill.Z.Center.Y + kill.Z.Half.Y); if (W.Metres(L("Dies from this depth"), ref deep, 0, 1e5)) Edit(L("Dies from this depth"), () => Water.SetDeadly(Doc!, z, Math.Max(0, deep)), key + "dd"); RavineBase("w"); }
         if (Water.Surface(Doc!, z) is { } m) { if (W.Btn(L("Show the surface"), false, -1)) Sel.Set(m.Id); }
     }
 
@@ -100,7 +122,7 @@ sealed partial class App
             if (i.Yaw is { } y && i is not (MeshObj or LadderObj)) { double a = Math.Round(y, 1); if (W.Num(L("Direction"), ref a, 0, 360, .5f, "%.0f °")) Edit(L("Turn"), () => Change(one, x => x.Yaw = a), key + "y"); }
             switch (i)
             {
-                case MeshObj m: MeshInspector(m, key); break; case ZoneObj z: { var h = z.Z.Half * 2; if (W.Vec(L("Size in metres"), ref h)) Edit(L("Scale"), () => { var x = Doc!.Own<ZoneObj>(one)!; x.Z.Half = new V3(Math.Abs(h.X), Math.Abs(h.Y), Math.Abs(h.Z)) / 2; x.Changed(); }, key + "s"); int t = Array.FindIndex(ZoneKind.Known, q => q.id == (z.Z.Id & 0xFFFFFF)); if (W.Combo(L("Kind"), ref t, ZoneKind.Known.Select(q => L(ZoneTitle(q.key))).ToList())) Edit(L("Kind"), () => { var x = Doc!.Own<ZoneObj>(one)!; x.Z.Id = ZoneKind.Known[t].id; x.Changed(); }); if (t < 0) W.Hint(L("Unknown zone {0}: the script of the stage uses it.", (z.Z.Id & 0xFFFFFF).ToString("x6"))); else W.Hint(ZoneHelp(ZoneKind.Known[t].key)); if (Water.Is(z)) WaterInspector(z, key); break; }
+                case MeshObj m: MeshInspector(m, key); break; case ZoneObj z: { var h = z.Z.Half * 2; if (W.Vec(L("Size in metres"), ref h)) Edit(L("Scale"), () => { var x = Doc!.Own<ZoneObj>(one)!; x.Z.Half = new V3(Math.Abs(h.X), Math.Abs(h.Y), Math.Abs(h.Z)) / 2; x.Changed(); }, key + "s"); int t = Array.FindIndex(ZoneKind.Known, q => q.id == (z.Z.Id & 0xFFFFFF)); if (W.Combo(L("Kind"), ref t, ZoneKind.Known.Select(q => L(ZoneTitle(q.key))).ToList())) Edit(L("Kind"), () => { var x = Doc!.Own<ZoneObj>(one)!; x.Z.Id = ZoneKind.Known[t].id; x.Changed(); }); if (t < 0) W.Hint(L("Unknown zone {0}: the script of the stage uses it.", (z.Z.Id & 0xFFFFFF).ToString("x6"))); else W.Hint(ZoneHelp(ZoneKind.Known[t].key)); if (Water.Is(z)) WaterInspector(z, key); if (Water.IsDeadly(z)) DeadlyInspector(z, key); break; }
                 case CatchObj c: { int t = c.Kind == CatchKind.Railing ? 0 : 1; if (W.Combo(L("Kind"), ref t, [L("Railing"), L("Ledge")])) Edit(L("Kind"), () => { var x = Doc!.Own<CatchObj>(one)!; x.Kind = t == 0 ? CatchKind.Railing : CatchKind.Ledge; x.Steps = t == 0 ? 3 : 2; x.Fresh(); }); W.Info(L("Length"), $"{c.Length / 1000:0.00} m"); if (W.Btn(L("Turn to the other side"), false, -1)) Edit(L("Turn to the other side"), () => { var x = Doc!.Own<CatchObj>(one)!; (x.A, x.B) = (x.B, x.A); x.Fresh(); }); W.Hint(L("The arrow shows the way out, over the drop. The line lies at the height of the floor.")); break; }
                 case LadderObj d: { double h = d.Height; if (W.Metres(L("Height"), ref h, 3000, 16000, .05f)) Edit(L("Height"), () => { var x = Doc!.Own<LadderObj>(one)!; x.Height = (int)Math.Round(h / 500) * 500; x.Fresh(); }, key + "h"); int t = d.Turn16 / 16384; if (W.Combo(L("The climber looks"), ref t, ["+Z", "+X", "-Z", "-X"])) Edit(L("Turn"), () => { var x = Doc!.Own<LadderObj>(one)!; x.Turn16 = t * 16384; x.Fresh(); }); bool on = d.OnMap; if (W.Check(L("Show on the mini map"), ref on)) Edit(L("Ladder"), () => { var x = Doc!.Own<LadderObj>(one)!; x.OnMap = on; x.Fresh(); }); W.Hint(L("The two boxes at foot and top that the script watches are made with it. The rungs you see are in the model, not here.")); break; }
                 case CornerObj: W.Hint(L("Here a pressed player can look and shoot round the end of the wall.")); break; case PlaceObj q: PlaceInspector(q); break; case GuardObj g2: GuardInspector(g2, key); break; case RouteObj r2: RouteInspector(r2, key); break; case ThingObj t2: ThingInspector(t2); break; case LightObj g: LampInspector(g, key); break; case ColObj c: { W.Info(L("Faces"), c.Faces.Count.ToString()); if (c.From > 0) W.Hint(L("Made from the model with the same name. It follows when the model changes.")); break; }
@@ -226,7 +248,7 @@ sealed partial class App
     // ---------------------------------------------------------------- 5 zones
     void ZonesPanel()
     {
-        WaterPanel(); W.Head(L("New zone")); W.Combo(L("Kind") + "##newzone", ref ZoneType, ZoneKind.Known.Select(q => L(ZoneTitle(q.key))).ToList()); W.Hint(ZoneHelp(ZoneKind.Known[ZoneType].key)); if (W.Btn(L("Place the zone"), true, -1)) UseTool(Tool.Zone); if (ZoneKind.Known[ZoneType].key == "zone.kill" || ZoneKind.Known[ZoneType].key.StartsWith("zone.kill")) if (W.Btn(L("Under the whole map"), false, -1, L("A kill zone below everything, for players who fall off"))) { int z = 0; var b = Doc!.Bounds(); Edit(L("Zone"), () => z = Doc.Add(new ZoneObj { Name = L("Under the map"), Z = new ColZone { Id = ZoneKind.Known[ZoneType].id, Center = new(b.Center.X, b.Lo.Y - 6000, b.Center.Z), Half = new(b.Size.X / 2 + 10000, 2000, b.Size.Z / 2 + 10000) } }).Id); Sel.Set(z); }
+        WaterPanel(); W.Head(L("New zone")); W.Combo(L("Kind") + "##newzone", ref ZoneType, ZoneKind.Known.Select(q => L(ZoneTitle(q.key))).ToList()); W.Hint(ZoneHelp(ZoneKind.Known[ZoneType].key)); if (W.Btn(L("Place the zone"), true, -1)) UseTool(Tool.Zone);
     }
 
     // ---------------------------------------------------------------- 6 spawns

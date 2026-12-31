@@ -80,7 +80,7 @@ public sealed class Cast
 
     public Figure? Of(ThingObj t) => t.Kind switch
     {
-        ThingKind.Start => Player, ThingKind.Dog => Man("grd_def", 0, "grd", 0), ThingKind.GunCamera => Thing(Hash.Str24("gun_camera")), ThingKind.Camera => Thing(Hash.Str24("sv_camera")), ThingKind.Claymore => Thing(Hash.Str24("mon50")),
+        ThingKind.Start => Player, ThingKind.Dog => Man("grd_def", 0, "grd", 0), ThingKind.GunCamera => Thing(Hash.Str24("gun_camera")), ThingKind.Camera => Thing(Hash.Str24("sv_camera")), ThingKind.Claymore => Thing(Hash.Str24("mon50")), ThingKind.Barrel => Thing(Mission.BarrelModel),
         ThingKind.Boss => t.Info switch { "Python" => Man("pyt_def", 0, "python", 0), "Null" => Man("nul_def", 0, "null", 0), "Gene" => Man("nen_def", 0, "gene", 0), "Cunningham" => Man("cun_def", 0, "cun", 0, "fph"), "Metal Gear" => Man("metalgear_MPO", 0, "metalgear", 0), _ => null },
         ThingKind.Goal or ThingKind.Mine or ThingKind.Marker or ThingKind.Solid => null, _ => t.Word != 0 ? Thing(t.Word) : null,
     };

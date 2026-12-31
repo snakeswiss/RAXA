@@ -41,7 +41,7 @@ public sealed class GuardObj : Item
     public override Box Bounds() => new(At - new V3(300, 0, 300), At + new V3(300, 1800, 300));
 }
 
-public enum ThingKind { Start, Truck, Door, Crate, Pickup, Actor, Solid, Marker, Other, Goal, Mine, Claymore, Camera, GunCamera, Dog, Boss }
+public enum ThingKind { Start, Truck, Door, Crate, Pickup, Actor, Solid, Marker, Other, Goal, Mine, Claymore, Camera, GunCamera, Dog, Boss, Barrel }
 
 /// <summary>Something the script makes at a place: truck, door, item ...</summary>
 public sealed class ThingObj : Item
@@ -137,13 +137,13 @@ public static partial class Mission
         var keys = Keys(run); var made = new Dictionary<string, ThingObj>(); var count = new Dictionary<ThingKind, int>();
         void Seated(Ran a, ThingKind kind, string key)
         {
-            uint seat = SeatOf(kind, a); if (seat == 0) return; bool ride = Rides(kind); var p = places.GetValueOrDefault(seat); var r = routes.GetValueOrDefault(seat); if (ride ? r == null || r.Stops.Count == 0 : p == null) return; if (IsGear(kind) && !d.Mission!.Gears.Exists(x => x.Kind == kind)) d.Mission.Gears.Add(Proto(kind, a, seat));
+            uint seat = SeatOf(kind, a); if (seat == 0) return; bool ride = Rides(kind); var p = places.GetValueOrDefault(seat); var r = routes.GetValueOrDefault(seat); if (ride ? r == null || r.Stops.Count == 0 : p == null) return; if (IsGear(kind) && !d.Mission!.Gears.Exists(x => x.Kind == kind)) d.Mission.Gears.Add(kind == ThingKind.Barrel ? Barrel() : Proto(kind, a, seat));
             if (made.TryGetValue($"{kind} {seat:x}", out var old)) { old.Runs.Add(key); return; } int no = a.Args.Count > 1 ? a.Args[1].Number : 0; no = no / 16 * 10 + no % 16; if (no == 0) no = count.GetValueOrDefault(kind) + 1; count[kind] = Math.Max(count.GetValueOrDefault(kind), no); var t = new ThingObj { Kind = kind, Word = a.Args[1].Name, Seat = seat, OnRoute = ride, No = no, Runs = [key], Free = true, Turns = ride || kind == ThingKind.Claymore, Left = Sweep(a).left, Right = Sweep(a).right, Name = Tr.T(kind.ToString()) + " " + no }; SeatThing(t, p, r); made[$"{kind} {seat:x}"] = t; d.Load(t);
         }
         for (int i = 0; i < run.All.Count; i++)
         {
             var a = run.All[i]; if (a.Cmd != GclRun.Chara && a.Class != StartClass) continue; uint model = (a.Opt('m') ?? a.Opt('E') ?? a.Opt('c') ?? a.Opt('k'))?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0;
-            ThingKind? kind = a.Class switch { StartClass => ThingKind.Start, ActorClass => Names.Of(model)?.Contains("truck") == true ? ThingKind.Truck : ThingKind.Actor, SolidClass => ThingKind.Solid, DoorClass => ThingKind.Door, CrateClass => ThingKind.Crate, PickupClass => ThingKind.Pickup, _ => SeatedKind(a.Class) }; if (kind == null) continue;
+            ThingKind? kind = a.Class switch { StartClass => ThingKind.Start, ActorClass => Names.Of(model)?.Contains("truck") == true ? ThingKind.Truck : ThingKind.Actor, SolidClass => ThingKind.Solid, DoorClass => ThingKind.Door, CrateClass => model == BarrelModel ? ThingKind.Barrel : ThingKind.Crate, PickupClass => ThingKind.Pickup, _ => SeatedKind(a.Class) }; if (kind == null) continue;
             if (kind is ThingKind.Goal || IsGear(kind.Value)) { Seated(a, kind.Value, keys[i]); continue; }
             var pv = a.Opt('p') ?? a.Opt('P'); var pos = At(pv, places); bool free = pos != null && pv!.Take(3).All(v => v.Src != null && v.Factor != 0); uint seat = 0; foreach (char c in "esT") if (seat == 0) seat = a.Opt(c)?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0; if (kind == ThingKind.Start && (pos == null || pv![0].Kind == Val.Kinds.Place)) continue;
             if (pos == null && places.TryGetValue(seat, out var pl)) pos = pl.Pos; if (pos is not { } at || at == V3.Zero && !free) continue;
@@ -298,7 +298,7 @@ public static class SoloMake
         var hold = Solid.Of(d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces), Surface.Holds); var away = good.Where(p => Vector3.Distance(p, start) > 8000).DefaultIfEmpty(good[^1]).ToList(); var spots = Spread(away, 60, away[away.Count / 2]); int s = 0;
         foreach (var g in m.Gears)
         {
-            stop.ThrowIfCancellationRequested(); int n = g.Kind switch { ThingKind.Dog => 2, ThingKind.Camera => 2, ThingKind.GunCamera => 6, ThingKind.Claymore => 8, _ => 4 };
+            stop.ThrowIfCancellationRequested(); int n = g.Kind switch { ThingKind.Dog => 2, ThingKind.Camera => 2, ThingKind.GunCamera => 6, ThingKind.Claymore => 8, ThingKind.Barrel => 0, _ => 4 };
             for (int i = 0; i < n && s < spots.Count; s++)
             {
                 var p = spots[s]; if (g.Kind is ThingKind.Camera or ThingKind.GunCamera) { if (OnWall(hold, p) is not { } w) continue; Mission.AddGear(d, g, V3.From(w.at), V3.From(w.look)); } else Mission.AddGear(d, g, V3.From(p) + new V3(0, g.OnRoute ? 0 : 50, 0), Item.Way(Item.Wrap(Math.Atan2(start.X - p.X, start.Z - p.Z) * 180 / Math.PI))); i++;

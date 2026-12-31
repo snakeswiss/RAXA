@@ -16,7 +16,7 @@ sealed partial class App
     public static bool Solo;
     int _soldiers = 6;
 
-    public static string ThingTitle(ThingKind k) => k switch { ThingKind.Start => L("Player start"), ThingKind.Truck => L("Delivery truck"), ThingKind.Door => L("Door"), ThingKind.Crate => L("Breakable thing"), ThingKind.Pickup => L("Item"), ThingKind.Actor => L("Model"), ThingKind.Solid => L("Solid part"), ThingKind.Marker => L("Marker"), ThingKind.Goal => L("Goal"), ThingKind.Mine => L("Mine"), ThingKind.Claymore => L("Claymore"), ThingKind.Camera => L("Camera"), ThingKind.GunCamera => L("Gun camera"), ThingKind.Dog => L("Dog"), ThingKind.Boss => L("Boss"), _ => L("Thing") };
+    public static string ThingTitle(ThingKind k) => k switch { ThingKind.Start => L("Player start"), ThingKind.Truck => L("Delivery truck"), ThingKind.Door => L("Door"), ThingKind.Crate => L("Breakable thing"), ThingKind.Pickup => L("Item"), ThingKind.Actor => L("Model"), ThingKind.Solid => L("Solid part"), ThingKind.Marker => L("Marker"), ThingKind.Goal => L("Goal"), ThingKind.Mine => L("Mine"), ThingKind.Claymore => L("Claymore"), ThingKind.Camera => L("Camera"), ThingKind.GunCamera => L("Gun camera"), ThingKind.Dog => L("Dog"), ThingKind.Boss => L("Boss"), ThingKind.Barrel => L("Explosive barrel"), _ => L("Thing") };
     static string KindTitle(int k) => k switch { 0 => L("Reach the goal"), 1 => L("Rescue the prisoner"), 3 => L("All soldiers out"), 4 => L("Alert from the start"), 5 => L("Hold out until the time is up"), 6 => L("Reach the goal in time"), 7 => L("No soldiers: gun cameras, claymores and a clock"), 8 => L("Not be seen"), 9 => L("All soldiers in stealth"), 10 => L("Boss: the men with the masks"), _ => L("As the game's own list says") };
     Gear? _gear;
 
@@ -42,7 +42,7 @@ sealed partial class App
             if (W.Btn(L("Choose somebody and place him"), true, -1, L("The row below the view has everybody and everything for a mission."), true)) { _lowTab = 3; _low3 = true; }
             W.Int(L("How many"), ref _soldiers, 1, MaxSoldiers); if (W.Btn(L("Suggest start, soldiers and routes"), false, -1, L("Spreads everything over the ground that can be walked on"))) SuggestMission();
         }
-        if (m.Gears.Count > 0) { W.Head(L("Cameras, mines, dogs")); foreach (var g in m.Gears) { int n = d.All<ThingObj>().Count(t => t.Kind == g.Kind), most = Mission.Most(g.Kind); if (W.Btn($"{ThingTitle(g.Kind)}  {n} / {most}##g{g.Kind}", false, -1, g.Kind is ThingKind.Camera or ThingKind.GunCamera ? L("Click on a wall, about 2.5 m up") : L("Click where it goes"), n < most, _tool == Tool.Gear && _gear == g)) { _gear = g; UseTool(Tool.Gear); } } }
+        if (m.Gears.Count > 0) { W.Head(L("Cameras, mines, dogs, barrels")); foreach (var g in m.Gears) { int n = d.All<ThingObj>().Count(t => t.Kind == g.Kind), most = Mission.Most(g.Kind); if (W.Btn($"{ThingTitle(g.Kind)}  {n} / {most}##g{g.Kind}", false, -1, g.Kind is ThingKind.Camera or ThingKind.GunCamera ? L("Click on a wall, about 2.5 m up") : L("Click where it goes"), n < most, _tool == Tool.Gear && _gear == g)) { _gear = g; UseTool(Tool.Gear); } } }
         if (m.Kits.Count == 0) W.Hint(L("This stage brings no soldiers. Choose a base stage with soldiers to use them."));
         if (m.Cases.Count > 0)
         {

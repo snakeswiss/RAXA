@@ -31,7 +31,7 @@ public static class ZoneKind
     public static readonly (string key, uint id, V3 half)[] Known =
     [
         ("zone.crawl", 0x7AFC08, new(1000, 250, 1000)), ("zone.indoor", 0x2826F3, new(4000, 2000, 4000)), ("zone.fence", 0xFEC3E9, new(1000, 1000, 500)), ("zone.hang", 0x8AABAE, new(1000, 1000, 500)),
-        ("zone.kill", 0x0B30A5, new(5000, 1000, 5000)), ("zone.kill2", 0x33D650, new(5000, 1000, 5000)), ("zone.kill3", 0x87E4F6, new(5000, 1000, 5000)), ("zone.kill4", 0x775738, new(5000, 1000, 5000)), ("zone.hang2", 0x6AF576, new(1000, 1000, 500)), ("zone.water", 0xA25D19, new(5000, 1000, 5000)),
+        ("zone.kill", 0x33D650, new(5000, 1000, 5000)), ("zone.hang2", 0x6AF576, new(1000, 1000, 500)), ("zone.water", 0xA25D19, new(5000, 1000, 5000)),
     ];
     public static string? Key(uint id) { foreach (var k in Known) if (k.id == (id & 0xFFFFFF)) return k.key; return null; }
 }

@@ -51,7 +51,7 @@ public static class Checks
         if (sc != null)
         {
             if (!sc.CanCatch && d.All<CatchObj>().Any()) Add(Grade.Error, Tr.T("The script of this stage has no railing routine: the railings and ledges cannot be saved. Use a stage of the n01kai kind as the base.")); if (!sc.CanLadder && lad.Count > 0) Add(Grade.Error, Tr.T("The script of this stage has no ladder routine."));
-            if (!Water.CanKill(sc)) foreach (var z in d.All<ZoneObj>().Where(z => ZoneKind.Key(z.Z.Id)?.StartsWith("zone.kill") == true && !sc.Names(z.Z.Id & 0xFFFFFF)).Take(1)) Add(Grade.Warning, Tr.T("{0}: nobody dies in it with this base stage. Take n13kai as the base for kill zones.", z.Name), z.Id, z.Position);
+            if (!Water.CanKill(sc) && d.All<ZoneObj>().FirstOrDefault(Water.IsDeadly) is { } deadly) Add(Grade.Warning, Tr.T("{0}: nobody dies in it with this base stage. Take RAVINE (n13kai) as the base.", deadly.Name), deadly.Id, deadly.Position);
         }
         stop.ThrowIfCancellationRequested();
         // sizes, from a trial build

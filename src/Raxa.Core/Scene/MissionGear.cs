@@ -17,8 +17,11 @@ public static partial class Mission
     /// <summary>Word of the places that the program makes.</summary>
     public const uint NewPlace = 0x52B000;
     public static readonly IReadOnlyDictionary<uint, string> Bosses = new Dictionary<uint, string> { [0xC4FCA1] = "Python", [0xF71D2D] = "Null", [0x32116E] = "Gene", [0x435F74] = "Cunningham", [0x6CF176] = "Metal Gear" };
+    /// <summary>Explosive barrel: its model, the word of ours and how it stands on its place, which is the middle of the barrel.</summary>
+    public const string BarrelName = "mo_st_obj_drumcan_01"; public static readonly uint BarrelModel = Hash.Str24(BarrelName); const uint BarrelWord = 0x52C000; public const double BarrelUp = 750;
+    internal static Gear Barrel() => new(ThingKind.Barrel, CrateClass, BarrelWord, false, $"chara h{CrateClass:x6} h{BarrelWord:x6}:{{0}} -E h{BarrelModel:x6} -e h{{1}} -B -500 -750 -500 500 750 500 -l h{{2}} -f 134217984 -c hae4b2f");
     /// <summary>Most of each kind that a stock stage has.</summary>
-    public static int Most(ThingKind k) => k switch { ThingKind.GunCamera => 16, ThingKind.Camera => 4, ThingKind.Claymore => 16, ThingKind.Mine => 6, ThingKind.Dog => 3, _ => 0 };
+    public static int Most(ThingKind k) => k switch { ThingKind.GunCamera => 16, ThingKind.Camera => 4, ThingKind.Claymore => 16, ThingKind.Mine => 6, ThingKind.Dog => 3, ThingKind.Barrel => 12, _ => 0 };
     public static bool IsGear(ThingKind k) => Most(k) > 0;
 
     static ThingKind? SeatedKind(uint c) => c switch { GoalClass => ThingKind.Goal, MineClass => ThingKind.Mine, ClaymoreClass => ThingKind.Claymore, CameraClass => ThingKind.Camera, GunCameraClass => ThingKind.GunCamera, DogClass => ThingKind.Dog, _ => Bosses.ContainsKey(c) ? ThingKind.Boss : null };
@@ -26,7 +29,7 @@ public static partial class Mission
     static uint SeatOf(ThingKind k, Ran a) => k switch
     {
         ThingKind.Goal => a.Opt('p') is { Count: > 2 } p && p[0].Kind == Val.Kinds.Place ? p[0].Name : 0,
-        ThingKind.Mine or ThingKind.Claymore => Word1(a.Opt('e')),
+        ThingKind.Mine or ThingKind.Claymore or ThingKind.Barrel => Word1(a.Opt('e')),
         ThingKind.Camera or ThingKind.GunCamera => Word1(a.Opt('R')),
         ThingKind.Dog => Word1(a.Opt('r')),
         _ => 0,
@@ -73,7 +76,7 @@ public static partial class Mission
         uint n = (g.OnRoute ? NewRoute : NewPlace) + 1; var names = g.OnRoute ? d.All<RouteObj>().Select(r => r.R.Name).ToHashSet() : d.All<PlaceObj>().Select(p => p.P.Name).ToHashSet(); while (names.Contains(n)) n++;
         var same = d.All<ThingObj>().Where(t => t.Kind == g.Kind).ToList(); int no = 1; while (same.Any(t => t.No == no)) no++; var t = new ThingObj { Kind = g.Kind, Word = g.Word, No = no, Seat = n, OnRoute = g.OnRoute, Free = true, Turns = g.OnRoute || g.Kind == ThingKind.Claymore, Left = g.Left, Right = g.Right, Name = Tr.T(g.Kind.ToString()) + " " + no };
         if (g.OnRoute) { ColStop S(int act, int move, int time) => new() { Pos = at, Look = at + look.Unit * 10000, Act = act, Move = move, Time = time, Turn = (short)Math.Round(Math.Atan2(look.X, look.Z) * 32768 / Math.PI) }; var r = new ColRoute { Name = n, Stops = g.Kind == ThingKind.Dog ? [S(0, 0, 0), S(1, 1, 300)] : [S(0, 0, 0)] }; d.Add(new RouteObj { R = r, Name = t.Name, Hidden = true }); SeatThing(t, null, r); }
-        else { var p = new ColPlace { Name = n, Pos = at, Yaw = g.Kind == ThingKind.Claymore ? (int)Math.Round(Item.Wrap(Math.Atan2(look.X, look.Z) * 180 / Math.PI) / 360 * 65536) & 0xFFFF : null }; d.Add(new PlaceObj { P = p, Name = t.Name, Hidden = true }); SeatThing(t, p, null); }
+        else { if (g.Kind == ThingKind.Barrel) at += new V3(0, BarrelUp, 0); var p = new ColPlace { Name = n, Pos = at, Yaw = g.Kind == ThingKind.Claymore ? (int)Math.Round(Item.Wrap(Math.Atan2(look.X, look.Z) * 180 / Math.PI) / 360 * 65536) & 0xFFFF : null }; d.Add(new PlaceObj { P = p, Name = t.Name, Hidden = true }); SeatThing(t, p, null); }
         return d.Add(t);
     }
 
@@ -89,10 +92,10 @@ public static partial class Mission
     static void WriteGear(Gcx g, MapDoc d, Tok home, List<string> notes)
     {
         if (d.Mission is not { Gears.Count: > 0 } m) return; int dogs = g.Blocks().SelectMany(b => b).Where(t => Makes(t, c => c == DogsClass)).Select(t => t.Opt('u')?.Args.FirstOrDefault(x => x.Kind == 8)).OfType<Tok>().Select(t => t.Raw[1] | t.Raw[2] << 8).FirstOrDefault();
-        foreach (var b in g.Blocks().ToList()) b.RemoveAll(t => Makes(t, c => SeatedKind(c) is { } k && IsGear(k))); int n = 0;
+        foreach (var b in g.Blocks().ToList()) b.RemoveAll(t => Makes(t, c => SeatedKind(c) is { } k && IsGear(k)) || Makes(t, c => c == CrateClass) && t.Args.Count > 1 && t.Args[1].Kind == 0xD && t.Args[1].Hash == BarrelWord); int n = 0;
         foreach (var t in d.All<ThingObj>().Where(t => IsGear(t.Kind)).OrderBy(t => t.Kind).ThenBy(t => t.No))
         {
-            if (m.Gears.Find(x => x.Kind == t.Kind) is not { } p) continue; var s = Gcl.Parse(p.Text.Replace("{0}", (t.No / 10 * 16 + t.No % 10).ToString(CultureInfo.InvariantCulture)).Replace("{1}", t.Seat.ToString("x6")));
+            if (m.Gears.Find(x => x.Kind == t.Kind) is not { } p) continue; var s = Gcl.Parse(p.Text.Replace("{0}", (t.No / 10 * 16 + t.No % 10).ToString(CultureInfo.InvariantCulture)).Replace("{1}", t.Seat.ToString("x6")).Replace("{2}", (d.Base?.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0).ToString("x6")));
             var to = t.Kind == ThingKind.Dog && dogs > 0 ? g.Body.Find(b => g.ProcOf(b) == dogs) ?? home : home; int at = to.Args.Count; while (at > 0 && to.Args[at - 1].Kind == 0) at--; to.Args.InsertRange(at, s.Where(x => x.Kind != 0)); n++;
         }
         if (n > 0) notes.Add(Tr.T("{0} cameras, mines and dogs", n));
@@ -109,6 +112,7 @@ public static partial class Mission
                 if (v == 0 || v > 60 || ++runs > 40) continue; Look(new GclRun(g, new Dictionary<long, int> { [key] = v }));
             }
         if (Unmanned(g)) { var q = new Gcx(g.Write()); WriteRules(q, new MissionInfo { Kind = 7 }); Look(new GclRun(q)); }
+        if (!m.Gears.Exists(x => x.Kind == ThingKind.Barrel) && g.Blocks().Any(b => b.Any(t => Makes(t, c => c == CrateClass)))) m.Gears.Add(Barrel());
         void Look(GclRun run)
         {
                 foreach (var a in run.All)
