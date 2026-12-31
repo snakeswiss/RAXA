@@ -7,39 +7,50 @@ namespace Raxa.Core.Scene;
 /// <summary>The map parts of a stage script: scenery, look, ladders, railings and ledges.</summary>
 public sealed class StageScript(byte[] data)
 {
-    public const uint Scenery = 0x1E8D55, FogCmd = 0xDDE914, BackCmd = 0x91818C, SoldierCmd = 0x71E7D6, FarCmd = 0xB6E4D4, LadderCmd = 0xD00676, MarkCmd = 0x6833D7, MapCmd = 0xBFC6FF;
+    public const uint Scenery = 0x1E8D55, Moving = 0x79CD8F, Chara = 0x6592A7, FogCmd = 0xDDE914, BackCmd = 0x91818C, SoldierCmd = 0x71E7D6, FarCmd = 0xB6E4D4, LadderCmd = 0xD00676, MarkCmd = 0x6833D7, MapCmd = 0xBFC6FF;
     public const int MaxLadders = 16, MaxMarks = 3;
     public readonly Gcx G = new(data);
 
     static int[]? Nums(Tok? o, int n) { if (o == null) return null; var l = o.Args.Where(a => a.Num != null).Select(a => a.Num!.Value).ToArray(); return l.Length >= n ? l : null; }
     static Vector3? Vec(Tok? o) => Nums(o, 3) is { } v ? new(v[0], v[1], v[2]) : null;
 
-    public sealed record Placed(uint Model, bool Sky, Vector3 Pos, Vector3 Rot, Vector3 Scale);
+    public sealed record Placed(uint Model, bool Sky, Vector3 Pos, Vector3 Rot, Vector3 Scale, Vector3 Rotor, bool Shared);
+    public sealed record MovingPicture(uint Model, Vector3 Pos, double U, double V);
 
     public List<Placed> Props()
     {
         var l = new List<Placed>();
-        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0; l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100)); }
+        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0; l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0)); }
         return l;
     }
 
+    static bool IsMoving(Tok t) => t.Kind == 0x60 && t.Cmd == Chara && t.Args.Count > 0 && t.Args[0].Kind == 6 && t.Args[0].Hash == Moving;
+    public List<MovingPicture> MovingPictures() => G.Blocks().SelectMany(b => b).Where(IsMoving).Select(t => { var s = Nums(t.Opt('s'), 2) ?? [0, 0]; return new MovingPicture(t.Opt('m')?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0, Vec(t.Opt('p')) ?? default, s[0], s[1]); }).ToList();
+    public void SetMovingPictures(IReadOnlyList<MovingPicture> want, Func<uint, bool> keep)
+    {
+        if (MovingPictures().Where(m => !keep(m.Model)).SequenceEqual(want)) return; List<Tok>? home = null; int at = 0;
+        foreach (var b in G.Blocks().ToList()) for (int i = 0; i < b.Count; i++) if (IsMoving(b[i]) && !keep(b[i].Opt('m')?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0)) { if (home == null) { home = b; at = i; } b.RemoveAt(i--); }
+        if (home == null) foreach (var b in G.Blocks()) { int i = b.FindIndex(t => t.Class == Scenery); if (i >= 0) { home = b; at = i; break; } } if (home == null) throw new MapError("this script has no scenery command to put a new one beside"); home.InsertRange(at, want.Select(w => Effects.ScrollCmd(w.Model, w.Pos, w.U, w.V)));
+    }
+
     /// <summary>want: record number (-1 = new) with its place; records that are missing are taken out.</summary>
-    public void SetProps(List<(int record, Placed p)> want, uint levelLight)
+    public void SetProps(List<(int record, Placed p)> want, uint levelLight, bool keepOld = false)
     {
         var all = G.Commands(Scenery).ToList(); var keep = new HashSet<Tok>();
         static int[] I(Vector3 v) => [(int)MathF.Round(v.X), (int)MathF.Round(v.Y), (int)MathF.Round(v.Z)];
         foreach (var (r, p) in want.Where(w => w.record >= 0 && w.record < all.Count))
         {
-            var t = all[r]; keep.Add(t); var now = new Placed(0, false, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100);
+            var t = all[r]; keep.Add(t); var now = new Placed(0, false, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0);
+            if (now.Rotor != p.Rotor) t.SetOpt('R', I(p.Rotor)); if (now.Shared != p.Shared) t.SetOpt('f', (Nums(t.Opt('f'), 1)?[0] ?? 0) & ~65536 | (p.Shared ? 65536 : 0));
             if (now.Pos != p.Pos) t.SetOpt('p', I(p.Pos)); if (now.Rot != p.Rot) t.SetOpt('r', I(p.Rot)); if (now.Scale != p.Scale) t.SetOpt('s', I(p.Scale * 100));
         }
         List<Tok>? home = null; int at = 0;
-        foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Class == Scenery) { if (home == null || b == home) { home = b; at = i + 1; } if (!keep.Contains(b[i])) { b.RemoveAt(i--); if (b == home) at = i + 1; } }
+        foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Class == Scenery) { if (home == null || b == home) { home = b; at = i + 1; } if (!keepOld && !keep.Contains(b[i])) { b.RemoveAt(i--); if (b == home) at = i + 1; } }
         var fresh = want.Where(w => w.record < 0).Select(w => w.p).ToList(); if (fresh.Count == 0) return; if (home == null) throw new MapError("this script has no scenery command to put a new one beside");
         home.InsertRange(at, fresh.Select(p => new Tok
         {
             Kind = 0x60, Raw = BitConverter.GetBytes(Gcx.Command)[..3], Args = [Tok.Str(Scenery)],
-            Opts = [Tok.Option(p.Sky ? 'X' : 'm', Tok.Str(p.Model)), Tok.Option('r', I(p.Rot)), Tok.Option('p', I(p.Pos)), Tok.Option('s', I(p.Scale * 100)), Tok.Option('l', Tok.Str(levelLight)), Tok.Option('R', 0, 0, 0), Tok.End],
+            Opts = [Tok.Option(p.Sky ? 'X' : 'm', Tok.Str(p.Model)), Tok.Option('r', I(p.Rot)), Tok.Option('p', I(p.Pos)), Tok.Option('s', I(p.Scale * 100)), Tok.Option('l', Tok.Str(levelLight)), Tok.Option('R', I(p.Rotor)), .. p.Shared ? new[] { Tok.Option('f', 65536) } : [], Tok.End],
         }));
     }
 
@@ -92,7 +103,9 @@ public sealed class StageScript(byte[] data)
         return l;
     }
     public bool CanLadder => LadderProc() != 0;
-    public List<V3> Marks() => G.Commands(MarkCmd).Select(t => Vec(t.Opt('p'))).Where(v => v != null).Select(v => V3.From(v!.Value)).ToList();
+    /// <summary>Ladder on the mini map: foot and height.</summary>
+    public sealed record MarkAt(V3 Foot, int Height);
+    public List<MarkAt> Marks() => G.Commands(MarkCmd).Select(t => Nums(t.Opt('p'), 3)).Where(v => v != null).Select(v => new MarkAt(new(v![0], v[1], v[2]), v.Length > 3 ? v[3] - v[1] : 3000)).ToList();
 
     (List<Tok>, int) After(int proc)
     {
@@ -100,7 +113,7 @@ public sealed class StageScript(byte[] data)
         throw new MapError("this script has no ladder routine");
     }
 
-    public void SetLadders(IReadOnlyList<Rung> want, IReadOnlyList<V3> marks)
+    public void SetLadders(IReadOnlyList<Rung> want, IReadOnlyList<MarkAt>? marks)
     {
         int p = LadderProc(); if (!Ladders().SequenceEqual(want))
         {
@@ -115,10 +128,10 @@ public sealed class StageScript(byte[] data)
                 Args = [new Tok { Kind = 0xD, Raw = [0xD, (byte)w.Key, (byte)(w.Key >> 8), (byte)(w.Key >> 16), (byte)(w.Key >> 24)] }, Tok.Str(w.Foot), Tok.Str(w.Top), Tok.Int((int)Math.Round(w.Base.X)), Tok.Int((int)Math.Round(w.Base.Y)), Tok.Int((int)Math.Round(w.Base.Z)), Tok.Int(w.Height), Yaw(w.Yaw), Tok.End],
             }));
         }
-        if (Marks().SequenceEqual(marks)) return; if (marks.Count > MaxMarks) throw new MapError("the mini map takes {0} ladder marks", MaxMarks);
+        if (marks == null || Marks().SequenceEqual(marks)) return; if (marks.Count > MaxMarks) throw new MapError("the mini map takes {0} ladder marks", MaxMarks);
         List<Tok>? mh = null; int ma = 0; foreach (var b in G.Blocks().ToList()) for (int i = 0; i < b.Count; i++) if (b[i].Class == MarkCmd) { if (mh == null) { mh = b; ma = i; } b.RemoveAt(i--); }
         if (mh == null) { int mp = 0; foreach (var b in G.Body) if (b.Kind == 0x80 && b.Args.Any(t => t.Class == MapCmd)) mp = G.ProcOf(b); if (mp == 0) return; (mh, ma) = After(mp); }
-        mh.InsertRange(ma, marks.Select(m => new Tok { Kind = 0x60, Raw = BitConverter.GetBytes(Gcx.Command)[..3], Args = [Tok.Str(MarkCmd)], Opts = [Tok.Option('p', (int)Math.Round(m.X), (int)Math.Round(m.Y), (int)Math.Round(m.Z)), Tok.End] }));
+        mh.InsertRange(ma, marks.Select(m => new Tok { Kind = 0x60, Raw = BitConverter.GetBytes(Gcx.Command)[..3], Args = [Tok.Str(MarkCmd)], Opts = [Tok.Option('p', (int)Math.Round(m.Foot.X), (int)Math.Round(m.Foot.Y), (int)Math.Round(m.Foot.Z), (int)Math.Round(m.Foot.Y) + m.Height), Tok.End] }));
     }
 
     /// <summary>Zones that a script command watches (kill volumes, dust off ...).</summary>

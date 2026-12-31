@@ -51,6 +51,9 @@ public sealed partial class Geom
         return w.ToArray();
     }
 
+    /// <summary>The grid a set of faces gets.</summary>
+    public Grid PlanFor(IReadOnlyList<ColFace> faces, int cell) { var (b, s, n) = Plan(Clean(faces, new()), [], cell); return new Grid { Base = b, Step = s, N = n }; }
+
     /// <summary>A file with nothing but named places, as a start without a stock stage.</summary>
     public static Geom Blank(IEnumerable<ColPlace> places)
     {

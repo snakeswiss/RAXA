@@ -47,6 +47,12 @@ public sealed class MeshObj : Item
     public string? Model;
     /// <summary>Number of the scenery command in the scripts, -1 = new.</summary>
     public int Record = -1;
+    /// <summary>Prop or sky: turn in degrees a tick round X, Y and Z.</summary>
+    public Vector3 Rotor;
+    /// <summary>Prop: its picture moves, 4096 = one picture width a tick.</summary>
+    public Drift? Drift;
+    /// <summary>Prop: all places share one model with its own colours, the lamps of the stage leave it alone. Saves memory.</summary>
+    public bool Shared;
     /// <summary>The level as it is in the file.</summary>
     public bool Original;
     Box? _b;

@@ -4,10 +4,20 @@ using Raxa.Core.Formats;
 
 namespace Raxa.Core.Scene;
 
+/// <summary>Additions that the program makes itself when it saves.</summary>
+public sealed record Fx
+{
+    public Weather? Weather { get; init; } public Breath? Breath { get; init; } public MapPlan? Map { get; init; }
+    /// <summary>Own commands in text form, put into the script of every region.</summary>
+    public string Commands { get; init; } = "";
+    /// <summary>Which of them changed, so that a save leaves the others alone.</summary>
+    public bool WeatherNew { get; init; } public bool BreathNew { get; init; } public bool MapNew { get; init; }
+}
+
 /// <summary>The open map: items, pictures, light and look, with undo.</summary>
 public sealed class MapDoc
 {
-    sealed record State(List<Item> Items, Dictionary<uint, TexEntry> Tex, LightSet Sun, Look Look, List<uint> Sounds, List<ColLine> Lines, Dictionary<string, string> Texts, Part Dirty, int Rev, string What);
+    sealed record State(List<Item> Items, Dictionary<uint, TexEntry> Tex, LightSet Sun, Look Look, List<uint> Sounds, List<ColLine> Lines, Dictionary<string, string> Texts, Fx Fx, Part Dirty, int Rev, string What);
 
     public List<Item> Items = [];
     public Dictionary<uint, TexEntry> Textures = [];
@@ -20,6 +30,8 @@ public sealed class MapDoc
     public List<ColLine> Lines = [];
     /// <summary>Scripts edited as text (file name -> text).</summary>
     public Dictionary<string, string> Texts = [];
+    /// <summary>Weather, breath, mini map and own commands.</summary>
+    public Fx Fx = new();
     public Stage? Base;
     public Part Dirty;
     public string Title = "map";
@@ -33,8 +45,8 @@ public sealed class MapDoc
 
     public MapDoc() { foreach (var s in new[] { "CONC_A", "IRON_A", "IRON_B", "IRON_C", "IRON_D", "WOOD_A", "PIPE_A", "GLAS_A", "SOIL_A", "GRAS_A", "SNOW_A", "ROCK_A", "WATE_A" }) Sounds.Add(Hash.Str24(s)); }
 
-    State Snap(string what) => new([.. Items], new(Textures), Sun, Look, [.. Sounds], [.. Lines], new(Texts), Dirty, Rev, what);
-    void Put(State s) { Items = [.. s.Items]; Textures = new(s.Tex); Sun = s.Sun; Look = s.Look; Sounds = [.. s.Sounds]; Lines = [.. s.Lines]; Texts = new(s.Texts); Dirty = s.Dirty; Rev = s.Rev; _stamp++; }
+    State Snap(string what) => new([.. Items], new(Textures), Sun, Look, [.. Sounds], [.. Lines], new(Texts), Fx, Dirty, Rev, what);
+    void Put(State s) { Items = [.. s.Items]; Textures = new(s.Tex); Sun = s.Sun; Look = s.Look; Sounds = [.. s.Sounds]; Lines = [.. s.Lines]; Texts = new(s.Texts); Fx = s.Fx; Dirty = s.Dirty; Rev = s.Rev; _stamp++; }
 
     /// <summary>Starts a change. Everything up to the next Begin is one undo step; the same non-empty key continues the last step.</summary>
     public void Begin(string what, string? key = null)

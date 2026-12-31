@@ -55,7 +55,7 @@ public static class Txp
         return o;
     }
 
-    static byte[] Swizzle(byte[] s, int rb, int rows)
+    internal static byte[] Swizzle(byte[] s, int rb, int rows)
     {
         int r8 = (rows + 7) & ~7; var o = new byte[rb * r8]; int p = 0;
         for (int by = 0; by < r8; by += 8) for (int bx = 0; bx < rb; bx += 16) for (int y = 0; y < 8; y++, p += 16)

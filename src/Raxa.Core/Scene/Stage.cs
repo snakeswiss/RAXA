@@ -12,12 +12,52 @@ public sealed class Stage
     byte[] _tail = [];
     readonly HashSet<string> _changed = [];
 
-    public static bool Looks(string dir) => Directory.Exists(dir) && Directory.EnumerateFiles(dir).Any(f => System.IO.Path.GetFileName(f) is var n && (n is "cache.dar" or "cache.qar" || n.StartsWith("scenerio.gcx") || n.EndsWith(".geom") || n.EndsWith(".mdp")));
+    public static bool Looks(string dir) => Directory.Exists(dir) && Directory.EnumerateFiles(dir).Any(f => System.IO.Path.GetFileName(f) is var n && (n is "cache.dar" or "cache.qar" or "_zar" || n.StartsWith("scenerio.gcx") || n.EndsWith(".geom") || n.EndsWith(".mdp")));
 
-    public static Stage Open(string dir)
+    public static readonly string[] Regions = ["us", "eu", "jp"];
+    static readonly string[] RegionFiles = ["scenerio.gcx", "minifont.fcx"];
+    /// <summary>This file belongs to one region: script, letters and program module.</summary>
+    static bool Regional(string n) => RegionFiles.Contains(n) || n.EndsWith(".rlc") || n.EndsWith(".rel") || n.EndsWith(".prx");
+    static string? RegionOf(string n) { foreach (var r in Regions) if (n.EndsWith("_" + r)) return r; return null; }
+    /// <summary>Regions with a script of their own.</summary>
+    public List<string> Has3 => Regions.Where(r => Files.ContainsKey("scenerio.gcx_" + r)).ToList();
+    /// <summary>A stage straight from a disc: its files do not say which region they are.</summary>
+    public bool Plain => Files.ContainsKey("scenerio.gcx");
+    /// <summary>Program module of the stage, such as n01kai.</summary>
+    public string? Module { get { foreach (var f in Files.Keys) { int i = f.IndexOf(".rlc", StringComparison.Ordinal); if (i > 0) return f[..i]; } return GeomName?[..^5]; } }
+
+    /// <summary>Guess from the folder names above, else from the languages in the script (the European one holds five).</summary>
+    public string GuessRegion()
     {
-        var s = new Stage { Folder = dir, Name = new DirectoryInfo(dir).Name };
-        foreach (var f in Directory.EnumerateFiles(dir)) { var i = new FileInfo(f); if (i.Length < 200 << 20) s.Files[i.Name] = File.ReadAllBytes(f); }
+        foreach (var p in Folder.Split('/', '\\').Reverse()) { var u = p.ToUpperInvariant(); if (u is "US" or "USA" || u.StartsWith("ULUS")) return "us"; if (u is "EU" or "EUR" || u.StartsWith("ULES")) return "eu"; if (u is "JP" or "JAP" or "JPN" || u.StartsWith("ULJ")) return "jp"; }
+        return Files.TryGetValue("scenerio.gcx", out var g) && g.Length > 70000 ? "eu" : "us";
+    }
+
+    /// <summary>Gives the region files of a plain stage their ending.</summary>
+    public void SetRegion(string r) { foreach (var n in Files.Keys.Where(Regional).ToList()) { Files[n + "_" + r] = Files[n]; Files.Remove(n); _changed.Add(n + "_" + r); } }
+
+    /// <summary>Takes script, letters and module of another region from a stage of the same kind.</summary>
+    public void AddRegion(Stage o, string r)
+    {
+        if (o.Module != Module) throw new MapError("the other stage uses the module {0}, this one {1}", o.Module ?? "?", Module ?? "?"); if (Plain) SetRegion(GuessRegion() == r ? Regions.First(x => x != r) : GuessRegion()); int n = 0;
+        foreach (var f in o.Files) { var nm = f.Key; if (Regional(nm)) nm += "_" + r; else if (RegionOf(nm) != r) continue; Files[nm] = f.Value; _changed.Add(nm); n++; } if (n == 0) throw new MapError("there is no file of this region in the folder");
+    }
+
+    /// <summary>Files for one region, or all; plain = names without an ending, as on the disc.</summary>
+    public Dictionary<string, byte[]> ForRegion(string? region, bool plain)
+    {
+        Pack(); var o = new Dictionary<string, byte[]>(); foreach (var (n, d) in Files) { var r = RegionOf(n); if (n == "_zar") continue; if (r != null && region != null && r != region) continue; o[plain && r != null ? n[..^3] : n] = d; } return o;
+    }
+
+    public static Stage Open(string path)
+    {
+        if (File.Exists(path)) { var b = File.ReadAllBytes(path); if (!Zar.Is(b)) throw new MapError("this file is damaged or of a kind that RAXA does not know"); var d = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!; var z = new Stage { Folder = d, Name = new DirectoryInfo(d).Name }; foreach (var m in Zar.Read(b, out _)) z.Files[m.Name] = m.Data; z.Unpack(); return z; }
+        var s = new Stage { Folder = path, Name = new DirectoryInfo(path).Name };
+        foreach (var f in Directory.EnumerateFiles(path)) { var i = new FileInfo(f); if (i.Length < 200 << 20 && i.Name != "files.txt") s.Files[i.Name] = File.ReadAllBytes(f); }
+        if (s.Files.Count(f => f.Key != "_zar") < 3 && s.Files.TryGetValue("_zar", out var za) && Zar.Is(za)) { s.Files.Remove("_zar"); foreach (var m in Zar.Read(za, out _)) s.Files.TryAdd(m.Name, m.Data); }
+        // folders of an unpacked stage
+        List<Member>? Sub(string n, bool tex) { var p = System.IO.Path.Combine(path, n); if (!Directory.Exists(p)) return null; return Directory.EnumerateFiles(p).Order(StringComparer.Ordinal).Select(f => new Member(System.IO.Path.GetFileName(f), File.ReadAllBytes(f), tex ? 0x14000000 | Hash.Str24(System.IO.Path.GetFileNameWithoutExtension(f)) : 0)).ToList(); }
+        if (!s.Files.ContainsKey("cache.dar") && Sub("cache_dar", false) is { } da) { s.Dar = da; s._changed.Add("cache.dar"); } if (!s.Files.ContainsKey("cache.qar") && Sub("cache_qar", true) is { } qa) { s.Qar = qa; s._changed.Add("cache.qar"); }
         s.Unpack(); return s;
     }
 
@@ -60,6 +100,11 @@ public sealed class Stage
         if (Files.TryGetValue(name, out var o) && o.AsSpan().SequenceEqual(data)) return; Files[name] = data; _changed.Add(name);
     }
 
+    public void Drop(string name)
+    {
+        if (Files.Remove(name)) { _changed.Add(name); return; } if (Dar?.RemoveAll(m => m.Name == name) > 0) _changed.Add("cache.dar"); if (Qar?.RemoveAll(m => m.Name == name) > 0) _changed.Add("cache.qar");
+    }
+
     public string? LevelName => All().Where(f => f.name.EndsWith(".mdp") && f.data.Length > 0x50).OrderByDescending(f => (f.name.Contains("ground") ? 1 << 28 : 0) + f.data.Length).Select(f => f.name).FirstOrDefault();
     public string? GeomName => Files.Keys.Where(k => k.EndsWith(".geom")).OrderByDescending(k => Files[k].Length).FirstOrDefault();
     /// <summary>The larger light file belongs to the level, the other to the sky.</summary>
@@ -71,7 +116,7 @@ public sealed class Stage
     /// <summary>Names of the written files. Files that did not change keep their bytes.</summary>
     public List<string> Save(string dir)
     {
-        if (_changed.Contains("cache.dar")) Files["cache.dar"] = Formats.Dar.Write(Dar!, _tail); if (_changed.Contains("cache.qar")) Files["cache.qar"] = Formats.Qar.Write(Qar!);
+        Pack();
         Directory.CreateDirectory(dir); var o = new List<string>();
         foreach (var (n, d) in Files)
         {
@@ -80,6 +125,8 @@ public sealed class Stage
         }
         Folder = dir; return o;
     }
+
+    void Pack() { if (_changed.Contains("cache.dar") && Dar != null) Files["cache.dar"] = Formats.Dar.Write(Dar, _tail); if (_changed.Contains("cache.qar") && Qar != null) Files["cache.qar"] = Formats.Qar.Write(Qar); }
 
     public Stage Copy()
     {

@@ -45,6 +45,20 @@ public static class Dar
     }
 }
 
+/// <summary>_zar of a stage folder on the disc: size, then a packed DAR with every file of the stage.</summary>
+public static class Zar
+{
+    public static bool Is(byte[] b) => b.Length > 8 && b[4] == 0x78 && BitConverter.ToInt32(b) is > 0 and < 1 << 28;
+    public static List<Member> Read(byte[] b, out byte[] tail)
+    {
+        using var z = new System.IO.Compression.ZLibStream(new MemoryStream(b, 4, b.Length - 4), System.IO.Compression.CompressionMode.Decompress); var m = new MemoryStream(BitConverter.ToInt32(b)); z.CopyTo(m); return Dar.Read(m.ToArray(), out tail);
+    }
+    public static byte[] Write(IReadOnlyList<Member> l, byte[] tail)
+    {
+        var raw = Dar.Write(l, tail); var m = new MemoryStream(); m.Write(BitConverter.GetBytes(raw.Length)); using (var z = new System.IO.Compression.ZLibStream(m, System.IO.Compression.CompressionLevel.SmallestSize, true)) z.Write(raw); return m.ToArray();
+    }
+}
+
 /// <summary>DAR of MGS1 on PC: name NUL, pad 4, size, data, then one or more zero bytes.</summary>
 public static class PcDar
 {

@@ -126,18 +126,26 @@ public sealed class Gcx
         Size(w, t.Kind, p.Length); w.Add(p.Span);
     }
 
+    readonly List<Tok> _added = [];
+    /// <summary>New procedure at the end of the table; returns its number.</summary>
+    public int AddProc(Tok block) { _added.Add(block); return _procs.Count + _added.Count; }
+    /// <summary>Takes the last procedure away when nothing but it stands at the end of the script.</summary>
+    public bool DropLastProc(Func<Tok, bool> isIt) { if (_procs.Count == 0 || Body.Count == 0 || !isIt(Body[^1]) || Body[^1].Off != ProcStart(_procs.Count - 1)) return false; Body.RemoveAt(Body.Count - 1); _procs.RemoveAt(_procs.Count - 1); return true; }
+
     public byte[] Write()
     {
         if (ReadOnly) return [.. _d];
         var parts = Body.Select(t => Enc([t])).ToList(); var start = new Dictionary<int, int>(); int pos = 0;
         for (int i = 0; i < Body.Count; i++) { if (Body[i].Off >= 0) start[Body[i].Off - _script - 4] = pos; pos += parts[i].Length; }
-        var w = new Buf(); w.Add(_d.AsSpan(0, _script));
+        var w = new Buf(); w.Add(_d.AsSpan(0, 4));
         for (int k = 0; k < _procs.Count; k++)
         {
             int old = (int)(_procs[k] & 0xFFFFFF);
-            if (start.TryGetValue(old, out var n)) w.Set32(4 + 4 * k, _procs[k] & 0xFF000000 | (uint)n);
-            else if (pos != ScriptLen) throw new InvalidOperationException($"procedure {k + 1} does not start at a statement");
+            if (start.TryGetValue(old, out var n)) w.U32(_procs[k] & 0xFF000000 | (uint)n);
+            else if (pos != ScriptLen) throw new InvalidOperationException($"procedure {k + 1} does not start at a statement"); else w.U32(_procs[k]);
         }
+        foreach (var a in _added) { w.I32(pos); var b = Enc([a]); parts.Add(b); pos += b.Length; }
+        w.U32(uint.MaxValue).Add(_d.AsSpan(_hbase, _script - _hbase));
         w.I32(pos); foreach (var p in parts) w.Add(p);
         return w.Add(Enc(Main)).ToArray();
     }
@@ -197,6 +205,13 @@ public sealed class Gcx
         for (int i = 0; i < Body.Count; i++) { if (secs[i].Count != 1) throw new FormatException("a procedure must be one block"); secs[i][0].Off = Body[i].Off; Body[i] = secs[i][0]; }
         Main.Clear(); Main.AddRange(secs[^1]);
     }
+
+    /// <summary>Statements from text, one a line.</summary>
+    public static List<Tok> ParseLines(string text)
+    {
+        var o = new List<Tok>(); int ln = 0; foreach (var raw in text.Split('\n')) { ln++; var l = raw.Trim(); if (l.Length == 0 || l.StartsWith("//")) continue; int p = 0; try { while (p < l.Length) { o.Add(Parse(l, ref p)); Skip(l, ref p); } } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or OverflowException or ArgumentException) { throw new MapError("line {0} of the commands cannot be read", ln); } } return o;
+    }
+    public static byte[] Encode(Tok t) => Enc([t]);
 
     static void Skip(string s, ref int p) { while (p < s.Length && s[p] == ' ') p++; }
     static List<Tok> Until(string s, ref int p, params char[] end) { var l = new List<Tok>(); while (true) { Skip(s, ref p); if (p >= s.Length) throw new FormatException("a bracket is not closed"); if (end.Contains(s[p])) return l; l.Add(Parse(s, ref p)); } }
