@@ -177,7 +177,7 @@ public static partial class Mission
     /// <summary>Keeps soldiers on their routes after a change: whoever was moved in this step leads.</summary>
     public static void Sync(MapDoc d)
     {
-        if (d.Mission == null) { Fixtures.Sync(d); return; } SyncThings(d); var routes = d.All<RouteObj>().GroupBy(r => r.R.Name).ToDictionary(g => g.Key, g => g.First());
+        Water.Sync(d); if (d.Mission == null) { Fixtures.Sync(d); return; } SyncThings(d); var routes = d.All<RouteObj>().GroupBy(r => r.R.Name).ToDictionary(g => g.Key, g => g.First());
         foreach (var g in d.All<GuardObj>().ToList())
         {
             if (!routes.TryGetValue(g.Route, out var r) || r.R.Stops.Count == 0) continue; int n = Math.Clamp(g.Start, 0, r.R.Stops.Count - 1); var by = g.At - r.R.Stops[n].Pos; if (by.Length < .5) continue;

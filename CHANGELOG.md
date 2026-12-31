@@ -10,4 +10,5 @@ First public version.
 - Missions with soldiers, weapons, patrol routes, cameras, claymores, dogs, bosses, truck, goal and rules
 - Check of the map with a memory gauge for the PSP-1000
 - Export of every stage file for US, EU and JP, test in PPSSPP with one click, package to hand over
-- English and French window; the other languages follow
+- Window in English, French and Japanese; the other languages follow
+- Water with its level, and the splashes and rings of the game
