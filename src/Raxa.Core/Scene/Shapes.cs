@@ -57,7 +57,7 @@ public sealed record ShapeSpec(ShapeKind Kind)
         if (sides.Contains('Y')) Quad(s, new(a.X, b.Y, b.Z), new(b.X, b.Y, b.Z), new(b.X, b.Y, a.Z), new(a.X, b.Y, a.Z)); if (sides.Contains('y')) Quad(s, new(a.X, a.Y, a.Z), new(b.X, a.Y, a.Z), new(b.X, a.Y, b.Z), new(a.X, a.Y, b.Z));
     }
 
-    Vector2 Uv(V3 p, V3 n) { var a = n.Abs; var (u, v) = a.Y >= a.X && a.Y >= a.Z ? (p.X, p.Z) : a.X > a.Z ? (n.X > 0 ? -p.Z : p.Z, -p.Y) : (n.Z > 0 ? p.X : -p.X, -p.Y); return new((float)(u / Tile), (float)(v / Tile)); }
+    Vector2 Uv(V3 p, V3 n) { var a = n.Abs; p = new(p.X + W / 2, p.Y, p.Z + D / 2); var (u, v) = a.Y >= a.X && a.Y >= a.Z ? (p.X, p.Z) : a.X > a.Z ? (n.X > 0 ? -p.Z : p.Z, -p.Y) : (n.Z > 0 ? p.X : -p.X, -p.Y); return new((float)(u / Tile), (float)(v / Tile)); }
 
     void Tri(Soup s, V3 a, V3 b, V3 c) { var n = (b - a).Cross(c - a).Unit; int t = s.Add(Tex, Draw.Solid); s.Corner(t, 0, a.F, n.F, Uv(a, n)); s.Corner(t, 1, b.F, n.F, Uv(b, n)); s.Corner(t, 2, c.F, n.F, Uv(c, n)); }
 

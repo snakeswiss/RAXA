@@ -72,7 +72,7 @@ sealed partial class App
         var sw = System.Diagnostics.Stopwatch.StartNew(); double last = 0; int idle = 0;
         while (!_w.IsExiting && !GLFWClose())
         {
-            NativeWindow.ProcessWindowEvents(false); Now = sw.Elapsed.TotalSeconds; float dt = (float)(Now - last); last = Now; if (Test != null) { dt = 1 / 30f; Test.Before(this, _gui); } while (_later.TryDequeue(out var a)) Try(a);
+            NativeWindow.ProcessWindowEvents(false); Now = sw.Elapsed.TotalSeconds; float dt = (float)(Now - last); last = Now; if (Test != null) { dt = Test.Dt; Test.Before(this, _gui); } while (_later.TryDequeue(out var a)) Try(a);
             var sc = Set.Scale > 0 ? Set.Scale : Math.Clamp(_w.TryGetCurrentMonitorScale(out float mx, out _) ? mx : 1, 1, 3); if (OperatingSystem.IsMacOS()) sc = 1; if (Theme.Fonts(Loc.Code, sc)) { _gui.MakeFont(); Theme.Style(); ImGui.GetStyle().ScaleAllSizes(sc); }
             if (_w.FramebufferSize.X > 0) { Frame(dt); if (Test == null || !Test.After(this, _w)) _w.Context.SwapBuffers(); else break; } else Thread.Sleep(50); if (!_w.IsFocused && Test == null && _jobs.Count == 0) { if (++idle > 10) Thread.Sleep(40); } else idle = 0; Title(); Auto();
         }

@@ -20,7 +20,7 @@ public sealed class DiscModels
         foreach (var n in Arsenal.Stages(d.Game))
         {
             stop.ThrowIfCancellationRequested(); if (d.Open(n) is not { } st) continue; st = o.Stages[n] = Arsenal.Part(st); foreach (var (f, b2) in st.All()) if (!f.EndsWith(".mtar")) o.Take(new(f, b2));
-            if (st.Get("enemy.mtar") is { } m) { if (!o.Motions.TryGetValue("enemy", out var had)) o.Motions["enemy"] = m; else { var x = new Mtar(had); var y = new Mtar(m); if (x.Count == y.Count) { var more = Enumerable.Range(0, x.Count).Where(i => x.NameOf(i) == 0 && y.NameOf(i) != 0).ToHashSet(); if (more.Count > 0) o.Motions["enemy"] = Mtar.Merge(had, m, more); } } }
+            if (st.Get("researcher.mtar") is { } rm) o.Motions.TryAdd("researcher", rm); if (st.Get("enemy.mtar") is { } m) { if (!o.Motions.TryGetValue("enemy", out var had)) o.Motions["enemy"] = m; else { var x = new Mtar(had); var y = new Mtar(m); if (x.Count == y.Count) { var more = Enumerable.Range(0, x.Count).Where(i => x.NameOf(i) == 0 && y.NameOf(i) != 0).ToHashSet(); if (more.Count > 0) o.Motions["enemy"] = Mtar.Merge(had, m, more); } } }
         }
         return o;
     }
@@ -58,14 +58,24 @@ public sealed class Cast
     Figure? Make(string key, Func<Figure?> make) { if (!_made.TryGetValue(key, out var f)) { try { f = make(); } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException or OverflowException) { f = null; } _made[key] = f; } return f; }
 
     /// <summary>A man: look = which of the heads of his model, motions = file of his motions, arm = item in his right hand.</summary>
-    Figure? Man(string model, int look, string motions, int arm, params string[] more) => Make($"{model}/{look}/{motions}/{arm}", () =>
+    Figure? Man(string model, int look, string motions, int arm, string more = "", bool shield = false) => Make($"{model}/{look}/{motions}/{arm}/{shield}", () =>
     {
-        if (!_mdp.TryGetValue(Hash.Str24(model), out var b)) return null; var f = new Figure(Motions(motions)); f.Add(new Mdp(b), _txp, look); foreach (var x in more) if (_mdp.TryGetValue(Hash.Str24(x), out var e)) f.Add(new Mdp(e), _txp, 0, stay: true);
+        if (!_mdp.TryGetValue(Hash.Str24(model), out var b)) return null; var f = new Figure(Motions(motions)); f.Add(new Mdp(b), _txp, look); if (more.Length > 0 && _mdp.TryGetValue(Hash.Str24(more), out var e)) f.Add(new Mdp(e), _txp, 0, stay: true);
         if (Arms.Model(arm) is > 0 and var h && _mdp.TryGetValue(h, out var w)) f.Add(new Mdp(w), _txp, 0, Arms.Hand, Arms.Grip(arm));
-        if (motions == "enemy") { if (arm is 1 or 2 or 3 or 15) f.Acts(0x134AD9, 0x6957DB, 0x2AE7BB); else f.Acts(0x304EC9, 0x8A3509, 0x9B3B17); } else if (motions == "grd") f.Acts(0xC4B117, 0xC41063, 0xC41063); return f;
+        if (motions == "grd") f.Acts((0xC4B117, 0), (0xC41063, 0), (0xC41063, 0)); else if (motions == "researcher") f.Acts((0x23A919, 0), (0, 0), (0, 0)); else if (motions == "enemy") { var (idle, walk, slow) = shield ? ((0xCD3387, 0x5AD092), (0x8A3509, 0xB30973), (0x9B3B17, 0x2CAAC9)) : Holds(arm); f.Acts(idle, walk, slow); } return f;
     });
 
-    public Figure? Of(GuardObj g) => Troops.Model(_game, g.Unit) is { Length: > 0 } m ? Man(m + "_def", g.Look, "enemy", Arms.Item(g.Weapon)) : null;
+    /// <summary>How calm soldiers stand, walk and take stairs with an item, as seen in the running game: a motion for the body and one for the arms.</summary>
+    static ((uint, uint) idle, (uint, uint) walk, (uint, uint) slow) Holds(int item)
+    {
+        const uint Stand = 0xCD3387, Walk = 0x8A3509, Steps = 0x9B3B17; return item switch
+        {
+            6 or 7 or 8 => ((Stand, 0x4A0F7B), (0x6945D1, 0x4A0F7B), (Steps, 0x87AE8C)), 12 or 13 => ((Stand, 0x040F60), (Walk, 0xA43F97), (Steps, 0xC7BCC1)), 14 => ((Stand, 0x3244AE), (0x740920, 0x3244AE), (Steps, 0x8A7B38)),
+            4 or 5 or 18 => ((Stand, 0xA1A233), (Walk, 0xBD4000), (Steps, 0x47F14E)), _ => ((Stand, 0), (Walk, 0), (Steps, 0)),
+        };
+    }
+
+    public Figure? Of(GuardObj g) => Troops.Model(_game, g.Unit) is { Length: > 0 } m ? Man(m + "_def", g.Look, g.Weapon == 0 ? "researcher" : "enemy", Arms.Item(g.Weapon), shield: g.Weapon == Arsenal.WithShield) : null;
     public Figure? Player => Man("sna_def", 0, "snake", 0);
 
     public Figure? Of(ThingObj t) => t.Kind switch
@@ -87,7 +97,13 @@ public sealed class Figure(Mtar? motions)
     public Mtar.Motion? Motion(int i) { if (motions == null) return null; if (!_m.TryGetValue(i, out var m)) _m[i] = m = motions.Get(i); return m; }
     /// <summary>Numbers of the motions for standing, walking and walking on stairs; frames to the second as measured in the game.</summary>
     public int Idle { get; private set; } public int Walk { get; private set; } = -1; public int Slow { get; private set; } = -1; public const double Rate = 60;
-    public void Acts(uint idle, uint walk, uint slow) { if (motions == null) return; Idle = Math.Max(0, motions.Find(idle)); Walk = motions.Find(walk); Slow = motions.Find(slow); }
+    public void Acts((uint, uint) idle, (uint, uint) walk, (uint, uint) slow)
+    {
+        if (motions == null) return; int Set((uint body, uint arms) a) { int i = a.body == 0 ? -1 : motions.Find(a.body); if (i >= 0 && a.arms != 0 && motions.Find(a.arms) is >= 0 and var j) _over[i] = j; return i; } Idle = Math.Max(0, Set(idle)); Walk = Set(walk); Slow = Set(slow);
+    }
+    readonly Dictionary<int, int> _over = [];
+    /// <summary>The motion of the arms that goes with a motion of the body.</summary>
+    public Mtar.Motion? Over(int i) => _over.TryGetValue(i, out int j) ? Motion(j) : null;
     /// <summary>Way of a motion in one second.</summary>
     public double Speed(int i) => Motion(i) is { Root.Length: > 1 } m ? Math.Abs(Mtar.At(m.Root, m.Frames).Z - Mtar.At(m.Root, 0).Z) * Puppet.Unit / m.Frames * Rate : 0;
     public bool Moves => motions is { Count: > 0 } && _parts.Count > 0 && _parts[0].Model.Skin.Count > 0;
@@ -131,11 +147,11 @@ public sealed class Figure(Mtar? motions)
         /// <summary>True when the corners changed. The way that a motion goes is taken out: whoever draws moves the man.</summary>
         public bool Pose(int motion, float frame)
         {
-            if (_p.Count == 0 || _p[0] is not { } body || _now == (motion, frame)) return false; _now = (motion, frame); body.Pose(_f.Motion(motion), frame);
+            if (_p.Count == 0 || _p[0] is not { } body || _now == (motion, frame)) return false; _now = (motion, frame); body.Pose(_f.Motion(motion), frame, null, _f.Over(motion));
             for (int k = 0; k < _p.Count; k++)
             {
                 var part = _f._parts[k]; int at = 3 * part.From;
-                if (_p[k] is { } u) { if (k > 0) u.Pose(_f.Motion(motion), frame); foreach (int t in part.Tris) for (int c = 0; c < 3; c++, at++) { P[at] = u.P[3 * t + c]; N[at] = u.N[3 * t + c]; } }
+                if (_p[k] is { } u) { if (k > 0) u.Pose(_f.Motion(motion), frame, null, _f.Over(motion)); foreach (int t in part.Tris) for (int c = 0; c < 3; c++, at++) { P[at] = u.P[3 * t + c]; N[at] = u.N[3 * t + c]; } }
                 else if (part.Joint != 0 && body.Joint(part.Joint) is { } j) { var m = part.Hold * Matrix4x4.CreateFromQuaternion(j.turn) * Matrix4x4.CreateTranslation(j.at); var f = part.Model.Faces; foreach (int t in part.Tris) for (int c = 0; c < 3; c++, at++) { P[at] = Vector3.Transform(f.P[3 * t + c], m); N[at] = Vector3.TransformNormal(f.N[3 * t + c], m); } }
             }
             return true;

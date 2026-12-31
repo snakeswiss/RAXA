@@ -31,7 +31,7 @@ sealed partial class App
         Mark("start", L("Player start"), d.All<ThingObj>().FirstOrDefault(t => t.Kind == ThingKind.Start) ?? (Item?)d.All<PlaceObj>().FirstOrDefault(p => p.P.Name == m.Start && m.Start != 0), L("Shows it: move it with the arrows.")); Mark("truck", L("Delivery truck"), d.All<ThingObj>().FirstOrDefault(t => t.Kind == ThingKind.Truck && !t.Hidden), L("Shows it: move it with the arrows.")); Mark("goal", L("Goal"), d.All<ThingObj>().Where(t => t.Kind == ThingKind.Goal).MinBy(t => t.No), L("Shows it: move it with the arrows."));
         foreach (int u in Arsenal.Units(game))
         {
-            var arms = Arsenal.Allowed(game, u); bool on = _tool == Tool.Soldier && _unit == u; var f = cast?.Of(new GuardObj { Unit = u, Weapon = arms.Contains(_arm) ? _arm : arms[0] }); if (!Cell("u" + u, Troops.Name(game, u), L("Click him, then click where he stands: or drag him into the view."), f, on, m.Kits.Count > 0 && (f != null || d.Base?.Has(Troops.Model(game, u) + "_def.mdp") == true), 20, true)) continue;
+            var arms = Arsenal.Allowed(game, u); bool on = _tool == Tool.Soldier && _unit == u; var f = cast?.Of(new GuardObj { Unit = u }); if (!Cell("u" + u, Troops.Name(game, u), L("Click him, then click where he stands: or drag him into the view."), f, on, m.Kits.Count > 0 && (f != null || d.Base?.Has(Troops.Model(game, u) + "_def.mdp") == true), 20, true)) continue;
             _unit = u; if (!arms.Contains(_arm)) _arm = arms[0]; Go(Step.Spawns); UseTool(Tool.Soldier);
         }
         foreach (var kind in new[] { ThingKind.Camera, ThingKind.GunCamera, ThingKind.Claymore, ThingKind.Mine, ThingKind.Dog })

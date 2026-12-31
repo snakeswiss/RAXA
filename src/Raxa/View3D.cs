@@ -119,7 +119,7 @@ sealed partial class App
 
     public MeshObj PutShape(V3 p, V3 n)
     {
-        var d = Doc!; MeshObj m = null!; Edit(L("Building block"), () => { uint tex = _pic != 0 && d.Textures.ContainsKey(_pic) ? _pic : Plain.Use(d); var s = Shape with { Tex = tex }; m = d.Add(new MeshObj { Name = ShapeTitle(Shape.Kind), Mesh = s.Make(), Pos = (Math.Abs(n.Y) < .5 && Shape.Kind == ShapeKind.Box ? p + n * (Shape.D / 2) : p).F, Collide = ColMode.Faces, Sound = _colSound }); if (Math.Abs(n.Y) < .5) m.Rot = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)Math.Atan2(n.X, n.Z)); ColMake.Update(d, m); if (Shape.Kind == ShapeKind.Railing && Shape.H is > 700 and < 1500) Say(L("Tip: 'Find railings and ledges' in the Movement step makes it climbable."), Grade.Info); }); Sel.Set(m.Id); if (!ImGui.GetIO().KeyShift) UseTool(Tool.Move); return m;
+        p = p.Round; var d = Doc!; MeshObj m = null!; Edit(L("Building block"), () => { uint tex = _pic != 0 && d.Textures.ContainsKey(_pic) ? _pic : Plain.Use(d); var s = Shape with { Tex = tex }; m = d.Add(new MeshObj { Name = ShapeTitle(Shape.Kind), Mesh = s.Make(), Pos = (Math.Abs(n.Y) < .5 && Shape.Kind == ShapeKind.Box ? p + n * (Shape.D / 2) : p).F, Collide = ColMode.Faces, Sound = _colSound }); if (Math.Abs(n.Y) < .5) m.Rot = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)Math.Atan2(n.X, n.Z)); ColMake.Update(d, m); if (Shape.Kind == ShapeKind.Railing && Shape.H is > 700 and < 1500) Say(L("Tip: 'Find railings and ledges' in the Movement step makes it climbable."), Grade.Info); }); Sel.Set(m.Id); if (!ImGui.GetIO().KeyShift) UseTool(Tool.Move); return m;
     }
 
     public CatchObj AddCatch(V3 a, V3 b, CatchKind k, Vector3 eye)

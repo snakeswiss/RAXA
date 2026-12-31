@@ -57,6 +57,8 @@ public sealed class MeshObj : Item
     public bool Behind;
     /// <summary>The level as it is in the file.</summary>
     public bool Original;
+    /// <summary>A thing that the program makes: its statement, the named place it stands on (0 = numbers) and where it was read.</summary>
+    public string? Key; public uint Seat; public V3 From;
     Box? _b;
 
     public override Part Part => Role switch { Role.Level => Part.Model, Role.Guide => Part.None, _ => Part.Script };

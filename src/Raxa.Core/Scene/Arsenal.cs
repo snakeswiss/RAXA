@@ -24,7 +24,7 @@ public static class Arsenal
     /// <summary>Every stage that bodies or motions are taken from.</summary>
     public static IEnumerable<string> Stages(int game) => (game == 1 ? First : Plus).Concat((game == 1 ? FirstBodies : PlusBodies).Values).Distinct();
     /// <summary>Only the bodies and motions of a stage: what the program keeps in memory.</summary>
-    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.Contains("_def") || f.name.Contains("_lod")));
+    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.StartsWith("researcher.mt") || f.name.Contains("_def") || f.name.Contains("_lod")));
     /// <summary>Units to choose from: one for each body.</summary>
     public static IEnumerable<int> Units(int game) => Enumerable.Range(0, 32).Where(u => Troops.Model(game, u).Length > 0).GroupBy(u => Troops.Model(game, u)).Select(g => g.First()).Where(u => (game == 1 ? FirstBodies : PlusBodies).ContainsKey(Troops.Model(game, u)));
 
@@ -89,9 +89,16 @@ public static class Arsenal
     /// <summary>Adds the motions from other stages of the disc. Returns the weapons that still lack them.</summary>
     public static List<int> Fill(Stage st, int game, IReadOnlyCollection<int> numbers, List<string> notes)
     {
-        if (st.Get("enemy.mtar") is not { } a) return []; if (More(a, st.Get("enemy.mtsq"), game, numbers, out var x, out var e) is > 0 and var n) { var had = Lacks(a, numbers).Except(Lacks(x, numbers)).Select(Arms.Plain).Distinct(); st.Put("enemy.mtar", x); if (e != null) st.Put("enemy.mtsq", e); notes.Add(Tr.T("Motions for {0} added, {1} bytes", string.Join(", ", had), n)); }
+        if (numbers.Contains(0)) Calm(st, game, notes); if (st.Get("enemy.mtar") is not { } a) return []; if (More(a, st.Get("enemy.mtsq"), game, numbers, out var x, out var e) is > 0 and var n) { var had = Lacks(a, numbers).Except(Lacks(x, numbers)).Select(Arms.Plain).Distinct(); st.Put("enemy.mtar", x); if (e != null) st.Put("enemy.mtsq", e); notes.Add(Tr.T("Motions for {0} added, {1} bytes", string.Join(", ", had), n)); }
         foreach (var r in st.Local.Keys.ToList()) if (st.Local[r].TryGetValue("enemy.mtar", out var m) && More(m, st.Local[r].GetValueOrDefault("enemy.mtsq"), game, numbers, out x, out e) > 0) { st.PutLocal(r, "enemy.mtar", x); if (e != null) st.PutLocal(r, "enemy.mtsq", e); }
         return Missing(st, numbers);
+    }
+
+    /// <summary>People without a weapon move by a file of their own, which not every stage has.</summary>
+    static void Calm(Stage st, int game, List<string> notes)
+    {
+        if (st.Has("researcher.mtar") || Source == null) return; var at = game == 1 ? "st08" : "trneko0100"; if (Source(game, "", at) is not { } from || from.Get("researcher.mtar") is not { } a) return; st.Put("researcher.mtar", a); if (from.Get("researcher.mtsq") is { } e) st.Put("researcher.mtsq", e);
+        foreach (var r in st.Local.Keys.ToList()) if (Source(game, r, at) is { } own && own.Get("researcher.mtar") is { } b) { st.PutLocal(r, "researcher.mtar", b); if (own.Get("researcher.mtsq") is { } q) st.PutLocal(r, "researcher.mtsq", q); } notes.Add(Tr.T("Motions for people without a weapon added, {0} bytes", a.Length));
     }
 
     static int More(byte[] mtar, byte[]? events, int game, IEnumerable<int> numbers, out byte[] a, out byte[]? e)

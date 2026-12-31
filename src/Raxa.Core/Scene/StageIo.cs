@@ -32,7 +32,7 @@ public static class StageIo
             foreach (var p in sc.MovingPictures()) if (models.TryGetValue(p.Model, out var f) && !Own(f.name)) Try(f.name, () => d.Load(new MeshObj { Name = f.name[..^4], Mesh = new Mdp(f.data).Faces, Role = Role.Prop, Model = f.name[..^4], Record = -2, Pos = p.Pos, Drift = new Drift { U = p.U, V = p.V } }));
             d.Fx = new Fx { Weather = Effects.HasWeather(st) ? new Weather() : null, Breath = Effects.HasBreath(st) ? new Breath() : null };
         }
-        if (st.GeomName is { } gn) Try(gn, () => LoadGeom(d, new Geom(st.Files[gn]), sc)); d.SavedRev = d.Rev; return d;
+        if (st.GeomName is { } gn) Try(gn, () => LoadGeom(d, new Geom(st.Files[gn]), sc)); if (sc != null && d.Mission == null) Try("things", () => Fixtures.Read(d, sc.G, st)); d.SavedRev = d.Rev; return d;
     }
 
     static bool Own(string file) => file.StartsWith("snow_") || file.StartsWith("breath");
@@ -141,9 +141,9 @@ public static class StageIo
                 if ((dirty & Part.Script) != 0)
                 {
                     foreach (var p in s.Props()) placed.Add(p.Model);
-                    s.SetProps(props.Where(m => m.Drift == null && (foreign || m.Record != -3)).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky || m.Behind, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0, foreign ? [] : d.All<MeshObj>().Where(m => m.Model == null && m.Record >= 0).Select(m => m.Record).ToHashSet());
+                    s.SetProps(props.Where(m => m.Drift == null && (foreign || m.Record is not (-3 or Fixtures.Mark))).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky || m.Behind, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0, foreign ? [] : d.All<MeshObj>().Where(m => m.Model == null && m.Record >= 0).Select(m => m.Record).ToHashSet());
                     s.SetMovingPictures(props.Where(m => m.Drift != null).Select(m => new StageScript.MovingPicture(Hash.Str24(m.Model!), m.Pos, m.Drift!.U, m.Drift.V)).ToList(), h => FallCodes.Contains(h));
-                    Part2(d, s, n, foreign, notes); if (!foreign) Mission.Write(d, s.G, notes);
+                    Part2(d, s, n, foreign, notes); if (d.Mission == null && (!foreign || !Mission.IsSolo(s.G))) Fixtures.Write(d, s.G, foreign || d.Fx.Bare); if (!foreign) Mission.Write(d, s.G, notes);
                 }
                 if ((dirty & Part.Look) != 0) s.WriteLook(s.ReadLook(), d.Look); list.Add((n, s));
             }
@@ -187,7 +187,7 @@ public static class StageIo
     public static MapDoc NewFrom(Stage st, string title, List<string> notes)
     {
         var d = Load(st, notes); d.Begin("new"); d.Title = title; foreach (var i in d.Items.ToList()) if (i is MeshObj { Role: Role.Level } or ColObj or ZoneObj or CornerObj or CatchObj or LadderObj or LightObj || i is MeshObj { Role: Role.Prop }) d.Remove(i.Id);
-        d.Lines = []; d.Sun = new LightSet(); if (d.Mission != null) Mission.Strip(d); d.Fx = new Fx { WeatherNew = d.Fx.Weather != null, BreathNew = d.Fx.Breath != null }; d.Dirty |= Part.Model | Part.Collision | Part.Light | Part.Script; d.ClearHistory(); return d;
+        d.Lines = []; d.Sun = new LightSet(); if (d.Mission != null) Mission.Strip(d); d.Fx = new Fx { Bare = d.Mission == null, WeatherNew = d.Fx.Weather != null, BreathNew = d.Fx.Breath != null }; d.Dirty |= Part.Model | Part.Collision | Part.Light | Part.Script; d.ClearHistory(); return d;
     }
 
     /// <summary>A map without a base stage: standard places in a ring, nothing else.</summary>

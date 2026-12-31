@@ -10,6 +10,8 @@ public sealed record Fx
     public Weather? Weather { get; init; } public Breath? Breath { get; init; } public MapPlan? Map { get; init; }
     /// <summary>Own commands in text form, put into the script of every region.</summary>
     public string Commands { get; init; } = "";
+    /// <summary>Things of a versus stage that were read as models, see <see cref="Fixtures"/>; Bare = the script keeps none of its own.</summary>
+    public List<string> Things { get; init; } = []; public bool Bare { get; init; }
     /// <summary>Which of them changed, so that a save leaves the others alone.</summary>
     public bool WeatherNew { get; init; } public bool BreathNew { get; init; } public bool MapNew { get; init; }
 }
