@@ -9,13 +9,11 @@ public static class Arms
 {
     /// <summary>Item of every weapon number of the scripts, 0 = nothing. The same in both games.</summary>
     static readonly int[] Items = [0, 2, 2, 1, 1, 8, 8, 8, 12, 12, 14, 14, 4, 4, 3, 3, 13, 13, 10, 15, 15, 17, 17, 16, 16, 18];
-    static readonly (int item, string name, string model)[] All =
+    static readonly (int item, string name, uint model, int own)[] All =
     [
-        (1, "MK22", "mk22"), (2, "M1911A1", "m1911a1"), (3, "SAA", "saa_model"), (4, "Scorpion", "scorpion_vz61_model"), (6, "M16A1", ""), (7, "XM177E2", "xm177"), (8, "AK-47", "akm_model"), (9, "M37", "ithaca_model"), (10, "M870", ""), (11, "M63", "m63_model"),
-        (12, "SVD", "svd_doragunov_model"), (13, "Mosin Nagant", "mosin_nagant_model"), (14, "RPG-7", "rpg7_model"), (15, "M10", ""), (16, "Laser rifle", ""), (17, "Machete", ""), (18, "M16A1 + M203", "m16a_m203_model"),
+        (1, "M16A1", 0x01D832, 8), (2, "AK-47", 0x6D9111, 10), (3, "XM177E2", 0xB74B1E, 9), (4, "Scorpion", 0xF6D54A, 6), (5, "M10", 0x920FA6, 7), (6, "M63", 0x77DA91, 13), (7, "MK22", 0x383272, 3), (8, "M1911A1", 0xA96BF6, 4), (9, "SAA", 0x7F3E11, 5),
+        (10, "SVD", 0xDB2C8F, 14), (11, "Mosin Nagant", 0x7DE615, 15), (12, "M37", 0x6D846E, 11), (13, "M870", 0x3CABE5, 12), (14, "RPG-7", 0xBC639F, 16), (15, "FAMAS", 0x614074, 33), (16, "M4A1", 0x41568F, 34), (17, "AKS74-U", 0x612AF0, 35), (18, "P90", 0x3163C5, 37),
     ];
-    /// <summary>Models whose file name is not known, by the hash that the disc has.</summary>
-    static readonly Dictionary<int, uint> Hashes = new() { [6] = 0x01D832, [10] = 0x3CABE5, [15] = 0x920FA6, [16] = 0x591D57 };
 
     public static int Count => Items.Length;
     public static int Item(int number) => number > 0 && number < Items.Length ? Items[number] : 0;
@@ -24,11 +22,13 @@ public static class Arms
     /// <summary>Name for lists: weapons that appear twice carry their number.</summary>
     public static string Title(int number) => Plain(number) + (number == Arsenal.WithShield ? " + " + Tr.T("shield") : "") + (Items.Count(i => i == Item(number)) > 1 && number > 0 ? $"  ({number})" : "");
     public static string Plain(int number) => All.FirstOrDefault(a => a.item == Item(number)).name ?? Tr.T("no weapon");
-    public static uint Model(int item) => Hashes.TryGetValue(item, out var h) ? h : All.FirstOrDefault(a => a.item == item).model is { Length: > 0 } n ? Hash.Str24(n) : 0;
-    public static IEnumerable<uint> Models => All.Select(a => Model(a.item)).Where(h => h != 0);
+    public static uint Model(int item) => All.FirstOrDefault(a => a.item == item).model;
+    /// <summary>The player's number of a weapon: the loader of a stage counts that way.</summary>
+    public static int Own(int item) => All.FirstOrDefault(a => a.item == item).own;
+    public static IEnumerable<uint> Models => All.Select(a => a.model);
     /// <summary>Joint of the right hand, and how the games put a weapon into it: barrel along the arm, sights to the thumb.</summary>
     public const uint Hand = 0x25D67D;
-    public static Matrix4x4 Grip(int item) { var at = item is 1 or 2 or 3 ? new Vector3(-125.9f, -14.7f, 42.8f) : new Vector3(-132.2f, -8.6f, 36.2f); return new(0, -1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, at.X, at.Y, at.Z, 1); }
+    public static Matrix4x4 Grip(int item) { var at = item is 7 or 8 or 9 ? new Vector3(-125.9f, -14.7f, 42.8f) : new Vector3(-132.2f, -8.6f, 36.2f); return new(0, -1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, at.X, at.Y, at.Z, 1); }
 }
 
 /// <summary>Soldiers of the games: the unit number of a script stands for a model.</summary>

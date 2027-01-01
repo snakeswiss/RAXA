@@ -134,7 +134,7 @@ public static class Arsenal
     /// <summary>The stage loads the weapons that the player brings and those of the boxes; the ones of the soldiers have to be named.</summary>
     public static void Load(Gcx g, IEnumerable<int> numbers)
     {
-        var items = numbers.Select(Arms.Item).Where(i => i > 0).Distinct().Order().Take(Most).Select(i => i + 2).ToList(); var call = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') == null); var own = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') != null);
+        var items = numbers.Select(Arms.Item).Where(i => i > 0).Distinct().Order().Take(Most).Select(Arms.Own).ToList(); var call = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') == null); var own = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') != null);
         if (own != null) { var w = own.Opt('W')!; w.Args.Clear(); w.Args.AddRange(items.ConvertAll(Tok.Int)); return; }
         if (items.Count == 0 || call?.Opt('p')?.Args.Find(a => a.Kind == 8) is not { } next) return;
         var line = new Tok { Kind = 0x80, Args = [.. Gcl.Parse($"chara h{Loader:x6} h{LoaderName:x6} -W {string.Join(' ', items)} -p @{next.Raw[1] | next.Raw[2] << 8}").Where(t => t.Kind != 0), Tok.End] }; int no = g.AddProc(line); next.Raw = [next.Raw[0], (byte)no, (byte)(no >> 8)];
