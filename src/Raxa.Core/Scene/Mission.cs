@@ -171,7 +171,7 @@ public static partial class Mission
                 }
             run.Store(); var dead = new HashSet<Tok>(); foreach (var key in m.Gone) if (at.TryGetValue(key, out int i)) dead.Add(Root(run.All[i])); if (dead.Count > 0) foreach (var b in g.Blocks().ToList()) b.RemoveAll(dead.Contains);
         }
-        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); if (Soldiers(g, men, notes) is { } home) WriteGear(g, d, home, notes); Arsenal.Load(g, men.Select(o => o.Weapon)); if (Memory.GameOf(d.Base) is var game and > 0) Arsenal.Enrol(g, game, men.Select(o => o.Unit));
+        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); if (Soldiers(g, men, notes) is { Count: > 0 } homes) WriteGear(g, d, homes, notes); Arsenal.Load(g, men.Select(o => o.Weapon)); if (Memory.GameOf(d.Base) is var game and > 0) Arsenal.Enrol(g, game, men.Select(o => o.Unit));
     }
 
     /// <summary>Keeps soldiers on their routes after a change: whoever was moved in this step leads.</summary>
@@ -217,11 +217,11 @@ public static partial class Mission
 
     /// <summary>Name of the men who come after an alarm.</summary>
     const string Backup = "hbf2379:";
-    static Tok? Soldiers(Gcx g, List<GuardObj> l, List<string> notes)
+    static List<Tok> Soldiers(Gcx g, List<GuardObj> l, List<string> notes)
     {
         // the type stands for the voices too: only the ones of the base stage are there
         var voices = Arsenal.Enrolled(g).Select(Troops.TypeOf).Where(t => t >= 0).ToHashSet();
-        var (note, make) = l.Count > 0 ? Routines(g) : (0, 0); Tok? home = null; var run = new GclRun(g); var units = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).Select(a => a.Opt('u')![0].N).Distinct().ToList(); if (units.Count == 0) throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
+        var (note, make) = l.Count > 0 ? Routines(g) : (0, 0); var homes = new List<Tok>(); var run = new GclRun(g); var units = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).Select(a => a.Opt('u')![0].N).Distinct().ToList(); if (units.Count == 0) throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
         // the script draws one of several layouts. Our men stand in the first unit of each, the other units go; only the men who come after an alarm stay
         var hosts = new HashSet<int>(); var makers = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).SelectMany(a => a.Path.Where(x => x.Call.Kind == 0x70 && x.Args.Exists(v => v.Kind == Val.Kinds.Proc && v.N == a.Opt('u')![0].N))).Select(x => x.Call.Call).ToHashSet();
         bool Late(int p) => Gcl.Write(g.Body.Find(b => g.ProcOf(b) == p)!.Args.Where(x => x.Kind != 0)).Contains(Backup);
@@ -233,10 +233,10 @@ public static partial class Mission
         for (int i = 0; i < units.Count; i++)
         {
             var body = g.Body.Find(b => g.ProcOf(b) == units[i])!; if (!hosts.Contains(units[i]) && Late(units[i])) continue; body.Args.Clear();
-            if (hosts.Contains(units[i])) { home ??= body; foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(voices.Count == 0 || voices.Contains(o.Type) ? o.Type : voices.Min()), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); } }
+            if (hosts.Contains(units[i])) { homes.Add(body); foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(voices.Count == 0 || voices.Contains(o.Type) ? o.Type : voices.Min()), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); } }
             body.Args.Add(Tok.End);
         }
-        notes.Add(Tr.T("{0} soldiers", l.Count)); return home;
+        notes.Add(Tr.T("{0} soldiers", l.Count)); return homes;
     }
     static Tok CallOf(int proc, List<Tok> args) => new() { Kind = 0x70, Raw = [(byte)proc, (byte)(proc >> 8)], Args = [.. args, Tok.End] };
 }

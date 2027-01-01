@@ -114,14 +114,14 @@ public static partial class Mission
     static bool Makes(Tok t, Func<uint, bool> of) => t.Kind == 0x60 && t.Cmd == GclRun.Chara && t.Args.Count > 0 && t.Args[0].Kind == 6 && of(t.Args[0].Hash);
 
     /// <summary>Exactly the cameras, mines and dogs of the list: the script's own ones go, ours are made where the soldiers are.</summary>
-    static void WriteGear(Gcx g, MapDoc d, Tok home, List<string> notes)
+    static void WriteGear(Gcx g, MapDoc d, List<Tok> homes, List<string> notes)
     {
-        if (d.Mission is not { Gears.Count: > 0 } m) return; int dogs = g.Blocks().SelectMany(b => b).Where(t => Makes(t, c => c == DogsClass)).Select(t => t.Opt('u')?.Args.FirstOrDefault(x => x.Kind == 8)).OfType<Tok>().Select(t => t.Raw[1] | t.Raw[2] << 8).FirstOrDefault();
+        if (d.Mission is not { Gears.Count: > 0 } m) return; var dogs = g.Blocks().SelectMany(b => b).Where(t => Makes(t, c => c == DogsClass)).Select(t => t.Opt('u')?.Args.FirstOrDefault(x => x.Kind == 8)).OfType<Tok>().Select(t => t.Raw[1] | t.Raw[2] << 8).Distinct().ToList(); var kennels = g.Body.Where(b => g.ProcOf(b) is > 0 and var p && dogs.Contains(p)).ToList();
         foreach (var b in g.Blocks().ToList()) b.RemoveAll(t => Makes(t, c => SeatedKind(c) is { } k && IsGear(k)) || Makes(t, c => c == CrateClass) && t.Args.Count > 1 && t.Args[1].Kind == 0xD && t.Args[1].Hash == BarrelWord); int n = 0;
         foreach (var t in d.All<ThingObj>().Where(t => IsGear(t.Kind)).OrderBy(t => t.Kind).ThenBy(t => t.No))
         {
             if (m.Gears.Find(x => x.Kind == t.Kind) is not { } p) continue; var s = Made(d, t, p);
-            var to = t.Kind == ThingKind.Dog && dogs > 0 ? g.Body.Find(b => g.ProcOf(b) == dogs) ?? home : home; int at = to.Args.Count; while (at > 0 && to.Args[at - 1].Kind == 0) at--; to.Args.InsertRange(at, s.Where(x => x.Kind != 0)); n++;
+foreach (var to in t.Kind == ThingKind.Dog && kennels.Count > 0 ? kennels : homes) { int at = to.Args.Count; while (at > 0 && to.Args[at - 1].Kind == 0) at--; to.Args.InsertRange(at, s.Where(x => x.Kind != 0).Select(x => x.Clone())); } n++;
         }
         if (n > 0) notes.Add(Tr.T("{0} cameras, mines and dogs", n));
     }
