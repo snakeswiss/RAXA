@@ -11,5 +11,6 @@
     <EmbeddedResource Include="Formats/links.bin" LogicalName="links.bin" />
     <EmbeddedResource Include="Scene/memory.txt" LogicalName="memory.txt" />
     <EmbeddedResource Include="Scene/bases.txt" LogicalName="bases.txt" />
+    <EmbeddedResource Include="Sound/atrac.bin" LogicalName="atrac.bin" />
   </ItemGroup>
 </Project>
