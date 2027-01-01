@@ -13,6 +13,8 @@ RAXA is licensed under the GNU General Public License, version 2 or later (see [
 | [StbImageSharp](https://github.com/StbSharp/StbImageSharp), [StbImageWriteSharp](https://github.com/StbSharp/StbImageWriteSharp) | public domain |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) | MIT |
 | [Skia](https://skia.org) | BSD 3-clause |
+| [NLayer](https://github.com/naudio/NLayer) | MIT |
+| [FFmpeg](https://ffmpeg.org) (tables of the ATRAC3plus format only) | LGPL 2.1 or later |
 | [xUnit](https://github.com/xunit/xunit) (tests only) | Apache 2.0 |
 | Barlow Condensed, Fira Sans, JetBrains Mono, Noto Sans CJK, Noto Sans Arabic | SIL Open Font License 1.1, texts in `src/Raxa/Assets/fonts/licenses` |
 

@@ -65,6 +65,8 @@ What players stand on, what stops them and what stops bullets. **Make collision 
 
 ![collision](docs/images/collision.jpg)
 
+**Generate every collision automatically** goes further: fences that bullets pass, invisible walls, railings and ledges, wall corners, ladders, crawl spaces and water come with it. It is a start, not a finished map. Walk through it with `F5` and correct it by hand. What you made or changed yourself stays when you press it again.
+
 ### 4. Movement
 
 - **Railings and ledges** that a player can hang from: RAXA finds them. A railing has to stand at the edge of the floor, with a drop of at least 3.5 m.
@@ -103,6 +105,10 @@ Snow, rain, dust in the air, breath in the cold, moving pictures, doors and vehi
 Explosive barrels work in a match too: whoever shoots one hurts everybody beside it, and every player sees the same. In a versus map they need SOVIET PATROL BASE (`n02kai`, in Portable Ops `n02`) as the base stage.
 
 ![snow and rain, third person and first person view](docs/images/game_weather.jpg)
+
+#### Music
+
+Open **Music of the map** and give RAXA a MP3 or a WAV file. It finds the part that can repeat, packs the piece in the format of the game and plays it the way the game will. The music shares the memory of the map: the window shows what is left. Use only music that you may use.
 
 ### 9. Finish
 

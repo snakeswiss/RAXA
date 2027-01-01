@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.4.0
+
+- Own music: a MP3 or WAV file becomes the music of a versus map or a mission. RAXA finds the part that can repeat, packs it in the format of the game and plays it the way the game will
+- Missions have one piece for quiet times and one for the alarm
+- "Generate every collision automatically": floors, walls, fences, invisible walls, railings, ledges, wall corners, ladders, crawl spaces and water in one go. It is a start: walk through the map and correct it by hand
+- Soldiers of a mission walk round obstacles, search the whole map and come after an alarm; they carry the right weapons and speak with their own voices
+- A versus map that becomes a mission keeps its own background, sky and dust; nothing of the base stage stays in it
+- The map in the pause menu can be drawn for missions too
+
 ## 7.3.0
 
 - Imported models bring their pictures along: RAXA finds them by name beside the model, in folders around it and in ZIP files, even when the file carries the paths of another computer
