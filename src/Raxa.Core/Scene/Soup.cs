@@ -51,6 +51,26 @@ public sealed class Soup
         else if (C != null) C[i] = Vector3.One;
     }
 
+    /// <summary>Cuts every edge longer than max in the middle, again and again. Faces that share an edge are cut at the same place, so no gaps open.</summary>
+    public Soup CutLong(float max)
+    {
+        var s = this; float q = max * max; bool Far(Soup z, int a, int b) => Vector3.DistanceSquared(z.P[a], z.P[b]) > q;
+        for (int round = 0; round < 12; round++)
+        {
+            bool any = false; for (int t = 0; t < s.Count && !any; t++) any = Far(s, 3 * t, 3 * t + 1) || Far(s, 3 * t + 1, 3 * t + 2) || Far(s, 3 * t + 2, 3 * t); if (!any) return s; var r = new Soup();
+            for (int t = 0; t < s.Count; t++)
+            {
+                int a = 3 * t, b = a + 1, c = a + 2; bool ab = Far(s, a, b), bc = Far(s, b, c), ca = Far(s, c, a); int n = (ab ? 1 : 0) + (bc ? 1 : 0) + (ca ? 1 : 0); if (n == 0) { r.AddFrom(s, t); continue; }
+                void Face(params (int i, int j)[] v) { int x = r.Add(s.Tex[t], s.Mode[t], s.Order[t]); for (int k = 0; k < 3; k++) { var (i, j) = v[k]; if (i == j) r.Corner(x, k, s.P[i], s.N[i], s.UV[i], s.A[i], s.C?[i]); else { var m = s.N[i] + s.N[j]; r.Corner(x, k, (s.P[i] + s.P[j]) / 2, m.LengthSquared() > 1e-6f ? Vector3.Normalize(m) : s.N[i], (s.UV[i] + s.UV[j]) / 2, (s.A[i] + s.A[j]) / 2, s.C == null ? null : (s.C[i] + s.C[j]) / 2); } } }
+                if (n == 3) { Face((a, a), (a, b), (c, a)); Face((a, b), (b, b), (b, c)); Face((c, a), (b, c), (c, c)); Face((a, b), (b, c), (c, a)); continue; }
+                while (n == 1 ? !ab : !(ab && bc)) { (a, b, c) = (b, c, a); (ab, bc, ca) = (bc, ca, ab); }
+                if (n == 1) { Face((a, a), (a, b), (c, c)); Face((a, b), (b, b), (c, c)); } else { Face((a, b), (b, b), (b, c)); Face((a, a), (a, b), (b, c)); Face((a, a), (b, c), (c, c)); }
+            }
+            s = r;
+        }
+        return s;
+    }
+
     public void AddFrom(Soup s, int t)
     {
         int i = Add(s.Tex[t], s.Mode[t], s.Order[t]);

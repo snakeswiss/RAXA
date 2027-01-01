@@ -32,7 +32,11 @@ public static class MdpWriter
         public int Runtime => 370 * Meshes + 170 * Strips;
     }
 
-    public static Result Write(Soup s, uint nameHash, Options? opt = null)
+    sealed class TooLong : Exception;
+    /// <summary>A piece of the model can be 65 m long at most.</summary>
+    public static Result Write(Soup s, uint nameHash, Options? opt = null) { try { return Make(s, nameHash, opt); } catch (TooLong) { return Make(s.CutLong(30000), nameHash, opt); } }
+
+    static Result Make(Soup s, uint nameHash, Options? opt)
     {
         opt ??= new();
         s = CutLongTiles(s);
@@ -296,7 +300,7 @@ public static class MdpWriter
             var m = M[i]; var bx = Box.Empty;
             foreach (var s in m.Strips) foreach (var v in s.V) bx.Add(new V3(v.X, v.Y, v.Z));
             all.Add(bx); var c = bx.Center.Round;
-            if ((bx.Hi - c).MaxPart > 32767 || (c - bx.Lo).MaxPart > 32767) throw new InvalidOperationException("a face of the level is longer than 65 m: cut it");
+            if ((bx.Hi - c).MaxPart > 32767 || (c - bx.Lo).MaxPart > 32767) throw new TooLong();
             var num = new Dictionary<Vtx, int>(); var V = new List<Vtx>(); var idx = new List<List<int>>();
             foreach (var s in m.Strips) { var l = new List<int>(); foreach (var v in s.V) { if (!num.TryGetValue(v, out var k)) { num[v] = k = V.Count; V.Add(v); } l.Add(k); } idx.Add(l); }
             if (V.Count > 65535) throw new InvalidOperationException("too many corners in one cell");

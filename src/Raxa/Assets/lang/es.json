@@ -6,7 +6,6 @@
  "Blender could not export the file: {0}": "Blender no pudo exportar el archivo: {0}",
  "this file is damaged or of a kind that RAXA does not know": "este archivo está dañado o es de un tipo que RAXA no conoce",
  "there is no model in this file": "no hay ningún modelo en este archivo",
- "{0}: the picture {1} was not found": "{0}: no se encontró la imagen {1}",
  "the model library (Assimp) is missing: unpack the whole RAXA archive again": "falta la biblioteca de modelos (Assimp): descomprime otra vez todo el archivo de RAXA",
  "this picture cannot be read": "esta imagen no se puede leer",
  "there is no PSP_GAME folder in {0}": "no hay carpeta PSP_GAME en {0}",
@@ -1053,5 +1052,11 @@
  "n01kai is the usual base. For moving water take n06kai.": "n01kai es la base habitual. Para agua en movimiento usa n06kai.",
  "Add a barrel": "Añadir un barril",
  "The base stage of this map has no barrels.": "El stage base de este mapa no tiene barriles.",
- "It falls around the own soldier, in front of the camera, and stops under a roof.": "Cae alrededor del propio soldado, delante de la cámara, y se detiene bajo un techo."
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "Cae alrededor del propio soldado, delante de la cámara, y se detiene bajo un techo.",
+ "Pictures not found ({0}): {1}": "Imágenes no encontradas ({0}): {1}",
+ "{0} models are in it, this one was taken: {1}": "Contiene {0} modelos, se ha tomado este: {1}",
+ "this ZIP file is too big": "este archivo ZIP es demasiado grande",
+ "Where are the pictures? ...": "¿Dónde están las imágenes? ...",
+ "Choose the folder or ZIP file with the pictures": "Elige la carpeta o el archivo ZIP con las imágenes",
+ "Or drop the folder, the ZIP file or the pictures on this window. Faces without a picture stay grey.": "O suelta la carpeta, el ZIP o las imágenes en esta ventana. Las caras sin imagen quedan grises."
 }

@@ -6,7 +6,6 @@
  "Blender could not export the file: {0}": "Blenderがファイルを書き出せませんでした：{0}",
  "this file is damaged or of a kind that RAXA does not know": "このファイルは壊れているか、RAXAが知らない種類です",
  "there is no model in this file": "このファイルにモデルはありません",
- "{0}: the picture {1} was not found": "{0}：画像 {1} が見つかりません",
  "the model library (Assimp) is missing: unpack the whole RAXA archive again": "モデル用ライブラリ（Assimp）がありません：RAXAのアーカイブを全部展開し直してください",
  "this picture cannot be read": "この画像は読めません",
  "there is no PSP_GAME folder in {0}": "{0} にPSP_GAMEフォルダーがありません",
@@ -1053,5 +1052,11 @@
  "n01kai is the usual base. For moving water take n06kai.": "ふつうの土台はn01kaiです。動く水にはn06kaiを使います。",
  "Add a barrel": "ドラム缶を置く",
  "The base stage of this map has no barrels.": "このマップの土台のステージにはドラム缶がありません。",
- "It falls around the own soldier, in front of the camera, and stops under a roof.": "自分の兵士のまわり、カメラの前に降ります。屋根の下では止まります。"
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "自分の兵士のまわり、カメラの前に降ります。屋根の下では止まります。",
+ "Pictures not found ({0}): {1}": "見つからない画像 ({0}): {1}",
+ "{0} models are in it, this one was taken: {1}": "{0} 個のモデルが入っています。使ったもの: {1}",
+ "this ZIP file is too big": "この ZIP ファイルは大きすぎます",
+ "Where are the pictures? ...": "画像の場所を選ぶ ...",
+ "Choose the folder or ZIP file with the pictures": "画像の入ったフォルダーまたは ZIP ファイルを選ぶ",
+ "Or drop the folder, the ZIP file or the pictures on this window. Faces without a picture stay grey.": "フォルダー、ZIP、画像をこのウィンドウにドロップすることもできます。画像のない面は灰色のままです。"
 }

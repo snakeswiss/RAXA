@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.3.0
+
+- Imported models bring their pictures along: RAXA finds them by name beside the model, in folders around it and in ZIP files, even when the file carries the paths of another computer
+- The import window lists the pictures that are missing and takes them from a folder, a ZIP file or a drop
+- A model and its pictures can be dropped together; a ZIP with everything in it opens directly
+- WebP pictures, also inside GLB files
+- BLEND files: pictures come along from every kind of material, not only from Principled BSDF
+- Repeat, shift and turn of a picture and the second set of uv come along from BLEND and GLB, repeat, shift and turn from FBX, repeat and shift from OBJ
+- Two different pictures with the same name no longer become one
+- A model with faces longer than 65 m, such as a sea in one piece, could not be exported; RAXA cuts them by itself now
+
 ## 7.2.0
 
 - Explosive barrels in versus maps on the base stages `n02kai` and `n02`: shots, damage and the broken barrel are the same for every player

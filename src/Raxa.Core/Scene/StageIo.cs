@@ -102,12 +102,15 @@ public static class StageIo
 
     static List<StageScript.Hold> Holds(MapDoc d) => d.All<CatchObj>().Select(c => c.OldZone != null && c.OldCall is { } o && o.Kind == (int)c.Kind && o.Steps == c.Steps ? new StageScript.Hold(o.Kind, o.Yaw, c.Zone, c.Line, o.Steps) : new StageScript.Hold((int)c.Kind, (int)Math.Round(c.Yaw!.Value) % 360, c.Zone, c.Line, c.Kind == CatchKind.Railing ? Math.Max(c.Steps, 1) : c.Steps)).ToList();
 
+    /// <summary>For models that did not come from the game. Its own maps have edges of 6 m where people walk and up to 35 m far away.</summary>
+    const float LongestEdge = 24000;
+
     /// <summary>Puts the map into the files of a stage (not on disk yet). target: another stage of the same or the other game, that takes over the whole map; null = the map's own stage, only what changed.</summary>
     public static Stage Apply(MapDoc d, SaveOptions opt, List<string> notes, Stage? target = null)
     {
         bool foreign = target != null, fresh = target == null && d.Base == null; var st = target?.Copy() ?? d.Base?.Copy() ?? new Stage { Name = d.Title }; var dirty = fresh || foreign ? (Part)0xFF : d.Dirty; var used = new HashSet<uint>(); foreach (var m in d.All<MeshObj>()) if (m.Role == Role.Level) for (int t = 0; t < m.Mesh.Count; t++) used.Add(m.Mesh.Tex[t]);
         string level = st.LevelName ?? "level_ground01.mdp"; uint nameHash = st.Get(level) is { } old ? new Mdp(old).NameHash : Hash.Str24("level_ground01"); bool model = (dirty & Part.Model) != 0;
-        if (model) { var s = d.LevelSoup(); if (s.Count == 0) throw new MapError("the map has no level model yet"); var r = MdpWriter.Write(s, nameHash, opt.Level); st.Put(level, r.Mdp); st.Put(level + "b", r.Mdpb); notes.Add(level + ": " + Tr.T("{0} faces, {1} meshes, {2} strips, {3} bytes", s.Count, r.Meshes, r.Strips, r.Mdp.Length + r.Mdpb.Length)); }
+        if (model) { var s = new Soup(); foreach (var m in d.All<MeshObj>().Where(m => m.Role == Role.Level)) s.AddAll(m.Original ? m.World() : m.World().CutLong(LongestEdge)); if (s.Count == 0) throw new MapError("the map has no level model yet"); var r = MdpWriter.Write(s, nameHash, opt.Level); st.Put(level, r.Mdp); st.Put(level + "b", r.Mdpb); notes.Add(level + ": " + Tr.T("{0} faces, {1} meshes, {2} strips, {3} bytes", s.Count, r.Meshes, r.Strips, r.Mdp.Length + r.Mdpb.Length)); }
         if (model || (dirty & Part.Textures) != 0)
         {
             string own = d.Base?.TexturesOf(d.Base.LevelName is { } bl && d.Base.Get(bl) is { } bm ? new Mdp(bm).NameHash : 0) ?? "", home = st.TexturesOf(nameHash) ?? "level_ground01.txp"; string? At(TexEntry t) => foreign && t.File == own ? home : foreign ? null : t.File;

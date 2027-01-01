@@ -50,7 +50,7 @@ sealed partial class App
     {
         _w = w; Set = Settings.Load(); Arsenal.Source = Donor; Loc.Set(Set.Lang.Length > 0 ? Set.Lang : Loc.System()); _gui = new ImGuiLayer(w); Theme.Night = Set.Night; Theme.Game = 2; Theme.Style(); for (int i = 0; i < 9; i++) Views[i] = new(); Views[2].Collision = true; Views[2].Shade = Shade.Plain; Views[3].Moves = Views[3].Corners = true; Views[3].Shade = Shade.Bright; Views[4].Zones = true; Views[4].Shade = Shade.Bright; Views[5].Places = true; Views[5].Shade = Shade.Bright; Views[6].Lights = true; Views[1].Shade = Shade.Bright; Views[8].Places = false; Views[8].Grid = false; Views[7].Grid = false;
         var l = Trim(PictureFile.Read(Loc.Asset("raxa.png"))); _logo = Tex.Make(l, true, false); (_logoW, _logoH) = (l.W, l.H); var r = PictureFile.Read(Loc.Asset("redcode.png")); _rci = Tex.Make(r, true, false); (_rciW, _rciH) = (r.W, r.H); var q = PictureFile.Read(Loc.Asset("savemgo.png")); _smgo = Tex.Make(q, true, false); (_smgoW, _smgoH) = (q.W, q.H);
-        w.FileDrop += e => { foreach (var f in e.FileNames.Take(8)) Later(() => OpenAny(f)); }; w.Closing += e => { if (Doc is { Unsaved: true } && !_quit) { e.Cancel = true; AskQuit(); } }; _crash = File.Exists(Settings.At("autosave.raxa")) ? Settings.At("autosave.raxa") : null;
+        w.FileDrop += e => { var l = e.FileNames.Take(500).ToList(); Later(() => Dropped(l)); }; w.Closing += e => { if (Doc is { Unsaved: true } && !_quit) { e.Cancel = true; AskQuit(); } }; _crash = File.Exists(Settings.At("autosave.raxa")) ? Settings.At("autosave.raxa") : null;
     }
     void AskQuit() => Ask(L("There are changes that are not saved."), L("Save and quit"), () => SaveProject(false, () => { _quit = true; _w.Close(); }), L("Quit without saving"), () => { _quit = true; _w.Close(); });
     bool _quit; public static string L(string s, params object[] a) => T(s, a);
@@ -128,7 +128,25 @@ sealed partial class App
     static bool Closed(IDisposable d) { d.Dispose(); return true; }
     (string path, List<string> stages, string find)? _oldDisc;
     public void ImportFrom(string p) => ImportFrom(p, null);
-    public void ImportFrom(string p, string? stage) { if (PictureFile.Is(p) && !Directory.Exists(p)) { Try(() => AddPicture(p)); return; } if (stage == null && File.Exists(p)) { using var x = Core.Formats.OldDisc.Open(p); if (x != null) { _oldDisc = (p, [.. x.Stages], ""); return; } } _oldDisc = null; Run(L("Reading {0}", stage ?? System.IO.Path.GetFileName(p.TrimEnd('/', '\\'))), _ => stage != null ? Imported.OpenDisc(p, stage) : Imported.Open(p, Set.Blender), im => { foreach (var n in im.Notes.Take(6)) Say(n, Grade.Warning); if (im.Models.Count == 0 && im.Collision.Count == 0 && im.Lights == null && im.Zones.Count == 0) { if (im.Pictures.Count > 0 && Doc != null) { Doc.Begin(L("Import pictures")); foreach (var e in im.Pictures.Values) if (!Doc.Textures.ContainsKey(e.Code)) Doc.SetTexture(e.Code, Imported.Small(e.Pic, 128), e.Name, e.Colors); Say(L("{0} pictures added.", im.Pictures.Count), Grade.Good); Go(Step.Pictures); } else Say(L("There is nothing in it that RAXA can use."), Grade.Warning); return; } _import = im; _importOpt = new() { ReplaceLevel = false }; }, true); }
+
+    /// <summary>A model and its pictures can come in one drop.</summary>
+    public void Dropped(List<string> l)
+    {
+        static string End(string f) => System.IO.Path.GetExtension(f).ToLowerInvariant(); bool Holder(string f) => Directory.Exists(f) || End(f) == ".zip" || PictureFile.Is(f);
+        if (_import is { Models.Count: > 0 } && l.All(Holder)) { MorePictures(l); return; }
+        var m = l.Where(f => !Directory.Exists(f) && Imported.SceneEndings.Contains(End(f))).ToList(); if (l.Count > 1 && m.Count == 1) { ImportFrom(m[0], null, l.Where(f => f != m[0] && Holder(f))); return; }
+        if (l.All(f => PictureFile.Is(f) && !Directory.Exists(f))) { foreach (var f in l) ImportFrom(f); return; } foreach (var f in l.Take(8)) OpenAny(f);
+    }
+
+    /// <summary>The window of the import lists the missing pictures itself.</summary>
+    static bool Lost(Imported im, string note) => im.Missing.Count > 0 && im.Models.Count > 0 && note.Contains(im.Missing[0]);
+
+    /// <summary>Reads the open import again, with more places to look for its pictures.</summary>
+    public void MorePictures(IEnumerable<string> where)
+    {
+        if (_import is not { } im) return; var more = im.More.Concat(where).Distinct().ToList(); Run(L("Reading {0}", System.IO.Path.GetFileName(im.Source.TrimEnd('/', '\\'))), _ => Imported.Open(im.Source, Set.Blender, more), n => { n.Scale = im.Scale; n.ZUp = im.ZUp; if (n.Models.Count == im.Models.Count) for (int i = 0; i < n.Models.Count; i++) n.Models[i].Take = im.Models[i].Take; foreach (var t in n.Notes.Take(6)) if (!Lost(n, t)) Say(t, Grade.Warning); _import = n; }, true);
+    }
+    public void ImportFrom(string p, string? stage, IEnumerable<string>? more = null) { if (PictureFile.Is(p) && !Directory.Exists(p)) { Try(() => AddPicture(p)); return; } if (stage == null && File.Exists(p)) { using var x = Core.Formats.OldDisc.Open(p); if (x != null) { _oldDisc = (p, [.. x.Stages], ""); return; } } _oldDisc = null; Run(L("Reading {0}", stage ?? System.IO.Path.GetFileName(p.TrimEnd('/', '\\'))), _ => stage != null ? Imported.OpenDisc(p, stage) : Imported.Open(p, Set.Blender, more), im => { foreach (var n in im.Notes.Take(6)) if (!Lost(im, n)) Say(n, Grade.Warning); if (im.Models.Count == 0 && im.Collision.Count == 0 && im.Lights == null && im.Zones.Count == 0) { if (im.Pictures.Count > 0 && Doc != null) { Doc.Begin(L("Import pictures")); foreach (var e in im.Pictures.Values) if (!Doc.Textures.ContainsKey(e.Code)) Doc.SetTexture(e.Code, Imported.Small(e.Pic, 128), e.Name, e.Colors); Say(L("{0} pictures added.", im.Pictures.Count), Grade.Good); Go(Step.Pictures); } else Say(L("There is nothing in it that RAXA can use."), Grade.Warning); return; } _import = im; _importOpt = new() { ReplaceLevel = false }; }, true); }
 
     // ---------------------------------------------------------------- edits of the selection
     public void Edit(string what, Action a, string? key = null) { if (Doc == null) return; Doc.Begin(what, key); try { a(); Mission.Sync(Doc); } catch (Exception e) when (Known(e)) { Doc.Cancel(); Fail(e); } }

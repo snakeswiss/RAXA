@@ -15,4 +15,7 @@
     <ProjectReference Include="../Raxa.Core/Raxa.Core.csproj" />
     <EmbeddedResource Include="Assets/fonts/*.ttf;Assets/fonts/*.otf;Assets/lang/*.json;Assets/*.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+  <Target Name="NoSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup><ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" /></ItemGroup>
+  </Target>
 </Project>

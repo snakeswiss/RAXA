@@ -6,7 +6,6 @@
  "Blender could not export the file: {0}": "لم يستطع Blender تصدير الملف: {0}",
  "this file is damaged or of a kind that RAXA does not know": "هذا الملف تالف أو من نوع لا يعرفه RAXA",
  "there is no model in this file": "لا يوجد نموذج في هذا الملف",
- "{0}: the picture {1} was not found": "{0}: لم يُعثر على الصورة {1}",
  "the model library (Assimp) is missing: unpack the whole RAXA archive again": "مكتبة النماذج (Assimp) مفقودة: فك ضغط أرشيف RAXA كاملًا مرة أخرى",
  "this picture cannot be read": "لا يمكن قراءة هذه الصورة",
  "there is no PSP_GAME folder in {0}": "لا يوجد مجلد PSP_GAME في {0}",
@@ -1053,5 +1052,11 @@
  "n01kai is the usual base. For moving water take n06kai.": "n01kai هي مرحلة الأساس المعتادة. للماء المتحرك استعمل n06kai.",
  "Add a barrel": "أضف برميلاً",
  "The base stage of this map has no barrels.": "مرحلة الأساس لهذه الخريطة لا تحتوي على براميل.",
- "It falls around the own soldier, in front of the camera, and stops under a roof.": "يتساقط حول جنديك أمام الكاميرا ويتوقف تحت السقف."
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "يتساقط حول جنديك أمام الكاميرا ويتوقف تحت السقف.",
+ "Pictures not found ({0}): {1}": "صور لم يتم العثور عليها ({0}): {1}",
+ "{0} models are in it, this one was taken: {1}": "يحتوي على {0} من النماذج، وتم أخذ هذا: {1}",
+ "this ZIP file is too big": "ملف ZIP هذا كبير جدًا",
+ "Where are the pictures? ...": "أين الصور؟ ...",
+ "Choose the folder or ZIP file with the pictures": "اختر المجلد أو ملف ZIP الذي يحتوي على الصور",
+ "Or drop the folder, the ZIP file or the pictures on this window. Faces without a picture stay grey.": "أو أسقط المجلد أو ملف ZIP أو الصور على هذه النافذة. تبقى الوجوه التي بلا صورة رمادية."
 }

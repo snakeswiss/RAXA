@@ -6,7 +6,6 @@
  "Blender could not export the file: {0}": "Blender не смог экспортировать файл: {0}",
  "this file is damaged or of a kind that RAXA does not know": "файл повреждён или неизвестного RAXA типа",
  "there is no model in this file": "в этом файле нет модели",
- "{0}: the picture {1} was not found": "{0}: картинка {1} не найдена",
  "the model library (Assimp) is missing: unpack the whole RAXA archive again": "нет библиотеки моделей (Assimp): распакуйте архив RAXA целиком ещё раз",
  "this picture cannot be read": "эту картинку не удаётся прочитать",
  "there is no PSP_GAME folder in {0}": "в {0} нет папки PSP_GAME",
@@ -1053,5 +1052,11 @@
  "n01kai is the usual base. For moving water take n06kai.": "n01kai - обычная база. Для движущейся воды возьмите n06kai.",
  "Add a barrel": "Добавить бочку",
  "The base stage of this map has no barrels.": "В базовом уровне этой карты нет бочек.",
- "It falls around the own soldier, in front of the camera, and stops under a roof.": "Падает вокруг своего солдата, перед камерой, и прекращается под крышей."
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "Падает вокруг своего солдата, перед камерой, и прекращается под крышей.",
+ "Pictures not found ({0}): {1}": "Изображения не найдены ({0}): {1}",
+ "{0} models are in it, this one was taken: {1}": "Внутри {0} моделей, взята эта: {1}",
+ "this ZIP file is too big": "этот ZIP-файл слишком большой",
+ "Where are the pictures? ...": "Где изображения? ...",
+ "Choose the folder or ZIP file with the pictures": "Выберите папку или ZIP-файл с изображениями",
+ "Or drop the folder, the ZIP file or the pictures on this window. Faces without a picture stay grey.": "Или перетащите папку, ZIP или изображения в это окно. Грани без изображения останутся серыми."
 }

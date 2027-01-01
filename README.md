@@ -141,10 +141,20 @@ What a mission can have depends on its base stage, because the program part of t
 
 | | Reads | Writes |
 | --- | --- | --- |
-| Models | FBX, OBJ, glTF, GLB, DAE, 3DS, PLY, STL, X, BLEND (with Blender installed) | FBX, OBJ, GLB |
+| Models | BLEND (with Blender installed), FBX, GLB, glTF, OBJ, DAE, 3DS, PLY, STL, X, and a ZIP with one of them | FBX, OBJ, GLB |
 | Portable Ops, Portable Ops Plus | stage folders, ISO, CSO, US, EU, JP | complete stages, US, EU, JP |
 | Metal Gear Solid 1, 2, 3, 4 | models and pictures of maps (KMD, KMS, MDL, MDN with their pictures). For MGS1 and MGS2 open the image of your own disc (.bin, .img, .iso) and choose the stage, for MGS4 one of the files stage00.dat to stage05.dat. | |
-| Pictures | PNG, JPG, TGA, BMP, GIF, PSD, DDS, PCX | PNG |
+| Pictures | PNG, JPG, TGA, BMP, GIF, PSD, DDS, PCX, WEBP | PNG |
+
+### Models with their pictures
+
+Press **Import**, or drop the file on the window. Drop the model and its pictures, folder or ZIP file together and RAXA takes both.
+
+- RAXA looks for every picture by its name: beside the model, in the folders below it, in a folder such as `textures` next to it, and in ZIP files that lie there. It does not matter that the file still carries the paths of another computer.
+- When pictures are missing, the import window names them. Press **Where are the pictures? ...** or drop the folder, the ZIP file or the pictures on the window.
+- **From Blender, take the .blend file itself or a .glb.** Blender leaves pictures out of FBX and OBJ files when the material has another shader than Principled BSDF. Repeat, shift and turn of a picture (Mapping node) come along from BLEND, GLB and FBX; OBJ knows repeat and shift.
+- Big faces, such as a sea in one piece, are cut by RAXA when it writes the map, because the PSP needs smaller ones.
+- 1 unit in the file is 1 metre. Compare the size in the import window: a soldier is 1.8 m tall.
 
 The reading of the older games is new and has been tried with few files so far. If one does not open, please write an issue with the name of the file and the message, not with the file itself.
 
@@ -174,6 +184,7 @@ A map gets played by everybody when it is in the SaveMGO service. For that, leav
 ## When something does not work
 
 - **The window does not open:** update the driver of the graphics card. OpenGL 3.3 is needed.
+- **Parts of an imported model are grey:** their picture was not found or is not in the file. The import window lists the names, see [Models with their pictures](#models-with-their-pictures).
 - **The check says that the map has no base stage:** add your disc in **Edit > Settings**, then choose the base in the export window.
 - **The game stops while it loads:** run the check and look at the memory. A project keeps everything, so attach the messages of the check to your issue.
 - **People have no weapon in the game:** the message of the check names what the base stage lacks. Add your disc in the settings: RAXA then takes it from there.

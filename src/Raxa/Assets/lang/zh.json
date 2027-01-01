@@ -6,7 +6,6 @@
  "Blender could not export the file: {0}": "Blender 无法导出该文件：{0}",
  "this file is damaged or of a kind that RAXA does not know": "文件已损坏，或是 RAXA 不认识的类型",
  "there is no model in this file": "这个文件里没有模型",
- "{0}: the picture {1} was not found": "{0}：找不到图片 {1}",
  "the model library (Assimp) is missing: unpack the whole RAXA archive again": "缺少模型库（Assimp）：请重新解压整个 RAXA 压缩包",
  "this picture cannot be read": "无法读取这张图片",
  "there is no PSP_GAME folder in {0}": "{0} 里没有 PSP_GAME 文件夹",
@@ -1053,5 +1052,11 @@
  "n01kai is the usual base. For moving water take n06kai.": "通常以 n01kai 为基础。需要流动的水时用 n06kai。",
  "Add a barrel": "添加油桶",
  "The base stage of this map has no barrels.": "这张地图的基础关卡没有油桶。",
- "It falls around the own soldier, in front of the camera, and stops under a roof.": "在自己的士兵周围、镜头前落下，到屋顶下就停止。"
+ "It falls around the own soldier, in front of the camera, and stops under a roof.": "在自己的士兵周围、镜头前落下，到屋顶下就停止。",
+ "Pictures not found ({0}): {1}": "未找到的图片 ({0})：{1}",
+ "{0} models are in it, this one was taken: {1}": "其中有 {0} 个模型，使用的是：{1}",
+ "this ZIP file is too big": "此 ZIP 文件太大",
+ "Where are the pictures? ...": "图片在哪里？...",
+ "Choose the folder or ZIP file with the pictures": "选择包含图片的文件夹或 ZIP 文件",
+ "Or drop the folder, the ZIP file or the pictures on this window. Faces without a picture stay grey.": "也可以把文件夹、ZIP 或图片拖到此窗口。没有图片的面保持灰色。"
 }
