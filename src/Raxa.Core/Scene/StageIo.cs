@@ -164,7 +164,7 @@ public static class StageIo
             }
             foreach (var (n, s) in list) { var b = s.G.Write(); if (!b.AsSpan().SequenceEqual(st.Files[n])) { st.Put(n, b); notes.Add(n + ": " + Tr.T("{0} bytes", b.Length)); } }
         }
-        return st;
+        Music.Put(d, st, notes); return st;
     }
     static readonly HashSet<uint> FallCodes = [Hash.Str24("snow_a"), Hash.Str24("snow_b")];
 

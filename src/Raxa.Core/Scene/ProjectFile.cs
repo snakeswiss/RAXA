@@ -38,7 +38,7 @@ public static class ProjectFile
         public override void Write(Utf8JsonWriter w, Soup v, JsonSerializerOptions o) { if (!_at.TryGetValue(v, out int i)) { _at[v] = i = All.Count; All.Add(v); } w.WriteNumberValue(i); }
     }
 
-    static readonly HashSet<Type> Records = [typeof(Look), typeof(Fx), typeof(Weather), typeof(Breath), typeof(Haze), typeof(Drift), typeof(MapPlan), typeof(MapPlan.Storey), typeof(ColStop), typeof(MissionInfo), typeof(Kit), typeof(Gear)];
+    static readonly HashSet<Type> Records = [typeof(Look), typeof(Fx), typeof(Weather), typeof(Breath), typeof(Haze), typeof(Drift), typeof(MapPlan), typeof(MapPlan.Storey), typeof(ColStop), typeof(MissionInfo), typeof(Kit), typeof(Gear), typeof(MusicPiece)];
     static JsonSerializerOptions Options(SoupJson s) => new()
     {
         IncludeFields = true, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new V3Json(), new Vec3Json(), new QuatJson(), s },
@@ -46,7 +46,7 @@ public static class ProjectFile
     };
     static readonly Dictionary<string, Type> Types = new() { ["model"] = typeof(MeshObj), ["collision"] = typeof(ColObj), ["zone"] = typeof(ZoneObj), ["corner"] = typeof(CornerObj), ["catch"] = typeof(CatchObj), ["ladder"] = typeof(LadderObj), ["place"] = typeof(PlaceObj), ["light"] = typeof(LightObj), ["route"] = typeof(RouteObj), ["soldier"] = typeof(GuardObj), ["thing"] = typeof(ThingObj) };
 
-    sealed class Head { public int Version; public string Title = ""; public Part Dirty; public LightHead Sun = new(); public Look Look = new(); public Fx Fx = new(); public MissionInfo? Mission; public Dictionary<long, int> Cases = []; public Geom.Grid? Cells; public List<uint> Sounds = []; public List<LineHead> Lines = []; public Dictionary<string, string> Texts = []; public List<PicHead> Pictures = []; public string? Base; public int Models; }
+    sealed class Head { public int Version; public string Title = ""; public Part Dirty; public LightHead Sun = new(); public Look Look = new(); public Fx Fx = new(); public MissionInfo? Mission; public Dictionary<long, int> Cases = []; public Geom.Grid? Cells; public List<uint> Sounds = []; public List<LineHead> Lines = []; public Dictionary<string, string> Texts = []; public List<PicHead> Pictures = []; public Dictionary<Tune, MusicPiece> Music = []; public string? Base; public int Models; }
     sealed class LightHead { public V3 Dir; public byte[] Sun = [], Ambient = []; }
     sealed class LineHead { public uint Id; public List<V3> P = []; }
     sealed class PicHead { public uint Code; public string Name = ""; public string? File; public int Colors; public bool Changed, Tiles; }
@@ -59,9 +59,9 @@ public static class ProjectFile
             void Put(string n, ReadOnlySpan<byte> b, bool pack = true) { using var e = z.CreateEntry(n, pack ? CompressionLevel.Fastest : CompressionLevel.NoCompression).Open(); e.Write(b); }
             using (var m = new MemoryStream()) { using (var w = new Utf8JsonWriter(m)) { w.WriteStartArray(); foreach (var i in d.Items) { var k = Types.First(t => t.Value == i.GetType()).Key; w.WriteStartObject(); w.WriteString("type", k); w.WritePropertyName("item"); JsonSerializer.Serialize(w, i, i.GetType(), o); w.WriteEndObject(); } w.WriteEndArray(); } Put("items.json", m.ToArray()); }
             for (int i = 0; i < s.All.Count; i++) Put($"models/{i}.bin", Pack(s.All[i])); foreach (var t in d.Textures.Values) Put($"pictures/{t.Code:x6}.png", PictureFile.Png(t.Pic), false);
-            var h = new Head { Version = Version, Title = d.Title, Dirty = d.Dirty, Sun = new() { Dir = d.Sun.SunDir, Sun = d.Sun.Sun, Ambient = d.Sun.Ambient }, Look = d.Look, Fx = d.Fx, Mission = d.Mission, Cases = d.Cases, Cells = d.Cells, Sounds = d.Sounds, Texts = d.Texts, Models = s.All.Count, Base = d.Base?.Name };
+            var h = new Head { Version = Version, Title = d.Title, Dirty = d.Dirty, Sun = new() { Dir = d.Sun.SunDir, Sun = d.Sun.Sun, Ambient = d.Sun.Ambient }, Look = d.Look, Fx = d.Fx, Mission = d.Mission, Cases = d.Cases, Cells = d.Cells, Sounds = d.Sounds, Texts = d.Texts, Music = d.Music.ToDictionary(m => m.Key, m => m.Value with { File = [] }), Models = s.All.Count, Base = d.Base?.Name };
             h.Lines = d.Lines.ConvertAll(l => new LineHead { Id = l.Id, P = [.. l.Points.SelectMany(p => new[] { p.a, p.b })] }); h.Pictures = d.Textures.Values.Select(t => new PicHead { Code = t.Code, Name = t.Name, File = t.File, Colors = t.Colors, Changed = t.Changed, Tiles = t.Pic.Tiles }).ToList(); Put("map.json", JsonSerializer.SerializeToUtf8Bytes(h, o));
-            d.Base?.Pack(); if (d.Base != null) foreach (var f in d.Base.Files) Put("base/" + f.Key, f.Value);
+            foreach (var (t, m) in d.Music) Put($"music/{t}.bgp", m.File, false); d.Base?.Pack(); if (d.Base != null) foreach (var f in d.Base.Files) Put("base/" + f.Key, f.Value);
         }
         File.Move(tmp, path, true);
     }
@@ -81,7 +81,7 @@ public static class ProjectFile
     {
         using var z = ZipFile.OpenRead(path); byte[] Get(string n) { var e = z.GetEntry(n) ?? throw new MapError("this file is damaged or of a kind that RAXA does not know"); using var s = e.Open(); var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); }
         var so = new SoupJson(); var o = Options(so); var h = JsonSerializer.Deserialize<Head>(Get("map.json"), o)!; if (h.Version > Version) throw new MapError("this project was made by a newer version of RAXA"); for (int i = 0; i < h.Models; i++) { var s = Unpack(Get($"models/{i}.bin")); if (h.Version < 2) for (int t = 0; t < s.Count; t++) if ((s.Mode[t] & Draw.Cutout) != 0) s.Mode[t] &= ~Draw.OneSide; so.All.Add(s); }
-        var d = new MapDoc { Title = h.Title, Path = path, Look = h.Look, Fx = h.Fx, Mission = h.Mission, Cases = h.Cases, Cells = h.Cells, Sounds = h.Sounds, Texts = h.Texts, Sun = new LightSet { SunDir = h.Sun.Dir, Sun = h.Sun.Sun, Ambient = h.Sun.Ambient } };
+        var d = new MapDoc { Title = h.Title, Path = path, Look = h.Look, Fx = h.Fx, Mission = h.Mission, Cases = h.Cases, Cells = h.Cells, Sounds = h.Sounds, Texts = h.Texts, Music = h.Music.ToDictionary(m => m.Key, m => m.Value with { File = Get($"music/{m.Key}.bgp") }), Sun = new LightSet { SunDir = h.Sun.Dir, Sun = h.Sun.Sun, Ambient = h.Sun.Ambient } };
         foreach (var l in h.Lines) { var c = new ColLine { Id = l.Id }; for (int i = 0; i + 1 < l.P.Count; i += 2) c.Points.Add((l.P[i], l.P[i + 1])); d.Lines.Add(c); }
         foreach (var p in h.Pictures) { var pic = PictureFile.Read(Get($"pictures/{p.Code:x6}.png")); pic.Tiles = p.Tiles; d.Textures[p.Code] = new TexEntry { Code = p.Code, Name = p.Name, File = p.File, Colors = p.Colors, Changed = p.Changed, Pic = pic }; }
         using (var j = JsonDocument.Parse(Get("items.json"))) foreach (var e in j.RootElement.EnumerateArray()) if (Types.TryGetValue(e.GetProperty("type").GetString()!, out var t)) d.Load((Item)e.GetProperty("item").Deserialize(t, o)!);

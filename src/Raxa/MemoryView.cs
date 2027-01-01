@@ -18,7 +18,7 @@ sealed partial class App
         _memRev = d.Rev; var f = d.Freeze(); int rev = _memRev;
         _memTask = Task.Run(() =>
         {
-            Memory? m = null; string? why = null; try { var o = new StageIo.SaveOptions(); o.Collision.MaxSize = int.MaxValue; m = Memory.Of(f, f.Dirty == 0 && f.Base != null ? f.Base : StageIo.Apply(f, o, [])); } catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException) { why = Tr.Why(e); }
+            Memory? m = null; string? why = null; try { var o = new StageIo.SaveOptions(); o.Collision.MaxSize = int.MaxValue; m = Memory.Of(f, f.Dirty == 0 && f.Music.Count == 0 && f.Base != null ? f.Base : StageIo.Apply(f, o, [])); } catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException) { why = Tr.Why(e); }
             _later.Enqueue(() => { if (_memDoc == d) { _mem = m; _memWhy = why; } });
         });
     }

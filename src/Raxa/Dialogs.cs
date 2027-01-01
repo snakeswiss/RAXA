@@ -15,7 +15,7 @@ enum Need { File, Folder, Save, Any }
 /// <summary>Start screen, file window, questions, settings, help.</summary>
 sealed partial class App
 {
-    bool _settings, _help, _logOpen; Imported? _import; Imported.Options _importOpt = new(); (string text, string a, Action ga, string? b, Action? gb)? _ask; bool AnyDialog => _pick != null || _new != null || _import != null || _export != null || _ask != null || _settings || _help || _logOpen || _jobs.Any(j => j.Block);
+    bool _settings, _help, _logOpen; Imported? _import; Imported.Options _importOpt = new(); (string text, string a, Action ga, string? b, Action? gb)? _ask; bool AnyDialog => _pick != null || _new != null || _import != null || _music != null || _export != null || _ask != null || _settings || _help || _logOpen || _jobs.Any(j => j.Block);
 
     public void Ask(string text, string a, Action ga, string? b = null, Action? gb = null) => _ask = (text, a, ga, b, gb);
 
@@ -54,7 +54,7 @@ sealed partial class App
     void Dialogs(Vector2 size)
     {
         if (_pick != null) PickWindow(size); else if (_ask is { } q) { bool open = true; if (Dialog("RAXA", size, 520, 0, ref open)) { W.Para(q.text); W.Gap(8); if (W.Btn(q.a, true)) { _ask = null; q.ga(); } W.Same(); if (q.b != null && W.Btn(q.b)) { _ask = null; q.gb!(); } W.Same(); if (W.Btn(L("Cancel"))) _ask = null; EndDialog(); } if (!open) _ask = null; }
-        else if (_new != null) NewWindow(size); else if (_solo != null) SoloWindow(size); else if (_import != null) ImportWindow(size); else if (_oldDisc != null) OldDiscWindow(size); else if (_export != null) ExportWindow(size); else if (_settings) SettingsWindow(size); else if (_help) HelpWindow(size); else if (_logOpen) LogWindow(size); else if (_memOpen && Doc != null) MemoryWindow(size);
+        else if (_new != null) NewWindow(size); else if (_solo != null) SoloWindow(size); else if (_import != null) ImportWindow(size); else if (_oldDisc != null) OldDiscWindow(size); else if (_music != null) MusicWindow(size); else if (_export != null) ExportWindow(size); else if (_settings) SettingsWindow(size); else if (_help) HelpWindow(size); else if (_logOpen) LogWindow(size); else if (_memOpen && Doc != null) MemoryWindow(size);
     }
 
     void Toasts(Vector2 size)

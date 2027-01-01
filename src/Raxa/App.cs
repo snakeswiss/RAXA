@@ -132,7 +132,7 @@ sealed partial class App
     /// <summary>A model and its pictures can come in one drop.</summary>
     public void Dropped(List<string> l)
     {
-        static string End(string f) => System.IO.Path.GetExtension(f).ToLowerInvariant(); bool Holder(string f) => Directory.Exists(f) || End(f) == ".zip" || PictureFile.Is(f);
+        static string End(string f) => System.IO.Path.GetExtension(f).ToLowerInvariant(); if (l.Count == 1 && Core.Sound.SoundFile.Kinds.Contains(End(l[0]))) { OpenMusic(l[0]); return; } bool Holder(string f) => Directory.Exists(f) || End(f) == ".zip" || PictureFile.Is(f);
         if (_import is { Models.Count: > 0 } && l.All(Holder)) { MorePictures(l); return; }
         var m = l.Where(f => !Directory.Exists(f) && Imported.SceneEndings.Contains(End(f))).ToList(); if (l.Count > 1 && m.Count == 1) { ImportFrom(m[0], null, l.Where(f => f != m[0] && Holder(f))); return; }
         if (l.All(f => PictureFile.Is(f) && !Directory.Exists(f))) { foreach (var f in l) ImportFrom(f); return; } foreach (var f in l.Take(8)) OpenAny(f);

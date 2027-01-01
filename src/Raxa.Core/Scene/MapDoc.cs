@@ -19,7 +19,7 @@ public sealed record Fx
 /// <summary>The open map: items, pictures, light and look, with undo.</summary>
 public sealed class MapDoc
 {
-    sealed record State(List<Item> Items, Dictionary<uint, TexEntry> Tex, LightSet Sun, Look Look, List<uint> Sounds, List<ColLine> Lines, Dictionary<string, string> Texts, Fx Fx, MissionInfo? Mission, Dictionary<long, int> Cases, Part Dirty, int Rev, string What);
+    sealed record State(List<Item> Items, Dictionary<uint, TexEntry> Tex, LightSet Sun, Look Look, List<uint> Sounds, List<ColLine> Lines, Dictionary<string, string> Texts, Dictionary<Tune, MusicPiece> Music, Fx Fx, MissionInfo? Mission, Dictionary<long, int> Cases, Part Dirty, int Rev, string What);
 
     public List<Item> Items = [];
     public Dictionary<uint, TexEntry> Textures = [];
@@ -32,6 +32,8 @@ public sealed class MapDoc
     public List<ColLine> Lines = [];
     /// <summary>Scripts edited as text (file name -> text).</summary>
     public Dictionary<string, string> Texts = [];
+    /// <summary>Own music instead of the stage's.</summary>
+    public Dictionary<Tune, MusicPiece> Music = [];
     /// <summary>Weather, breath, mini map and own commands.</summary>
     public Fx Fx = new();
     /// <summary>Grid of the collision that came from another stage.</summary>
@@ -53,8 +55,8 @@ public sealed class MapDoc
 
     public MapDoc() { foreach (var s in new[] { "CONC_A", "IRON_A", "IRON_B", "IRON_C", "IRON_D", "WOOD_A", "PIPE_A", "GLAS_A", "SOIL_A", "GRAS_A", "SNOW_A", "ROCK_A", "WATE_A" }) Sounds.Add(Hash.Str24(s)); }
 
-    State Snap(string what) => new([.. Items], new(Textures), Sun, Look, [.. Sounds], [.. Lines], new(Texts), Fx, Mission, new(Cases), Dirty, Rev, what);
-    void Put(State s) { Items = [.. s.Items]; Textures = new(s.Tex); Sun = s.Sun; Look = s.Look; Sounds = [.. s.Sounds]; Lines = [.. s.Lines]; Texts = new(s.Texts); Fx = s.Fx; Mission = s.Mission; Cases = new(s.Cases); Dirty = s.Dirty; Rev = s.Rev; _stamp++; }
+    State Snap(string what) => new([.. Items], new(Textures), Sun, Look, [.. Sounds], [.. Lines], new(Texts), new(Music), Fx, Mission, new(Cases), Dirty, Rev, what);
+    void Put(State s) { Items = [.. s.Items]; Textures = new(s.Tex); Sun = s.Sun; Look = s.Look; Sounds = [.. s.Sounds]; Lines = [.. s.Lines]; Texts = new(s.Texts); Music = new(s.Music); Fx = s.Fx; Mission = s.Mission; Cases = new(s.Cases); Dirty = s.Dirty; Rev = s.Rev; _stamp++; }
 
     /// <summary>Starts a change. Everything up to the next Begin is one undo step; the same non-empty key continues the last step.</summary>
     public void Begin(string what, string? key = null)
@@ -74,7 +76,7 @@ public sealed class MapDoc
     public void ClearHistory() { _undo.Clear(); _redo.Clear(); _key = null; }
 
     /// <summary>A copy for work in the background; later changes here do not touch it.</summary>
-    public MapDoc Freeze() { _stamp++; return new MapDoc { _stamp = _stamp, Items = [.. Items], Textures = new(Textures), Sun = Sun, Look = Look, Sounds = [.. Sounds], Lines = [.. Lines], Texts = new(Texts), Fx = Fx, Cells = Cells, Mission = Mission, Cases = new(Cases), Base = Base, Dirty = Dirty, Title = Title, Path = Path, _next = _next, Rev = Rev }; }
+    public MapDoc Freeze() { _stamp++; return new MapDoc { _stamp = _stamp, Items = [.. Items], Textures = new(Textures), Sun = Sun, Look = Look, Sounds = [.. Sounds], Lines = [.. Lines], Texts = new(Texts), Music = new(Music), Fx = Fx, Cells = Cells, Mission = Mission, Cases = new(Cases), Base = Base, Dirty = Dirty, Title = Title, Path = Path, _next = _next, Rev = Rev }; }
 
     public Item? Find(int id) { foreach (var i in Items) if (i.Id == id) return i; return null; }
     public T? Find<T>(int id) where T : Item => Find(id) as T;
