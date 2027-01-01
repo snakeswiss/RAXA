@@ -378,7 +378,7 @@ bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True)
     }
 
     // ---------------------------------------------------------------- into the map
-    public sealed class Options { public bool Models = true, Collision = true, Zones = true, Lights = true, Places = true, MakeCollision = true, OneObject, ReplaceLevel, OnFloor; public Role Role = Role.Level; public int MaxPicture = 128; }
+    public sealed class Options { public bool Models = true, Collision = true, Zones = true, Lights = true, Places = true, MakeCollision = true, Everything, OneObject, ReplaceLevel, OnFloor; public Role Role = Role.Level; public int MaxPicture = 128; }
 
     /// <summary>Call after MapDoc.Begin. Returns the ids of the new items.</summary>
     public List<int> Put(MapDoc d, Options o)

@@ -94,7 +94,7 @@ public sealed class MapDoc
     public T? Own<T>(int id) where T : Item
     {
         int k = Items.FindIndex(i => i.Id == id); if (k < 0 || Items[k] is not T t) return null; Dirty |= t.Part;
-        if (t.Stamp != _stamp) { t = (T)t.Copy(); t.Stamp = _stamp; Items[k] = t; }
+        if (t.Stamp != _stamp) { t = (T)t.Copy(); t.Stamp = _stamp; t.Auto = false; Items[k] = t; }
         return t;
     }
     public void Remove(int id) { int k = Items.FindIndex(i => i.Id == id); if (k < 0) return; Dirty |= Items[k].Part; Items.RemoveAt(k); if (Items.RemoveAll(i => i is ColObj c && c.From == id) > 0) Dirty |= Part.Collision; }

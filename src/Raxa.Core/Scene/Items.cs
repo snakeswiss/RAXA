@@ -19,6 +19,8 @@ public abstract class Item
     public int Id, Stamp;
     public string Name = "";
     public bool Hidden, Locked;
+    /// <summary>Made by the automatic collision, which takes it away again when it runs anew. Gone as soon as somebody changes the thing.</summary>
+    public bool Auto;
     public abstract Part Part { get; }
     public abstract V3 Position { get; set; }
     public abstract Box Bounds();
@@ -167,6 +169,8 @@ public sealed class LadderObj : Item
     /// <summary>The way the climber looks; the game takes quarter turns only.</summary>
     public override double? Yaw { get => Wrap(Turn16 / 65536.0 * 360); set { Turn16 = (int)Math.Round((value ?? 0) / 90) * 16384 & 0xFFFF; Fresh(); } }
     public void Fresh() { OldFoot = OldTop = null; }
+    /// <summary>Names that no other ladder of the map has.</summary>
+    public static void NewIds(MapDoc d, LadderObj l) { var used = d.All<LadderObj>().Where(x => x != l).Select(x => x.Key).ToHashSet(); for (uint k = 0; k < StageScript.MaxLadders + 8; k++) { uint key = (k + 1) << 24 | 0x65E832; if (used.Contains(key)) continue; l.Key = key; l.FootZone = d.FreeId(0x018784 + 0x8000 * k); l.TopZone = d.FreeId(0x159B54 + 2 * k); l.Fresh(); return; } }
     public override Box Bounds() => new(Base - new V3(300, 0, 300), Base + new V3(300, Height, 300));
 }
 
