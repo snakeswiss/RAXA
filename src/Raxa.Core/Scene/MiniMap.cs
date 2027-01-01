@@ -100,12 +100,15 @@ public sealed class MiniMap
     }
 
     // ---------------------------------------------------------------- the files of the stage
-    static (string la, string tex)? Files(Stage st) { foreach (var n in st.Scripts) { try { var g = new Gcx(st.Files[n]); foreach (var t in g.Commands(StageScript.MapCmd)) if (t.Opt('m')?.Args.FirstOrDefault()?.Hash is { } h && st.All().FirstOrDefault(f => f.name.EndsWith(".la2") && Hash.Str24(f.name[..^4]) == h) is { name: not null } la && la.data.Length > 60) { uint c = BitConverter.ToUInt32(la.data, 56) & 0xFFFFFF; if (st.All().FirstOrDefault(f => f.name.EndsWith(".txp") && Hash.Str24(f.name[..^4]) == c) is { name: not null } tx) return (la.name, tx.name); } } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException) { } } return null; }
+    /// <summary>The commands that make the map of the pause menu: one of their own online, an object in the missions.</summary>
+    static IEnumerable<Tok> Of(Gcx g) => g.Commands(StageScript.MapCmd).Concat(g.Blocks().SelectMany(b => b).Where(t => t.Is(StageScript.Chara, 0x8B442F)));
+
+    static (string la, string tex)? Files(Stage st) { foreach (var n in st.Scripts) { try { var g = new Gcx(st.Files[n]); foreach (var t in Of(g)) if (t.Opt('m')?.Args.FirstOrDefault()?.Hash is { } h && st.All().FirstOrDefault(f => f.name.EndsWith(".la2") && Hash.Str24(f.name[..^4]) == h) is { name: not null } la && la.data.Length > 60) { uint c = BitConverter.ToUInt32(la.data, 56) & 0xFFFFFF; if (st.All().FirstOrDefault(f => f.name.EndsWith(".txp") && Hash.Str24(f.name[..^4]) == c) is { name: not null } tx) return (la.name, tx.name); } } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException) { } } return null; }
 
     /// <summary>Storeys that the layout of the stage has pictures for.</summary>
     public static List<char> Keys(Stage st) { if (Files(st) is not { } f) return []; var l = new Layout(st.Get(f.la)!); return "B123".Where(k => l.Find(Element[k]) != null).ToList(); }
 
-    public static MapPlan? Now(Stage st) { foreach (var n in st.Scripts) try { foreach (var t in new Gcx(st.Files[n]).Commands(StageScript.MapCmd)) { var l = "B123".Where(k => t.Opt(k) != null).Select(k => new MapPlan.Storey(k, t.Opt(k)!.Args[0].Num ?? 0)).ToList(); return new() { Storeys = l.Count > 0 ? l : [new('1', -100000)] }; } } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException) { } return null; }
+    public static MapPlan? Now(Stage st) { foreach (var n in st.Scripts) try { foreach (var t in Of(new Gcx(st.Files[n]))) { var l = "B123".Where(k => t.Opt(k) != null).Select(k => new MapPlan.Storey(k, t.Opt(k)!.Args[0].Num ?? 0)).ToList(); return new() { Storeys = l.Count > 0 ? l : [new('1', -100000)] }; } } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException) { } return null; }
 
     public void Put(Stage st, IEnumerable<Gcx> scripts)
     {
@@ -117,7 +120,7 @@ public sealed class MiniMap
             var q = new byte[(c - a) * (e - b)]; for (int y = b; y < e; y++) Array.Copy(p, y * W + a, q, (y - b) * (c - a), c - a); pics[l.Frame(o)] = (q, c - a, e - b); l.Size(o, c - a, e - b); l.Place(o, 356 - W / 2.0, 136 - H / 2.0); if (l.ById(o.Par) is { } g) l.Place(g, a, b);
         }
         st.Put(f.la, l.B); st.Put(f.tex, Pictures(st.Get(f.tex)!, pics));
-        foreach (var g in scripts) foreach (var t in g.Commands(StageScript.MapCmd)) { t.SetOpt('b', B); t.Opts.RemoveAll(o => o.Kind == 0x50 && "B123".Contains((char)o.Raw[0])); int at = t.Opts.FindLastIndex(o => o.Kind == 0x50 && (o.Raw[0] == 'b' || o.Raw[0] == 'm')) + 1; if (Storeys.Count > 1) t.Opts.InsertRange(at, Storeys.Select(s => Tok.Option(s.Key, s.From))); }
+        foreach (var g in scripts) foreach (var t in Of(g)) { t.SetOpt('b', B); t.Opts.RemoveAll(o => o.Kind == 0x50 && "B123".Contains((char)o.Raw[0])); int at = t.Opts.FindLastIndex(o => o.Kind == 0x50 && (o.Raw[0] == 'b' || o.Raw[0] == 'm')) + 1; if (Storeys.Count > 1) t.Opts.InsertRange(at, Storeys.Select(s => Tok.Option(s.Key, s.From))); }
     }
 
     /// <summary>The texture file with other storey pictures; the rest keeps its bytes.</summary>
