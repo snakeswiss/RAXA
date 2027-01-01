@@ -31,10 +31,10 @@ jobs:
           cp -r RAXA-${{ matrix.rid }} smoke && cp mesa/x64/*.dll smoke/
       - name: start the window
         run: |
-          printf 'wait 10\nshot start.png\ncall new\nwait 10\nshot new.png\n' > smoke.txt
+          printf 'lang en\nwait 10\nshot start.png\nopen tests/smoke/box.obj\nwait 60\nclick Import\nwait 60\nexpect pictures = 2\nexpect faces = 4\nshot import.png\ncall new\nwait 10\nshot new.png\n' > smoke.txt
           if [ "$RUNNER_OS" = Windows ]; then GALLIUM_DRIVER=llvmpipe smoke/RAXA.exe --ui smoke.txt 1280x720
           else sudo apt-get install -y xvfb libgl1-mesa-dri > /dev/null; LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1000x24" RAXA-${{ matrix.rid }}/RAXA --ui smoke.txt 1280x720; fi
-          ls -la start.png new.png
+          ls -la start.png new.png import.png
       - uses: actions/upload-artifact@v4
         with: { name: "pictures-${{ matrix.rid }}", path: "*.png" }
       - name: pack

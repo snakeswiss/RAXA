@@ -1,0 +1,4 @@
+newmtl floor
+map_Kd C:\somewhere\else\floor.webp
+newmtl wall
+map_Kd wall.png
