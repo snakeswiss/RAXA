@@ -26,7 +26,7 @@ public static class StageIo
             foreach (var p in sc.Props())
             {
                 r++; if (!models.TryGetValue(p.Model, out var f)) { notes.Add(Tr.T("scenery: model {0} is not in the stage", p.Model.ToString("x6"))); d.Load(new MeshObj { Name = p.Model.ToString("x6"), Role = Role.Prop, Behind = p.Sky, Hidden = !p.Runs, Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale, Rotor = p.Rotor, Shared = p.Shared }); continue; }
-                Try(f.name, () => { if (!cache.TryGetValue(p.Model, out var s)) cache[p.Model] = s = new Mdp(f.data).Faces; d.Load(new MeshObj { Name = f.name[..^4], Mesh = s, Role = p.Sky && IsSky(f.name, s) ? Role.Sky : Role.Prop, Behind = p.Sky, Model = f.name[..^4], Hidden = !p.Runs, Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale, Rotor = p.Rotor, Shared = p.Shared }); });
+                Try(f.name, () => { if (!cache.TryGetValue(p.Model, out var s)) cache[p.Model] = s = new Mdp(f.data).Faces; d.Load(new MeshObj { Name = f.name[..^4], Mesh = s, Role = p.Sky && IsSky(f.name, s) ? Role.Sky : Role.Prop, Behind = p.Sky, Model = f.name[..^4], Hidden = !p.Runs, Record = r, Pos = p.Pos, Rot = MeshObj.FromEuler(p.Rot), Scale = p.Scale, Rotor = p.Rotor, Shared = p.Shared, Lamp = st.LightName is { } ln && Hash.Str24(ln[..^4]) == p.Lamp ? 0 : p.Lamp }); });
             }
             foreach (var (file, at) in st.LevelParts) Try(file, () => d.Load(new MeshObj { Name = file[..^4], Mesh = new Mdp(st.Get(file)!).Faces, Role = Role.Prop, Model = file[..^4], Record = -3, Locked = true, Pos = at.F }));
             foreach (var p in sc.MovingPictures()) if (models.TryGetValue(p.Model, out var f) && !Own(f.name)) Try(f.name, () => d.Load(new MeshObj { Name = f.name[..^4], Mesh = new Mdp(f.data).Faces, Role = Role.Prop, Model = f.name[..^4], Record = -2, Pos = p.Pos, Drift = new Drift { U = p.U, V = p.V } }));
@@ -117,6 +117,7 @@ public static class StageIo
             var files = d.Textures.Values.Where(t => t.Changed && At(t) != null).Select(t => At(t)!).ToHashSet(); var have = d.Textures.Values.Where(t => At(t) == home).Select(t => t.Code).ToHashSet(); if (fresh || foreign || used.Any(u => d.Textures.ContainsKey(u) && !have.Contains(u))) files.Add(home);
             // pictures that other models or the script use stay
             var others = new HashSet<uint>(); if (!foreign) { foreach (var (n, b) in st.All()) if (n.EndsWith(".mdp") && n != level && Mdp.Is(b)) foreach (uint c in new Mdp(b).Pictures) others.Add(c); foreach (var n in st.Scripts) try { others.UnionWith(new StageScript(st.Files[n]).AllNames()); } catch (FormatException) { } }
+            else foreach (var m in d.All<MeshObj>().Where(m => m.Role is Role.Prop or Role.Sky)) others.UnionWith(m.Mesh.Tex.Take(m.Mesh.Count));
             foreach (var f in files)
             {
                 var l = d.Textures.Values.Where(t => f == home ? used.Contains(t.Code) || At(t) == home && (!model || others.Contains(t.Code)) : At(t) == f).OrderBy(t => t.Code).ToList(); if (l.Count == 0) continue;
@@ -124,16 +125,17 @@ public static class StageIo
             }
         }
         if ((dirty & Part.Light) != 0) { string n = st.LightName ?? "level_d.lt2"; var b = d.Lights().Write(); st.Put(n, b); if (foreign) foreach (var other in st.All().Select(f => f.name).Where(f => f.EndsWith(".lt2") && f != n && !f.Contains("sky")).ToList()) st.Put(other, b); notes.Add(n + ": " + Tr.T("{0} lights, {1} bytes", d.All<LightObj>().Count(), b.Length)); }
-        if ((dirty & Part.Collision) != 0 || d.Fx.BreathNew || d.Fx.WeatherNew) { string n = st.GeomName ?? "n01kai.geom"; var b = BuildGeom(d, opt.Collision, foreign ? target : d.Base); st.Put(n, b); notes.Add(n + ": " + opt.Collision.Log[^1]); }
+        if ((dirty & Part.Collision) != 0 || d.Fx.BreathNew || d.Fx.WeatherNew) { string n = st.GeomName ?? "n01kai.geom"; var b = BuildGeom(d, opt.Collision, foreign ? target : d.Base); st.Put(n, b); notes.Add(n + ": " + opt.Collision.Log[^1]); if (d.Mission != null && (dirty & Part.Collision) != 0) PathNet.Write(d, st, notes); }
         else if ((dirty & Part.Places) != 0 && st.GeomName is { } g) { st.Put(g, new Geom(st.Files[g]).WithPlaces(d.All<PlaceObj>().Select(p => p.P).ToList(), d.All<RouteObj>().Any() ? d.All<RouteObj>().Select(r => r.R).ToList() : null)); notes.Add(g + ": " + Tr.T("places moved")); }
         // models that the scripts place
         var props = d.All<MeshObj>().Where(m => m.Role is Role.Prop or Role.Sky && m.Model != null).ToList();
-        foreach (var m in props.Where(m => m.Mesh.Count > 0 && !st.Has(m.Model + ".mdp")).GroupBy(m => m.Model).Select(x => x.First()))
+        if (foreign && d.Base != null) { foreach (var m in props.Select(m => m.Model!).Distinct()) st.Take(d.Base, m); st.Drop(level[..^4] + ".eft"); if (d.Base.LevelName is { } bn && d.Base.Get(bn[..^4] + ".eft") is { } eft) st.Put(level[..^4] + ".eft", eft); }
+        foreach (var m in props.Where(m => m.Mesh.Count > 0 && (!st.Has(m.Model + ".mdp") || foreign && d.Base?.Has(m.Model + ".mdp") != true && m.Model + ".mdp" != level)).GroupBy(m => m.Model).Select(x => x.First()))
         {
-            if (foreign && d.Base?.Get(m.Model + ".mdp") is { } src) { st.Put(m.Model + ".mdp", src); if (d.Base.Get(m.Model + ".mdpb") is { } sb) st.Put(m.Model + ".mdpb", sb); if (d.Base.TexturesOf(new Mdp(src).NameHash) is { } tf && !st.Has(tf)) st.Put(tf, d.Base.Get(tf)!); continue; }
             var s = m.Mesh; if (m.Shared || m.Role == Role.Sky) { s = s.Clone(); s.C ??= Enumerable.Repeat(Vector3.One, s.P.Length).ToArray(); for (int t = 0; t < s.Count; t++) s.Mode[t] |= Draw.Unlit; }
             var r = MdpWriter.Write(s, Hash.Str24(m.Model!)); st.Put(m.Model + ".mdp", r.Mdp); st.Put(m.Model + ".mdpb", r.Mdpb); var codes = Enumerable.Range(0, m.Mesh.Count).Select(t => m.Mesh.Tex[t]).Distinct().Where(d.Textures.ContainsKey).ToList(); if (codes.Count > 0) st.Put(m.Model + ".txp", Txp.Write(codes.ConvertAll(c => Fit(d.Textures[c])))); notes.Add(m.Model + ".mdp: " + Tr.T("{0} faces", m.Mesh.Count));
         }
+        uint Lamp(uint h) { if (h == 0) return 0; if (foreign && d.Base?.All().FirstOrDefault(f => f.name.EndsWith(".lt2") && Hash.Str24(f.name[..^4]) == h) is { data: { } b } own && own.name != st.LightName) st.Put(own.name, b); return st.All().Any(f => f.name.EndsWith(".lt2") && Hash.Str24(f.name[..^4]) == h) ? h : 0; }
         bool fx = d.Fx.HazeNew || foreign || d.Fx.WeatherNew || d.Fx.BreathNew || d.Fx.MapNew || d.Fx.Commands.Length > 0 || foreign && (d.Fx.Weather != null || d.Fx.Breath != null);
         if (!fresh && ((dirty & (Part.Script | Part.Look)) != 0 || d.Texts.Count > 0 || fx))
         {
@@ -145,7 +147,7 @@ public static class StageIo
                 if ((dirty & Part.Script) != 0)
                 {
                     foreach (var p in s.Props()) placed.Add(p.Model);
-                    s.SetProps(props.Where(m => m.Drift == null && (foreign || m.Record is not (-3 or Fixtures.Mark))).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky || m.Behind, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared))).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0, foreign ? [] : d.All<MeshObj>().Where(m => m.Model == null && m.Record >= 0).Select(m => m.Record).ToHashSet());
+                    s.SetProps(props.Where(m => m.Drift == null && (foreign || m.Record is not (-3 or Fixtures.Mark))).Select(m => (foreign ? -1 : m.Record == -2 ? -1 : m.Record, new StageScript.Placed(Hash.Str24(m.Model!), m.Role == Role.Sky || m.Behind, m.Pos, Snap(MeshObj.Euler(m.Rot)), m.Scale, m.Rotor, m.Shared) { Lamp = Lamp(m.Lamp) })).ToList(), st.LightName is { } ln ? Hash.Str24(ln[..^4]) : 0, foreign ? [] : d.All<MeshObj>().Where(m => m.Model == null && m.Record >= 0).Select(m => m.Record).ToHashSet());
                     s.SetMovingPictures(props.Where(m => m.Drift != null).Select(m => new StageScript.MovingPicture(Hash.Str24(m.Model!), m.Pos, m.Drift!.U, m.Drift.V)).ToList(), h => FallCodes.Contains(h));
                     Part2(d, s, n, foreign, notes); if (d.Mission == null && (!foreign || !Mission.IsSolo(s.G))) Fixtures.Write(d, s.G, foreign || d.Fx.Bare); if (!foreign) Mission.Write(d, s.G, notes);
                 }
@@ -176,7 +178,7 @@ public static class StageIo
     /// <summary>Railings, ledges and ladders of one script.</summary>
     static void Part2(MapDoc d, StageScript s, string n, bool foreign, List<string> notes)
     {
-        try { if (s.CanCatch || d.All<CatchObj>().Any()) { var want = Holds(d); var lines = foreign || d.Base?.GeomName is not { } gn ? [] : new Geom(d.Base.Files[gn]).Lines.Select(l => l.Id & 0xFFFFFF).ToHashSet(); var other = s.Catches().Where(h => !want.Exists(w => w.Zone == h.Zone && w.Line == h.Line) && !foreign && (d.Lines.Exists(l => (l.Id & 0xFFFFFF) == h.Line) || !lines.Contains(h.Line) || d.All<CatchObj>().Any(c => c.OldLine != null && c.Line == h.Line))); s.SetCatches([.. want, .. other]); } } catch (MapError e) when (foreign || d.Mission != null) { notes.Add(n + ": " + e.Message); }
+        try { if (s.CanCatch || d.All<CatchObj>().Any()) { var want = Holds(d); var lines = foreign || d.Base?.GeomName is not { } gn ? [] : new Geom(d.Base.Files[gn]).Lines.Select(l => l.Id & 0xFFFFFF).ToHashSet(); var other = s.Catches().Where(h => !want.Exists(w => w.Zone == h.Zone && w.Line == h.Line) && !foreign && (d.Lines.Exists(l => (l.Id & 0xFFFFFF) == h.Line) || !lines.Contains(h.Line) || d.All<CatchObj>().Any(c => c.OldLine != null && c.Line == h.Line))); s.SetCatches([.. want, .. other], d.Base?.LightName is { } light ? Hash.Str24(light[..^4]) : 0); } } catch (MapError e) when (foreign || d.Mission != null) { notes.Add(n + ": " + e.Message); }
         try { var lad = d.All<LadderObj>().ToList(); if (s.CanLadder || lad.Count > 0) s.SetLadders(lad.Select(l => new StageScript.Rung(l.Key, l.FootZone, l.TopZone, l.Base, l.Height, l.Turn16)).ToList(), foreign || d.Fx.MapNew || lad.Any(l => l.OldFoot == null) || lad.Count == 0 ? lad.Where(l => l.OnMap).Take(StageScript.MaxMarks).Select(l => new StageScript.MarkAt(l.Base, l.Height)).ToList() : null); } catch (MapError e) when (foreign || d.Mission != null) { notes.Add(n + ": " + e.Message); }
     }
 

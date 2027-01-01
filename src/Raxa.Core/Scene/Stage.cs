@@ -173,6 +173,15 @@ public sealed class Stage
 
     public void Pack() { if (_changed.Contains("cache.dar") && Dar != null) { Files["cache.dar"] = Formats.Dar.Write(Dar, _tail); foreach (var (r, l) in Local) Files["cache.dar_" + r] = Formats.Dar.Write(Dar.ConvertAll(m => l.TryGetValue(m.Name, out var b) ? new Member(m.Name, b, m.Word) : m), _tail); } if (_changed.Contains("cache.qar") && Qar != null) Files["cache.qar"] = Formats.Qar.Write(Qar); }
 
+    /// <summary>A model of another stage with its pictures. It takes the place of a model of the same name, also in the files of one region.</summary>
+    public void Take(Stage from, string model)
+    {
+        if (from.Get(model + ".mdp") is not { } b || model + ".mdp" == LevelName) return; void Set(string name, byte[]? data) { foreach (var l in Local.Values) l.Remove(name); if (data != null) Put(name, data); else Drop(name); }
+        string? home = PicturesOf(LevelName), old = PicturesOf(model + ".mdp"), pics = from.PicturesOf(model + ".mdp"); if (old != null && old != home && !All().Any(f => f.name.EndsWith(".mdp") && f.name != model + ".mdp" && PicturesOf(f.name) == old)) Set(old, null);
+        Set(model + ".mdp", b); Set(model + ".mdpb", from.Get(model + ".mdpb")); Set(model + ".eft", from.Get(model + ".eft")); if (pics != null && pics != from.PicturesOf(from.LevelName) && pics != home) Set(pics, from.Get(pics));
+    }
+    string? PicturesOf(string? model) => model != null && Get(model) is { } b && Mdp.Is(b) ? TexturesOf(new Mdp(b).NameHash) : null;
+
     public Stage Copy()
     {
         var s = new Stage { Name = Name, Folder = Folder, _tail = _tail, Dar = Dar?.ConvertAll(m => new Member(m.Name, m.Data, m.Word)), Qar = Qar?.ConvertAll(m => new Member(m.Name, m.Data, m.Word)) }; foreach (var f in Files) s.Files[f.Key] = f.Value; foreach (var c in _changed) s._changed.Add(c); foreach (var (r, l) in Local) s.Local[r] = new(l, StringComparer.Ordinal); return s;

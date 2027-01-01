@@ -215,15 +215,25 @@ public static partial class Mission
         return note > 0 ? (note, make) : throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
     }
 
+    /// <summary>Name of the men who come after an alarm.</summary>
+    const string Backup = "hbf2379:";
     static Tok? Soldiers(Gcx g, List<GuardObj> l, List<string> notes)
     {
         // the type stands for the voices too: only the ones of the base stage are there
         var voices = Arsenal.Enrolled(g).Select(Troops.TypeOf).Where(t => t >= 0).ToHashSet();
         var (note, make) = l.Count > 0 ? Routines(g) : (0, 0); Tok? home = null; var run = new GclRun(g); var units = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).Select(a => a.Opt('u')![0].N).Distinct().ToList(); if (units.Count == 0) throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
+        // the script draws one of several layouts. Our men stand in the first unit of each, the other units go; only the men who come after an alarm stay
+        var hosts = new HashSet<int>(); var makers = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).SelectMany(a => a.Path.Where(x => x.Call.Kind == 0x70 && x.Args.Exists(v => v.Kind == Val.Kinds.Proc && v.N == a.Opt('u')![0].N))).Select(x => x.Call.Call).ToHashSet();
+        bool Late(int p) => Gcl.Write(g.Body.Find(b => g.ProcOf(b) == p)!.Args.Where(x => x.Kind != 0)).Contains(Backup);
+        foreach (var b in g.Blocks().ToList())
+        {
+            bool first = true; foreach (var t in b.Where(t => t.Kind == 0x70 && makers.Contains(t.Call))) if (t.Args.FindLast(x => x.Kind == 8) is { } at) { int n = at.Raw[1] | at.Raw[2] << 8; if (!g.Body.Exists(x => g.ProcOf(x) == n) || Late(n)) continue; if (!units.Contains(n)) units.Add(n); if (first) hosts.Add(n); first = false; }
+        }
+        if (hosts.Count == 0) hosts.Add(units[0]);
         for (int i = 0; i < units.Count; i++)
         {
-            var body = g.Body.Find(b => g.ProcOf(b) == units[i])!; body.Args.Clear(); home ??= body;
-            if (i == 0) foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(voices.Count == 0 || voices.Contains(o.Type) ? o.Type : voices.Min()), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); }
+            var body = g.Body.Find(b => g.ProcOf(b) == units[i])!; if (!hosts.Contains(units[i]) && Late(units[i])) continue; body.Args.Clear();
+            if (hosts.Contains(units[i])) { home ??= body; foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(voices.Count == 0 || voices.Contains(o.Type) ? o.Type : voices.Min()), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); } }
             body.Args.Add(Tok.End);
         }
         notes.Add(Tr.T("{0} soldiers", l.Count)); return home;
@@ -261,12 +271,16 @@ public static class SoloMake
     {
         var d = StageIo.Load(st, notes); if (d.Mission == null) throw new MapError("this is no single player stage"); d.Title = src.Title; d.Music = Music.Fit(src.Music, st); d.Begin("single player"); Mission.Strip(d);
         foreach (var i in d.Items.Where(i => i is MeshObj or ColObj or ZoneObj or CornerObj or CatchObj or LadderObj or LightObj).ToList()) d.Remove(i.Id); d.Items.RemoveAll(i => i is ColObj);
-        var home = st.TexturesOf(st.LevelName is { } lv ? new Mdp(st.Get(lv)!).NameHash : 0) ?? "level_ground01.txp"; d.Textures = src.Textures.ToDictionary(t => t.Key, t => { var c = t.Value.Copy(); c.Changed = true; c.File = home; return c; }); d.Sun = src.Sun; d.Look = src.Look; d.Sounds = [.. src.Sounds]; d.Lines = [.. src.Lines]; d.Cells = src.Cells ?? (src.Base?.GeomName is { } gn ? new Geom(src.Base.Files[gn]).Cells : null); d.Fx = src.Fx with { HazeNew = true, Bare = false, Things = [], WeatherNew = src.Fx.Weather != null, BreathNew = src.Fx.Breath != null, MapNew = src.Fx.Map != null };
+        // background, sky and their pictures are those of the map, also where the mission has a model of the same name
+        if (src.Base is { } from) { d.Base = st = st.Copy(); if (st.LevelName is { } ground) { st.Drop(ground[..^4] + ".eft"); if (from.LevelName is { } theirs && from.Get(theirs[..^4] + ".eft") is { } eft) st.Put(ground[..^4] + ".eft", eft); } foreach (var m in src.All<MeshObj>().Where(m => m.Role is Role.Prop or Role.Sky && m.Model != null && m.Record != -3).Select(m => m.Model!).Distinct()) st.Take(from, m); foreach (var (n, b) in from.All().ToList()) if (n.EndsWith(".lt2") && n != from.LightName && n != st.LightName && src.All<MeshObj>().Any(m => m.Lamp == Hash.Str24(n[..^4]))) st.Put(n, b); }
+        string? Pictures(Stage? s) => s?.LevelName is { } lv ? s.TexturesOf(new Mdp(s.Get(lv)!).NameHash) : null; string home = Pictures(st) ?? "level_ground01.txp", own = Pictures(src.Base) ?? home; var used = src.All<MeshObj>().Where(m => m.Role == Role.Level).SelectMany(m => m.Mesh.Tex.Take(m.Mesh.Count)).ToHashSet();
+        d.Textures = src.Textures.ToDictionary(t => t.Key, t => { var c = t.Value.Copy(); if (t.Value.File is { } at && at != own && !used.Contains(t.Key) && src.Base?.Has(at) == true && st.Has(at)) return c; c.Changed = true; c.File = home; return c; }); d.Sun = src.Sun; d.Look = src.Look; d.Sounds = [.. src.Sounds]; d.Lines = [.. src.Lines]; d.Cells = src.Cells ?? (src.Base?.GeomName is { } gn ? new Geom(src.Base.Files[gn]).Cells : null); d.Fx = src.Fx with { HazeNew = true, Bare = false, Things = [], WeatherNew = src.Fx.Weather != null, BreathNew = src.Fx.Breath != null, MapNew = src.Fx.Map != null };
         foreach (var i in src.Items.Where(i => i is MeshObj or ColObj { From: >= 0 } or ZoneObj or CornerObj or CatchObj or LadderObj or LightObj)) { var c = i.Copy(); c.Id = 0; if (c is MeshObj m) m.Record = m.Record == -2 ? -2 : -1; d.Load(c); }
         var had = src.All<PlaceObj>().GroupBy(p => p.P.Name).ToDictionary(g => g.Key, g => g.First().P); foreach (var p in d.All<PlaceObj>().ToList()) if (had.TryGetValue(p.P.Name, out var at)) { var q = d.Own<PlaceObj>(p.Id)!; q.P.Pos = at.Pos; if (at.Yaw != null && q.P.Yaw != null) q.P.Yaw = at.Yaw; }
         d.Dirty = (Part)0xFF; Layout(d, soldiers, had.Keys.ToHashSet(), stop); d.ClearHistory(); return d;
     }
 
+    internal const string Cell = "Waiting soldiers";
     /// <summary>Puts start, truck, script places, routes and soldiers on ground that can be walked on.</summary>
     public static void Layout(MapDoc d, int soldiers, HashSet<uint> keep, CancellationToken stop = default)
     {
@@ -275,8 +289,13 @@ public static class SoloMake
         var good = reach.Where(p => Open(p, 2)).ToList(); if (good.Count < 100) good = reach; var wide = good.Where(p => Open(p, 6)).ToList(); if (wide.Count == 0) wide = good; var lo = good.Aggregate(Vector3.Min); var hi = good.Aggregate(Vector3.Max); bool alongX = hi.X - lo.X >= hi.Z - lo.Z; float A(Vector3 p) => alongX ? p.X : p.Z;
         var start = wide.MinBy(A); var far = good.OrderByDescending(p => Vector3.DistanceSquared(p, start)).ToList(); double Look(Vector3 p, Vector3 at) => Item.Wrap(Math.Atan2(at.X - p.X, at.Z - p.Z) * 180 / Math.PI); var mid = good.Aggregate(Vector3.Zero, (a, b) => a + b) / good.Count;
         var spots = Spread(good, 64, start);
+        // points and routes on which the soldiers search one area after the other stay in theirs
+        var search = d.Base != null ? PathNet.Searches(d.Base) : []; var areas = d.Base != null && search.Count > 0 && d.Base.Files.FirstOrDefault(f => f.Key.EndsWith(".zon")).Value is { } zon ? new PathNet(Solid.Of(d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces), Surface.Holds), reach, stop) is var net ? net.Zones(zon).sets.ToDictionary(x => x.Key, x => x.Value.ConvertAll(a => Spread(good.Where(p => a.Pieces.Exists(i => net.Pieces[i].Holds(p))).DefaultIfEmpty(good.MinBy(p => Vector3.DistanceSquared(p, a.Middle))).ToList(), 12, a.Middle))) : null : null;
+        V3? Home(uint name, int no) => search.TryGetValue(name, out var home) && areas != null && areas.TryGetValue(home.set, out var those) && home.area < those.Count ? V3.From(those[home.area][no % those[home.area].Count]) : null; int points = 0;
         // the nearest open ground keeps places together that belong together
-        foreach (var p in d.All<PlaceObj>().ToList()) { if (keep.Contains(p.P.Name)) continue; var q = d.Own<PlaceObj>(p.Id)!; if (p.P.Name == d.Mission!.Start) { q.P.Pos = V3.From(start); q.Yaw = Look(start, mid); } else q.P.Pos = V3.From(spots[(int)(p.P.Name % (uint)spots.Count)]); }
+        foreach (var p in d.All<PlaceObj>().ToList()) { if (keep.Contains(p.P.Name)) continue; var q = d.Own<PlaceObj>(p.Id)!; if (Home(p.P.Name, points) is { } point) { points++; q.P.Pos = point + new V3(0, 1000, 0); if (q.P.Yaw != null) q.Yaw = Look(point.F, mid); } else if (p.P.Name == d.Mission!.Start) { q.P.Pos = V3.From(start); q.Yaw = Look(start, mid); } else q.P.Pos = V3.From(spots[(int)(p.P.Name % (uint)spots.Count)]); }
+        // the boxes of the comrades stand round the start
+        if (d.Base != null) { var ins = PathNet.Boxes(d.Base); var near = Spread(good.Where(p => Vector3.Distance(p, start) is > 1500 and < 9000).DefaultIfEmpty(start).ToList(), ins.Count, start); for (int i = 0; i < ins.Count; i++) foreach (var p in d.All<PlaceObj>().Where(p => p.P.Name == ins[i]).ToList()) { var q = d.Own<PlaceObj>(p.Id)!; var at = near[i % near.Count]; q.P.Pos = V3.From(at) + new V3(0, 1000, 0); if (q.P.Yaw != null) q.Yaw = Look(start, mid); } }
         var truck = wide.Where(p => Vector3.Distance(p, start) > 6000).DefaultIfEmpty(wide[^1]).MinBy(p => Vector3.Distance(p, start)); foreach (var t in d.All<ThingObj>().Where(t => t.Kind == ThingKind.Goal).OrderBy(t => t.No).ToList()) { var at = V3.From(t.No == 1 ? wide.MaxBy(p => Vector3.DistanceSquared(p, start)) : spots[t.No * 7 % spots.Count]); foreach (var p in d.All<PlaceObj>().Where(p => p.P.Name == t.Seat).ToList()) d.Own<PlaceObj>(p.Id)!.P.Pos = at; var q = d.Own<ThingObj>(t.Id)!; q.Pos = q.From = at; }
         foreach (var t in d.All<ThingObj>().Where(t => t.Free && t.Seat == 0).ToList()) { var q = d.Own<ThingObj>(t.Id)!; q.Pos = V3.From(t.Kind == ThingKind.Truck ? truck : t.Kind == ThingKind.Start ? start : spots[t.Id % spots.Count]); if (t.Kind == ThingKind.Start) q.Yaw = Look(start, mid); }
         bool Clear(Vector3 a, Vector3 b) { float l = Vector3.Distance(a, b); int n = (int)(l / 200) + 1; for (int i = 0; i <= n; i++) { var (x, y, z) = K(Vector3.Lerp(a, b, i / (float)n)); if (!On(x, y, z)) return false; } return true; }
@@ -286,7 +305,13 @@ public static class SoloMake
             var pts = o.Concat(o.Skip(1).Reverse().Skip(1)).ToList(); if (o.Count > 2 && Clear(o[^1], o[0])) pts = o; ColStop S(Vector3 p, Vector3 to, int act, int move, int time) { var v = to - p; double l = Math.Max(1, Math.Sqrt(v.X * v.X + v.Z * v.Z)); var w = new V3(v.X / l, 0, v.Z / l); return new() { Pos = V3.From(p), Look = V3.From(p) + w * 10000 + new V3(0, 1500, 0), Act = act, Move = move, Time = time, Turn = (short)Math.Round(Math.Atan2(w.X, w.Z) * 32768 / Math.PI) }; }
             return [S(from, pts.Count > 1 ? pts[1] : mid, 0, 0, 0), .. pts.Select((p, i) => S(p, pts[(i + 1) % pts.Count] == p ? mid : pts[(i + 1) % pts.Count], 1, 1, 120))];
         }
-        int k = 0; foreach (var r in d.All<RouteObj>().ToList()) { stop.ThrowIfCancellationRequested(); var q = d.Own<RouteObj>(r.Id)!; var stops = Round(spots[k++ % spots.Count], (int)(r.R.Name & 0xFFFF)); q.R.Stops = q.R.Stops.Select((s, i) => stops[Math.Min(i, stops.Count - 1)] with { Act = s.Act, Move = s.Move, Time = s.Time, Flag = s.Flag, Group = s.Group, Tail = s.Tail }).ToList(); q.Hidden = true; }
+        int k = 0; foreach (var r in d.All<RouteObj>().ToList()) { stop.ThrowIfCancellationRequested(); var q = d.Own<RouteObj>(r.Id)!; int no = k++; var from = Home(r.R.Name, no)?.F ?? spots[no % spots.Count]; var stops = Round(from, (int)(r.R.Name & 0xFFFF)); q.R.Stops = q.R.Stops.Select((s, i) => stops[Math.Min(i, stops.Count - 1)] with { Act = s.Act, Move = s.Move, Time = s.Time, Flag = s.Flag, Group = s.Group, Tail = s.Tail }).ToList(); q.Hidden = true; }
+        // the men who come after an alarm wait in a cell below the map
+        foreach (var c in d.All<ColObj>().Where(c => c.Name == Cell).ToList()) d.Remove(c.Id); var late = d.All<RouteObj>().Where(r => r.R.Stops is [{ Act: 6 }]).ToList();
+        if (late.Count > 0) { var at = new V3(Math.Round(mid.X / 1000) * 1000, Math.Round(d.All<ColObj>().Where(c => c.From >= 0).Min(c => c.Bounds().Lo.Y) / 1000) * 1000 - 5000, Math.Round(mid.Z / 1000) * 1000); double w = 1500 * late.Count; var box = new List<ColFace>(); void Face(params V3[] v) => box.Add(new ColFace { V = Array.ConvertAll(v, p => at + p), Mat = box.Count == 0 ? Surface.Floor : Surface.Wall });
+            Face(new(-w, 0, -1500), new(-w, 0, 1500), new(w, 0, 1500), new(w, 0, -1500)); for (int s = -1; s <= 1; s += 2) { double x = s * w, z = s * 1500; Face(new(x, 0, z), new(-x, 0, z), new(-x, 3000, z), new(x, 3000, z)); Face(new(x, 0, -z), new(x, 0, z), new(x, 3000, z), new(x, 3000, -z)); }
+            for (int i = 1; i < late.Count; i++) { double x = 3000 * i - w; Face(new(x, 0, 1500), new(x, 0, -1500), new(x, 3000, -1500), new(x, 3000, 1500)); Face(new(x, 0, -1500), new(x, 0, 1500), new(x, 3000, 1500), new(x, 3000, -1500)); } d.Add(new ColObj { Name = Cell, Faces = box });
+            for (int i = 0; i < late.Count; i++) { var q = d.Own<RouteObj>(late[i].Id)!; var p = at + new V3(3000 * i + 1500 - w, 250, 0); q.R.Stops[0] = q.R.Stops[0] with { Pos = p, Look = p + new V3(0, 1500, 10000) }; } }
         var kit = d.Mission!.Kits; if (kit.Count == 0) { Equip(d, good, start, stop); return; } foreach (var g in d.All<GuardObj>().ToList()) { if (g.Route >> 12 == Mission.NewRoute >> 12) foreach (var r in d.All<RouteObj>().Where(r => r.R.Name == g.Route).ToList()) d.Remove(r.Id); d.Remove(g.Id); } var posts = Spread(good.Where(p => Vector3.Distance(p, start) > 12000).DefaultIfEmpty(far[0]).ToList(), soldiers, far[0]);
         for (int i = 0; i < soldiers; i++) AddSoldier(d, kit[i % kit.Count], new ColRoute { Stops = Round(posts[i], 100 + i) }); Equip(d, good, start, stop);
     }

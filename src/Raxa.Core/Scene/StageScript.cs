@@ -15,7 +15,7 @@ public sealed class StageScript(byte[] data)
     static Vector3? Vec(Tok? o) => Nums(o, 3) is { } v ? new(v[0], v[1], v[2]) : null;
 
     public sealed record Placed(uint Model, bool Sky, Vector3 Pos, Vector3 Rot, Vector3 Scale, Vector3 Rotor, bool Shared) { /// <summary>False when the mission takes another branch of the script.</summary>
-        public bool Runs { get; init; } = true; }
+        public bool Runs { get; init; } = true; public uint Lamp { get; init; } }
     public sealed record MovingPicture(uint Model, Vector3 Pos, double U, double V);
 
     /// <summary>Every name in the script: files, pictures, places, words.</summary>
@@ -28,7 +28,7 @@ public sealed class StageScript(byte[] data)
     public List<Placed> Props()
     {
         var l = new List<Placed>(); var ran = new Dictionary<Tok, uint>(); foreach (var r in new GclRun(G).All) if (r.Class == Scenery) ran.TryAdd(r.Statement, (r.Opt('m') ?? r.Opt('X') ?? r.Opt('E'))?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0);
-        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X') ?? t.Opt('E'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? ran.GetValueOrDefault(t); if (h == 0 && m?.Args.FirstOrDefault() is { Raw.Length: 4 } v) h = Assigned(t, v.Raw); l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0) { Runs = ran.ContainsKey(t) }); }
+        foreach (var t in G.Commands(Scenery)) { var m = t.Opt('m') ?? t.Opt('X') ?? t.Opt('E'); uint h = m?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? ran.GetValueOrDefault(t); if (h == 0 && m?.Args.FirstOrDefault() is { Raw.Length: 4 } v) h = Assigned(t, v.Raw); l.Add(new(h, t.Opt('X') != null, Vec(t.Opt('p')) ?? default, Vec(t.Opt('r')) ?? default, (Vec(t.Opt('s')) ?? new(100)) / 100, Vec(t.Opt('R')) ?? default, Nums(t.Opt('f'), 1) is { } f && (f[0] & 65536) != 0) { Lamp = t.Opt('l')?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0, Runs = ran.ContainsKey(t) }); }
         return l;
     }
 
@@ -65,7 +65,7 @@ public sealed class StageScript(byte[] data)
         home.InsertRange(at, fresh.Select(p => new Tok
         {
             Kind = 0x60, Raw = BitConverter.GetBytes(Gcx.Command)[..3], Args = [Tok.Str(Scenery)],
-            Opts = [Tok.Option(p.Sky ? 'X' : 'm', Tok.Str(p.Model)), Tok.Option('r', I(p.Rot)), Tok.Option('p', I(p.Pos)), Tok.Option('s', I(p.Scale * 100)), Tok.Option('l', Tok.Str(levelLight)), Tok.Option('R', I(p.Rotor)), .. p.Shared ? new[] { Tok.Option('f', 65536) } : [], Tok.End],
+            Opts = [Tok.Option(p.Sky ? 'X' : 'm', Tok.Str(p.Model)), Tok.Option('r', I(p.Rot)), Tok.Option('p', I(p.Pos)), Tok.Option('s', I(p.Scale * 100)), Tok.Option('l', Tok.Str(p.Lamp != 0 ? p.Lamp : levelLight)), Tok.Option('R', I(p.Rotor)), .. p.Shared ? new[] { Tok.Option('f', 65536) } : [], Tok.End],
         }));
     }
 
@@ -92,11 +92,17 @@ public sealed class StageScript(byte[] data)
     public sealed record Hold(int Kind, int Yaw, uint Zone, uint Line, int Steps);
     IEnumerable<(List<Tok> block, int at)> CatchCalls() { foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (IsCatch(b[i])) yield return (b, i); }
     public List<Hold> Catches() => CatchCalls().Select(c => c.block[c.at]).Select(t => new Hold(t.Args[0].Num!.Value, t.Args[1].Num!.Value, t.Args[2].Hash, t.Args[3].Hash, t.Args[4].Num!.Value)).ToList();
-    public bool CanCatch => CatchCalls().Any();
+    public bool CanCatch => CatchCalls().Any() || CatchRoutine() > 0;
+    /// <summary>The routine for railings is in every script of this kind, also where the stock stage has none.</summary>
+    int CatchRoutine() { foreach (var b in G.Body) if (G.ProcOf(b) is > 0 and var p && b.Args.Any(t => t.Cmd == Gcl.Switch) && b.Args.Count(t => t.Kind != 0) <= 3 && Gcl.Write(b.Args.Where(t => t.Kind != 0)) is var t2 && t2.Contains(" -s 77 78 ") && t2.Contains(" -s 1 59 ")) return p; return 0; }
 
-    public void SetCatches(IReadOnlyList<Hold> want)
+    public void SetCatches(IReadOnlyList<Hold> want, uint light = 0)
     {
-        var calls = CatchCalls().ToList(); if (calls.Count == 0) { if (want.Count > 0) throw new MapError("this script has no railing routine: use a stage of the n01kai kind as the base"); return; }
+        var calls = CatchCalls().ToList(); if (calls.Count == 0 && want.Count > 0 && light != 0 && CatchRoutine() is > 0 and var routine && G.Body.Find(b => b.Args.Any(t => t.Kind == 0x70 && t.Args.Any(a => a.Kind == 6 && a.Hash == light))) is { } setup)
+        {
+            int end = setup.Args.Count; while (end > 0 && setup.Args[end - 1].Kind == 0) end--; setup.Args.InsertRange(end, want.Select(w => new Tok { Kind = 0x70, Raw = [(byte)routine, (byte)(routine >> 8)], Args = [Tok.Int(w.Kind), Tok.Int(w.Yaw), Tok.Str(w.Zone), Tok.Str(w.Line), Tok.Int(w.Steps), Tok.End] })); return;
+        }
+        if (calls.Count == 0) { if (want.Count > 0) throw new MapError("this script has no railing routine: use a stage of the n01kai kind as the base"); return; }
         var proto = calls[^1].block[calls[^1].at]; var home = calls[^1].block; int at = calls[^1].at + 1; var left = want.DistinctBy(w => (w.Zone, w.Line)).ToDictionary(w => (w.Zone, w.Line)); var done = new HashSet<(uint, uint)>();
         Tok Make(Hold w) { var t = new Tok { Kind = 0x70, Raw = [.. proto.Raw] }; t.Args = [Tok.Int(w.Kind), Tok.Int(w.Yaw), Tok.Str(w.Zone), Tok.Str(w.Line), Tok.Int(w.Steps), .. proto.Args.Skip(5).Select(a => a.Clone())]; return t; }
         var dead = new List<Tok>();

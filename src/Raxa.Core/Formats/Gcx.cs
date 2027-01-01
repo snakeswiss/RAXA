@@ -161,7 +161,7 @@ public sealed class Gcx
         IEnumerable<List<Tok>> Walk(List<Tok> l)
         {
             yield return l;
-            foreach (var t in l) foreach (var x in t.Kind == 0x60 ? Walk(t.Opts) : t.Kind is 0x50 or 0x70 or 0x80 ? Walk(t.Args) : []) yield return x;
+            foreach (var t in l) foreach (var x in t.Kind == 0x60 ? t.Args.Any(a => a.Kind is 0x70 or 0x80) ? Walk(t.Args).Concat(Walk(t.Opts)) : Walk(t.Opts) : t.Kind is 0x50 or 0x70 or 0x80 ? Walk(t.Args) : []) yield return x;
         }
         foreach (var t in Body) foreach (var x in Walk(t.Kind == 0x80 ? t.Args : [t])) yield return x;
         foreach (var x in Walk(Main)) yield return x;

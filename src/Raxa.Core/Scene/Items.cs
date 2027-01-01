@@ -57,6 +57,8 @@ public sealed class MeshObj : Item
     public bool Shared;
     /// <summary>The script places it as background (option X) like a sky.</summary>
     public bool Behind;
+    /// <summary>Light file that the script gives it (code of its name), 0 = the one of the level.</summary>
+    public uint Lamp;
     /// <summary>The level as it is in the file.</summary>
     public bool Original;
     /// <summary>A thing that the program makes: its statement, the named place it stands on (0 = numbers) and where it was read.</summary>

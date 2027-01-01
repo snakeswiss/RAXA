@@ -48,6 +48,8 @@ public sealed class Finder
             for (int i = 0; i < col.Count; i++) { if (_hold.N[col[i].tri].Y < .5f) continue; float head = float.MaxValue; for (int k = i - 1; k >= 0; k--) if (_hold.N[col[k].tri].Y < 0 || _hold.N[col[k].tri].Y > .5f && col[k].y - col[i].y > 60) { head = col[k].y - col[i].y; break; } if (head > 1100 && (l.Count == 0 || l[^1] - col[i].y > 60)) l.Add(col[i].y); }
             floors[(x, z)] = l; return l;
         }
+        // a place right at a wall must not lead to the other side of it
+        bool Free(int x, int z, float y) { var p = new Vector3(x * Step + 1.3f, y, z * Step + .7f); foreach (float h in new[] { 400f, Eye }) for (int k = 0; k < 4; k++) if (_hold.Cast(p + new Vector3(0, h, 0), new Vector3(k == 0 ? 1 : k == 1 ? -1 : 0, 0, k == 2 ? 1 : k == 3 ? -1 : 0), 150, out _, out _)) return false; return true; }
         var seen = new HashSet<(int, int, int)>(); var q = new Queue<(int x, int z, float y)>(); void Put(int x, int z, float y) { if (seen.Add((x, z, (int)MathF.Round(y / 30)))) q.Enqueue((x, z, y)); }
         void Start(Vector3 p) { int x = (int)MathF.Round(p.X / Step), z = (int)MathF.Round(p.Z / Step); foreach (var y in At(x, z)) if (y < p.Y + 500) { Put(x, z, y); break; } }
         foreach (var p in starts) Start(p); int n = 0;
@@ -61,7 +63,7 @@ public sealed class Finder
                 foreach (var y in l)
                 {
                     if (y > c.y + 1050) continue; bool up = y > c.y + 350; if (!up && fell) break; float e = MathF.Max(y, c.y) + Eye; var a = new Vector3(o.X, e, o.Z); var b = new Vector3(x * Step + 1.3f, e, z * Step + .7f);
-                    if (!up) fell = true; if (_hold.Blocked(a, b, 1) || !up && _hold.Blocked(a with { Y = e - 500 }, b with { Y = e - 500 }, 1)) continue; if (up && _hold.Blocked(o with { Y = c.y + 100 }, a, 1)) continue; Put(x, z, y);
+                    if (!up) fell = true; if (_hold.Blocked(a, b, 1) || !up && _hold.Blocked(a with { Y = e - 500 }, b with { Y = e - 500 }, 1)) continue; if (up && _hold.Blocked(o with { Y = c.y + 100 }, a, 1)) continue; if (Free(x, z, y)) Put(x, z, y);
                 }
             }
         }
