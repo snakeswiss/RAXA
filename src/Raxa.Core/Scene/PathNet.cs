@@ -38,18 +38,14 @@ public sealed class PathNet
 public static List<uint> Boxes(Stage st) { var n = st.Scripts.FirstOrDefault(); return n == null ? [] : new Gcx(st.Files[n]).Commands(Carton).SelectMany(t => t.Opts).Where(o => o.Kind == 0x50 && o.Raw[0] == 'e').SelectMany(o => o.Args).Where(a => a.Kind == 6).Select(a => a.Hash).Distinct().ToList(); }
     const uint Commander = 0x9B8145, Carton = 0xA890EE;
 
-    public static PathNet Of(MapDoc d, CancellationToken stop = default) => new(Solid.Of(d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces), Surface.Holds), new Finder(d, stop, true).Reach is var reach ? reach : [], stop, Rooms(d, reach));
-    /// <summary>Where the men wait who come after an alarm, and two places far apart where they enter the map.</summary>
-    static List<(Vector3 at, Vector3 to, Vector3 also)> Rooms(MapDoc d, IReadOnlyList<Vector3> reach)
+    public static PathNet Of(MapDoc d, CancellationToken stop = default) => new(Solid.Of(d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces), Surface.Holds), new Finder(d, stop, true).Reach, stop, Rooms(d), d.All<PlaceObj>().FirstOrDefault(p => p.P.Name == d.Mission?.Start)?.P.Pos.F);
+    /// <summary>Where the men wait who come after an alarm.</summary>
+    static List<Vector3> Rooms(MapDoc d)
     {
-        double low = d.All<ColObj>().Where(c => c.From >= 0 && c.Name != SoloMake.Cell).Select(c => c.Bounds().Lo.Y).DefaultIfEmpty(0).Min(); var men = d.All<RouteObj>().Where(r => r.R.Stops is [{ Act: 6 }] && r.R.Stops[0].Pos.Y < low).Select(r => r.R.Stops[0].Pos.F).ToList(); if (men.Count == 0 || reach.Count == 0) return [];
-        // the ends of the map: from any place to the one farthest away, and from there again
-        var set = reach.Select(p => ((int)MathF.Round(p.X / Step), (int)MathF.Round(p.Z / Step))).ToHashSet(); var open = reach.Where(p => { int x = (int)MathF.Round(p.X / Step), z = (int)MathF.Round(p.Z / Step); for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) if (!set.Contains((x + i, z + j))) return false; return true; }).ToList(); if (open.Count == 0) open = [.. reach];
-        var start = d.All<PlaceObj>().FirstOrDefault(p => p.P.Name == d.Mission?.Start)?.P.Pos.F ?? open[0]; var ends = new List<Vector3> { open.MaxBy(p => Vector3.DistanceSquared(p, start)) }; for (int i = 0; i < 3; i++) ends.Add(open.MaxBy(p => ends.Min(e => Vector3.DistanceSquared(p, e))));
-        return men.Select((m, i) => { var to = ends[i % ends.Count] + new Vector3(0, 800, 0); return (m, to, ends.MaxBy(e => Vector3.DistanceSquared(e, to)) + new Vector3(0, 800, 0)); }).ToList();
+        double low = d.All<ColObj>().Where(c => c.From >= 0 && c.Name != SoloMake.Cell).Select(c => c.Bounds().Lo.Y).DefaultIfEmpty(0).Min(); return d.All<RouteObj>().Where(r => r.R.Stops is [{ Act: 6 }] && r.R.Stops[0].Pos.Y < low).Select(r => r.R.Stops[0].Pos.F).ToList();
     }
 
-    public PathNet(Solid hold, IReadOnlyList<Vector3> reach, CancellationToken stop = default, IReadOnlyList<(Vector3 at, Vector3 to, Vector3 also)>? rooms = null)
+    public PathNet(Solid hold, IReadOnlyList<Vector3> reach, CancellationToken stop = default, IReadOnlyList<Vector3>? rooms = null, Vector3? start = null)
     {
         _hold = hold; var by = new Dictionary<(int, int), List<int>>();
         foreach (var p in reach) { int x = (int)MathF.Round(p.X / Step), z = (int)MathF.Round(p.Z / Step); if (!by.TryGetValue((x, z), out var l)) by[(x, z)] = l = []; if (l.Exists(i => MathF.Abs(_at[i].y - p.Y) < 40)) continue; l.Add(_at.Count); _at.Add((x, z, p.Y)); }
@@ -71,27 +67,30 @@ public static List<uint> Boxes(Stage st) { var n = st.Scripts.FirstOrDefault(); 
             foreach (int a in isle) { if (_sheet[a] >= 0) continue; var q = new Queue<int>(); int s = sheets++; void Put(int c) { if (_sheet[c] < 0 && _cell.TryAdd((s, _at[c].x, _at[c].z), c)) { _sheet[c] = s; q.Enqueue(c); } } Put(a); while (q.TryDequeue(out int c)) foreach (int j in _to[c]) if (j >= 0) Put(j); }
         }
         if (_cell.Count == 0) throw new MapError("there is not enough ground that players can walk on");
-        for (int least = 4; ; least *= 2) { Pieces.Clear(); Doors.Clear(); _tree.Clear(); Tile(stop); Thin(least); Root(rooms ?? []); Renumber(); Open(stop); Link(rooms ?? []); if (least > 200 || Pieces.Count <= 560 && _tree.Count < Most && Doors.Count < Most) break; }
+        for (int least = 4; ; least *= 2) { Pieces.Clear(); Doors.Clear(); _tree.Clear(); Tile(stop); Thin(least); Root(rooms ?? []); Renumber(); Open(stop); Link(rooms ?? [], start); if (least > 200 || Pieces.Count <= 560 && _tree.Count < Most && Doors.Count < Most) break; }
         Islands();
     }
 
     // ------------------------------------------------ rooms below the map
     // The game follows the way from the player to a man it calls and puts him on it, 24 m away and out of sight. Each room has a
     // second one behind it, whose two openings lie far apart on the map: a player beside the first one is called on from the other.
-    void Root(IReadOnlyList<(Vector3 at, Vector3 to, Vector3 also)> rooms)
+    void Root(IReadOnlyList<Vector3> rooms)
     {
-        var all = Enumerable.Range(0, Pieces.Count).ToList(); if (rooms.Count == 0) { Split(all, 0); return; } float top = rooms.Max(r => r.at.Y) + 2500; _tree.Add(default); int map = Split(all, 0), back = -1;
+        var all = Enumerable.Range(0, Pieces.Count).ToList(); if (rooms.Count == 0) { Split(all, 0); return; } float top = rooms.Max(r => r.Y) + 2500; _tree.Add(default); int map = Split(all, 0), back = -1;
         for (int i = rooms.Count - 1; i >= 0; i--)
         {
-            int x = (int)MathF.Round(rooms[i].at.X / Step), z = (int)MathF.Round(rooms[i].at.Z / Step); foreach (float down in new[] { 0f, 3000f }) { Pieces.Add(new() { X0 = x - 2, X1 = x + 2, Z0 = z - 2, Z1 = z + 2, Sheet = -1 - i, Lo = rooms[i].at.Y - down, Hi = rooms[i].at.Y - down, Room = true, Node = _tree.Count }); _tree.Add(new() { Piece = Pieces.Count - 1, Front = -1 }); }
-            _tree.Add(new() { N = Vector3.UnitY, D = rooms[i].at.Y - 1500, Front = _tree.Count - 2, Back = _tree.Count - 1, Piece = -1 }); int one = _tree.Count - 1;
-            if (back < 0) back = one; else { _tree.Add(new() { N = Vector3.UnitX, D = (rooms[i].at.X + rooms[i + 1].at.X) / 2, Front = back, Back = one, Piece = -1 }); back = _tree.Count - 1; }
+            int x = (int)MathF.Round(rooms[i].X / Step), z = (int)MathF.Round(rooms[i].Z / Step); foreach (float down in new[] { 0f, 3000f }) { Pieces.Add(new() { X0 = x - 2, X1 = x + 2, Z0 = z - 2, Z1 = z + 2, Sheet = -1 - i, Lo = rooms[i].Y - down, Hi = rooms[i].Y - down, Room = true, Node = _tree.Count }); _tree.Add(new() { Piece = Pieces.Count - 1, Front = -1 }); }
+            _tree.Add(new() { N = Vector3.UnitY, D = rooms[i].Y - 1500, Front = _tree.Count - 2, Back = _tree.Count - 1, Piece = -1 }); int one = _tree.Count - 1;
+            if (back < 0) back = one; else { _tree.Add(new() { N = Vector3.UnitX, D = (rooms[i].X + rooms[i + 1].X) / 2, Front = back, Back = one, Piece = -1 }); back = _tree.Count - 1; }
         }
         _tree[0] = new() { N = Vector3.UnitY, D = top, Front = map, Back = back, Piece = -1 };
     }
-    void Link(IReadOnlyList<(Vector3 at, Vector3 to, Vector3 also)> rooms)
+    void Link(IReadOnlyList<Vector3> rooms, Vector3? start)
     {
-        foreach (var (at, to, also) in rooms) { int a = Find(at), b = Find(at - new Vector3(0, 3000, 0)), c = Find(to); Open(a, b, also); Open(b, c, to); }
+        if (rooms.Count == 0) return; Islands(); int main = start is { } s && Pieces[Find(s + new Vector3(0, 800, 0))] is { Room: false } p0 ? Island[Pieces.IndexOf(p0)] : Island.Zip(Pieces).Where(t => !t.Second.Room).GroupBy(t => t.First).MaxBy(g => g.Sum(t => t.Second.Area))!.Key;
+        // the ends of the floor: the place farthest from the start, and from there again
+        var open = Pieces.Where((p, i) => Island[i] == main && !p.Room && p.X1 - p.X0 >= 4 && p.Z1 - p.Z0 >= 4).DefaultIfEmpty(Pieces.Where((p, i) => Island[i] == main && !p.Room).MaxBy(p => p.Area)!).Select(p => p.Middle with { Y = p.Lo }).ToList(); var from = start ?? open[0]; var ends = new List<Vector3> { open.MaxBy(p => Vector3.DistanceSquared(p, from)) }; for (int i = 0; i < 3; i++) ends.Add(open.MaxBy(p => ends.Min(e => Vector3.DistanceSquared(p, e))));
+        for (int i = 0; i < rooms.Count; i++) { var to = ends[i % ends.Count]; int a = Find(rooms[i]), b = Find(rooms[i] - new Vector3(0, 3000, 0)), c = Find(to + new Vector3(0, 800, 0)); Open(a, b, ends.MaxBy(e => Vector3.DistanceSquared(e, to)) + new Vector3(0, 800, 0)); Open(b, c, to + new Vector3(0, 800, 0)); }
         void Open(int a, int b, Vector3 at) { int i = Doors.Count; Doors.Add(new() { A = a, B = b, At = new(at.X, Pieces[Find(at)].Lo, at.Z), N = Vector3.UnitZ, Half = 500, Height = 2500 }); Pieces[a].Doors.Insert(0, i); Pieces[b].Doors.Insert(0, i); }
     }
 

@@ -29,6 +29,25 @@ public sealed class Finder
         int x = (int)MathF.Floor(p.X / 500), z = (int)MathF.Floor(p.Z / 500); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (_near.TryGetValue((x + i, z + j), out var l)) foreach (var k in l) if (Vector3.DistanceSquared(Reach[k], p) < r * r) return true; return false;
     }
 
+    readonly Dictionary<int, HashSet<(int x, int y, int z)>> _rooms = [];
+    static (int x, int y, int z) Cell(Vector3 p) => ((int)MathF.Round(p.X / Step), (int)MathF.Round(p.Y / Step), (int)MathF.Round(p.Z / Step));
+    /// <summary>A soldier walks in a straight line from stop to stop: the places in between on which he gets round everything in his way. Null when there is no way.</summary>
+    public List<Vector3>? Way(Vector3 a, Vector3 b) => Way(a, b, 470) ?? Way(a, b, 400) ?? Way(a, b, 330);
+    List<Vector3>? Way(Vector3 a, Vector3 b, int body)
+    {
+        if (!_rooms.TryGetValue(body, out var roomy)) { _rooms[body] = roomy = []; foreach (var p in Reach) { bool room = true; foreach (float h in new[] { 400f, Eye }) for (int k = 0; k < 16 && room; k++) room = !_hold.Cast(p + new Vector3(0, h, 0), Item.Way(k * 22.5).F, body, out _, out _); if (room) roomy.Add(Cell(p)); } }
+        (int x, int y, int z)? At(int x, int y, int z) { for (int d = 0; d < 3; d++) foreach (int s in new[] { -d, d }) if (roomy.Contains((x, y + s, z))) return (x, y + s, z); return null; } Vector3 P((int x, int y, int z) c) => new(c.x * Step, c.y * Step, c.z * Step);
+        if (roomy.Count == 0) return null; var from = roomy.MinBy(c => Vector3.DistanceSquared(P(c), a)); var to = roomy.MinBy(c => Vector3.DistanceSquared(P(c), b)); if (Vector3.Distance(P(from), a) > 1500 || Vector3.Distance(P(to), b) > 1500) return null;
+        bool Clear((int x, int y, int z) p, (int x, int y, int z) q) { int n = Math.Max(1, 2 * Math.Max(Math.Abs(q.x - p.x), Math.Abs(q.z - p.z))); int y = p.y; for (int i = 1; i <= n; i++) { float t = i / (float)n; if (At((int)MathF.Round(p.x + (q.x - p.x) * t), y, (int)MathF.Round(p.z + (q.z - p.z) * t)) is not { } c) return false; y = c.y; } return Math.Abs(y - q.y) < 2; }
+        if (Clear(from, to)) return []; var cost = new Dictionary<(int, int, int), float> { [from] = 0 }; var back = new Dictionary<(int, int, int), (int x, int y, int z)>(); var open = new PriorityQueue<(int x, int y, int z), float>(); open.Enqueue(from, 0);
+        while (open.TryDequeue(out var c, out _))
+        {
+            if (c == to) break; float l = cost[c]; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { if (i == 0 && j == 0 || At(c.x + i, c.y, c.z + j) is not { } n || i != 0 && j != 0 && (At(c.x + i, c.y, c.z) == null || At(c.x, c.y, c.z + j) == null)) continue; float m = l + (i != 0 && j != 0 ? 1.414f : 1); if (cost.TryGetValue(n, out float had) && had <= m) continue; cost[n] = m; back[n] = c; open.Enqueue(n, m + MathF.Sqrt((n.x - to.x) * (n.x - to.x) + (n.z - to.z) * (n.z - to.z))); }
+        }
+        if (!back.ContainsKey(to)) return null; var l0 = new List<(int x, int y, int z)> { to }; while (l0[^1] != from) l0.Add(back[l0[^1]]); l0.Reverse(); var o = new List<Vector3>();
+        for (int i = 0; i < l0.Count - 1;) { int k = l0.Count - 1; while (k > i + 1 && !Clear(l0[i], l0[k])) k--; i = k; if (i < l0.Count - 1) o.Add(Reach.MinBy(r => Vector3.DistanceSquared(r, P(l0[i])))); } return o;
+    }
+
     void Widest(List<(Vector3 foot, Vector3 top)> ladders, CancellationToken stop)
     {
         var best = Reach.ToList(); var seen = new HashSet<(int, int, int)>(); (int, int, int) K(Vector3 p) => ((int)MathF.Floor(p.X / 1000), (int)MathF.Round(p.Y / 1000), (int)MathF.Floor(p.Z / 1000)); int tries = 0;
