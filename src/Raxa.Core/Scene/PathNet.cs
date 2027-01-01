@@ -8,6 +8,8 @@ namespace Raxa.Core.Scene;
 /// <summary>The way net of the soldiers: rectangles of floor, the openings between them, and the shortest way from each one to every other (.nav), with the areas that are searched one by one (.zon).</summary>
 public sealed class PathNet
 {
+    /// <summary>Pieces of floor that a map gets at most; the file grows with their square.</summary>
+    public static int Limit = 340;
     const float Step = 250, Body = 479, Fits = 455; const int Most = 4000;
     /// <summary>A piece of floor: cells X0 to X1 and Z0 to Z1 of one sheet.</summary>
     public sealed class Piece { public int X0, X1, Z0, Z1, Sheet, Node = -1; public float Lo, Hi; public bool Room; public List<int> Doors = []; public Vector3 Middle => new((X0 + X1) * Step / 2, (Lo + Hi) / 2, (Z0 + Z1) * Step / 2); public int Area => (X1 - X0 + 1) * (Z1 - Z0 + 1); public bool Holds(Vector3 p) { int x = (int)MathF.Round(p.X / Step), z = (int)MathF.Round(p.Z / Step); return x >= X0 && x <= X1 && z >= Z0 && z <= Z1 && p.Y >= Lo - 50 && p.Y <= Hi + 50; } }
@@ -42,7 +44,7 @@ public static List<uint> Boxes(Stage st) { var n = st.Scripts.FirstOrDefault(); 
     /// <summary>Where the men wait who come after an alarm.</summary>
     static List<Vector3> Rooms(MapDoc d)
     {
-        double low = d.All<ColObj>().Where(c => c.From >= 0 && c.Name != SoloMake.Cell).Select(c => c.Bounds().Lo.Y).DefaultIfEmpty(0).Min(); return d.All<RouteObj>().Where(r => r.R.Stops is [{ Act: 6 }] && r.R.Stops[0].Pos.Y < low).Select(r => r.R.Stops[0].Pos.F).ToList();
+var cells = d.All<ColObj>().Where(c => c.Name == SoloMake.Cell).Select(c => c.Bounds()).ToList(); return d.All<RouteObj>().Where(r => r.R.Stops is [{ Act: 6 }]).Select(r => r.R.Stops[0].Pos).Where(p => cells.Exists(c => p.X > c.Lo.X && p.X < c.Hi.X && p.Z > c.Lo.Z && p.Z < c.Hi.Z && p.Y > c.Lo.Y - 500 && p.Y < c.Hi.Y)).Select(p => p.F).ToList();
     }
 
     public PathNet(Solid hold, IReadOnlyList<Vector3> reach, CancellationToken stop = default, IReadOnlyList<Vector3>? rooms = null, Vector3? start = null)
@@ -67,7 +69,7 @@ public static List<uint> Boxes(Stage st) { var n = st.Scripts.FirstOrDefault(); 
             foreach (int a in isle) { if (_sheet[a] >= 0) continue; var q = new Queue<int>(); int s = sheets++; void Put(int c) { if (_sheet[c] < 0 && _cell.TryAdd((s, _at[c].x, _at[c].z), c)) { _sheet[c] = s; q.Enqueue(c); } } Put(a); while (q.TryDequeue(out int c)) foreach (int j in _to[c]) if (j >= 0) Put(j); }
         }
         if (_cell.Count == 0) throw new MapError("there is not enough ground that players can walk on");
-        for (int least = 4; ; least *= 2) { Pieces.Clear(); Doors.Clear(); _tree.Clear(); Tile(stop); Thin(least); Root(rooms ?? []); Renumber(); Open(stop); Link(rooms ?? [], start); if (least > 200 || Pieces.Count <= 560 && _tree.Count < Most && Doors.Count < Most) break; }
+        for (int least = 4; ; least *= 2) { Pieces.Clear(); Doors.Clear(); _tree.Clear(); Tile(stop); Thin(least); Root(rooms ?? []); Renumber(); Open(stop); Link(rooms ?? [], start); if (least > 200 || Pieces.Count <= Limit && _tree.Count < Most && Doors.Count < Most) break; }
         Islands();
     }
 
@@ -76,14 +78,17 @@ public static List<uint> Boxes(Stage st) { var n = st.Scripts.FirstOrDefault(); 
     // second one behind it, whose two openings lie far apart on the map: a player beside the first one is called on from the other.
     void Root(IReadOnlyList<Vector3> rooms)
     {
-        var all = Enumerable.Range(0, Pieces.Count).ToList(); if (rooms.Count == 0) { Split(all, 0); return; } float top = rooms.Max(r => r.Y) + 2500; _tree.Add(default); int map = Split(all, 0), back = -1;
+        var all = Enumerable.Range(0, Pieces.Count).ToList(); if (rooms.Count == 0) { Split(all, 0); return; } _tree.Add(default); int map = Split(all, 0), back = -1;
         for (int i = rooms.Count - 1; i >= 0; i--)
         {
             int x = (int)MathF.Round(rooms[i].X / Step), z = (int)MathF.Round(rooms[i].Z / Step); foreach (float down in new[] { 0f, 3000f }) { Pieces.Add(new() { X0 = x - 2, X1 = x + 2, Z0 = z - 2, Z1 = z + 2, Sheet = -1 - i, Lo = rooms[i].Y - down, Hi = rooms[i].Y - down, Room = true, Node = _tree.Count }); _tree.Add(new() { Piece = Pieces.Count - 1, Front = -1 }); }
             _tree.Add(new() { N = Vector3.UnitY, D = rooms[i].Y - 1500, Front = _tree.Count - 2, Back = _tree.Count - 1, Piece = -1 }); int one = _tree.Count - 1;
             if (back < 0) back = one; else { _tree.Add(new() { N = Vector3.UnitX, D = (rooms[i].X + rooms[i + 1].X) / 2, Front = back, Back = one, Piece = -1 }); back = _tree.Count - 1; }
         }
-        _tree[0] = new() { N = Vector3.UnitY, D = top, Front = map, Back = back, Piece = -1 };
+        // the plane between the rooms and the map, where there is most space
+        var (ma, mb) = Box(all); var ra = rooms.Aggregate(Vector3.Min) - new Vector3(1000, 3500, 1000); var rb = rooms.Aggregate(Vector3.Max) + new Vector3(1000, 2500, 1000); (float gap, Vector3 n, float at, bool over) cut = (float.MinValue, Vector3.UnitY, 0, true);
+        for (int k = 0; k < 3; k++) { var n = k == 0 ? Vector3.UnitX : k == 1 ? Vector3.UnitY : Vector3.UnitZ; if (ma[k] - rb[k] > cut.gap) cut = (ma[k] - rb[k], n, (ma[k] + rb[k]) / 2, true); if (ra[k] - mb[k] > cut.gap) cut = (ra[k] - mb[k], n, (ra[k] + mb[k]) / 2, false); }
+        _tree[0] = new() { N = cut.n, D = cut.at, Front = cut.over ? map : back, Back = cut.over ? back : map, Piece = -1 };
     }
     void Link(IReadOnlyList<Vector3> rooms, Vector3? start)
     {

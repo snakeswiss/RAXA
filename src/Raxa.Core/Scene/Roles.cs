@@ -60,6 +60,8 @@ public static class Troops
     /// <summary>Model of a unit, "" when it is not known. game: 1 = Portable Ops, 2 = Portable Ops Plus.</summary>
     public static string Model(int game, int unit) { var l = game == 1 ? First : Plus; return unit >= 0 && unit < l.Length ? l[unit] : ""; }
     static readonly string[] Types = ["ene", "fox", "ene_f", "ind", "wor", "wor_f", "mnt", "vip", "gbs_p", "htc_p", "tng_p", "sel_p", "gnm", "rsn_f", "rsn_t_f"];
+    /// <summary>Model of a type.</summary>
+    public static string Body(int type) => type >= 0 && type < Types.Length ? Types[type] : "";
     /// <summary>The same from the hash of the model, or -1.</summary>
     public static int TypeOf(uint model) => Array.FindIndex(Types, t => Raxa.Core.Hash.Str24(t + "_def") == model);
     /// <summary>Body number that the scripts give together with a unit.</summary>

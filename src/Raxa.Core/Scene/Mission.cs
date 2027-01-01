@@ -171,7 +171,7 @@ public static partial class Mission
                 }
             run.Store(); var dead = new HashSet<Tok>(); foreach (var key in m.Gone) if (at.TryGetValue(key, out int i)) dead.Add(Root(run.All[i])); if (dead.Count > 0) foreach (var b in g.Blocks().ToList()) b.RemoveAll(dead.Contains);
         }
-        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); if (Soldiers(g, men, notes) is { Count: > 0 } homes) WriteGear(g, d, homes, notes); Arsenal.Load(g, men.Select(o => o.Weapon)); if (Memory.GameOf(d.Base) is var game and > 0) Arsenal.Enrol(g, game, men.Select(o => o.Unit));
+        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); int disc = Memory.GameOf(d.Base) is > 0 and var gd ? gd : 2; if (Soldiers(g, disc, men, notes) is { Count: > 0 } homes) WriteGear(g, d, homes, notes); Arsenal.Load(g, men.Select(o => o.Weapon)); if (Memory.GameOf(d.Base) is var game and > 0) Arsenal.Enrol(g, game, men.Select(o => o.Unit));
     }
 
     /// <summary>Keeps soldiers on their routes after a change: whoever was moved in this step leads.</summary>
@@ -215,12 +215,18 @@ public static partial class Mission
         return note > 0 ? (note, make) : throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
     }
 
+    /// <summary>Types of all soldiers that the script can make, also of those who come after an alarm.</summary>
+    public static HashSet<int> TypesOf(Gcx g)
+    {
+        int note; try { note = Routines(g).note; } catch (MapError) { return []; } return [.. g.Blocks().SelectMany(b => b).Where(t => t.Kind == 0x70 && t.Call == note && t.Args.Count > 3 && t.Args[2].Num is >= 0).Select(t => t.Args[2].Num!.Value)];
+    }
+
     /// <summary>Name of the men who come after an alarm.</summary>
     const string Backup = "hbf2379:";
-    static List<Tok> Soldiers(Gcx g, List<GuardObj> l, List<string> notes)
+    static List<Tok> Soldiers(Gcx g, int game, List<GuardObj> l, List<string> notes)
     {
-        // the type stands for the voices too: only the ones of the base stage are there
-        var voices = Arsenal.Enrolled(g).Select(Troops.TypeOf).Where(t => t >= 0).ToHashSet();
+        // the type stands for the voices: those of the base stage are there, the others come from the disc
+        var voices = Arsenal.Enrolled(g).Select(Troops.TypeOf).Where(t => t >= 0).ToHashSet(); bool Talks(int type) => voices.Count == 0 || voices.Contains(type) || Voices.Can(game, type);
         var (note, make) = l.Count > 0 ? Routines(g) : (0, 0); var homes = new List<Tok>(); var run = new GclRun(g); var units = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).Select(a => a.Opt('u')![0].N).Distinct().ToList(); if (units.Count == 0) throw new MapError("this script has no routine for soldiers: use a single player stage as the base");
         // the script draws one of several layouts. Our men stand in the first unit of each, the other units go; only the men who come after an alarm stay
         var hosts = new HashSet<int>(); var makers = run.All.Where(a => a.Class == UnitClass && a.Opt('u') is { Count: > 0 } u && u[0].Kind == Val.Kinds.Proc).SelectMany(a => a.Path.Where(x => x.Call.Kind == 0x70 && x.Args.Exists(v => v.Kind == Val.Kinds.Proc && v.N == a.Opt('u')![0].N))).Select(x => x.Call.Call).ToHashSet();
@@ -233,7 +239,7 @@ public static partial class Mission
         for (int i = 0; i < units.Count; i++)
         {
             var body = g.Body.Find(b => g.ProcOf(b) == units[i])!; if (!hosts.Contains(units[i]) && Late(units[i])) continue; body.Args.Clear();
-            if (hosts.Contains(units[i])) { homes.Add(body); foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(voices.Count == 0 || voices.Contains(o.Type) ? o.Type : voices.Min()), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); } }
+            if (hosts.Contains(units[i])) { homes.Add(body); foreach (var o in l) { body.Args.Add(CallOf(note, [new Tok { Kind = 0xD, Raw = [0xD, (byte)o.Word, (byte)(o.Word >> 8), (byte)(o.Word >> 16), (byte)o.No] }, Tok.Int(o.Unit), Tok.Int(Talks(o.Type) ? o.Type : voices.Min()), Tok.Int(o.Weapon), Tok.Str(o.Route), Tok.Int(o.Start), Tok.Int(1)])); body.Args.Add(CallOf(make, [])); } }
             body.Args.Add(Tok.End);
         }
         notes.Add(Tr.T("{0} soldiers", l.Count)); return homes;
@@ -306,14 +312,22 @@ public static class SoloMake
             return [S(from, pts.Count > 1 ? pts[1] : mid, 0, 0, 0), .. pts.Select((p, i) => S(p, pts[(i + 1) % pts.Count] == p ? mid : pts[(i + 1) % pts.Count], 1, 1, 120))];
         }
         int k = 0; foreach (var r in d.All<RouteObj>().ToList()) { stop.ThrowIfCancellationRequested(); var q = d.Own<RouteObj>(r.Id)!; int no = k++; var from = Home(r.R.Name, no)?.F ?? spots[no % spots.Count]; var stops = Round(from, (int)(r.R.Name & 0xFFFF)); q.R.Stops = q.R.Stops.Select((s, i) => stops[Math.Min(i, stops.Count - 1)] with { Act = s.Act, Move = s.Move, Time = s.Time, Flag = s.Flag, Group = s.Group, Tail = s.Tail }).ToList(); q.Hidden = true; }
-        // the men who come after an alarm wait in a cell deep below the map: only a man more than 24 m away is put on it
+        // the men who come after an alarm wait in a cell: only a man more than 24 m away is put on the map
         foreach (var c in d.All<ColObj>().Where(c => c.Name == Cell).ToList()) d.Remove(c.Id); var late = d.All<RouteObj>().Where(r => r.R.Stops is [{ Act: 6 }]).ToList();
-        if (late.Count > 0) { var at = new V3(Math.Round(mid.X / 1000) * 1000, Math.Round(d.All<ColObj>().Where(c => c.From >= 0).Min(c => c.Bounds().Lo.Y) / 1000) * 1000 - 40000, Math.Round(mid.Z / 1000) * 1000); double w = 1500 * late.Count; var box = new List<ColFace>(); void Face(params V3[] v) => box.Add(new ColFace { V = Array.ConvertAll(v, p => at + p), Mat = box.Count == 0 ? Surface.Floor : Surface.Wall });
+        if (late.Count > 0) { double w = 1500 * late.Count; var at = Cellar(d, reach, w) ?? new V3(Math.Round(mid.X / 1000) * 1000, Math.Round(d.All<ColObj>().Where(c => c.From >= 0).Min(c => c.Bounds().Lo.Y) / 1000) * 1000 - 40000, Math.Round(mid.Z / 1000) * 1000); var box = new List<ColFace>(); void Face(params V3[] v) => box.Add(new ColFace { V = Array.ConvertAll(v, p => at + p), Mat = box.Count == 0 ? Surface.Floor : Surface.Wall });
             Face(new(-w, 0, -1500), new(-w, 0, 1500), new(w, 0, 1500), new(w, 0, -1500)); for (int s = -1; s <= 1; s += 2) { double x = s * w, z = s * 1500; Face(new(x, 0, z), new(-x, 0, z), new(-x, 3000, z), new(x, 3000, z)); Face(new(x, 0, -z), new(x, 0, z), new(x, 3000, z), new(x, 3000, -z)); }
             for (int i = 1; i < late.Count; i++) { double x = 3000 * i - w; Face(new(x, 0, 1500), new(x, 0, -1500), new(x, 3000, -1500), new(x, 3000, 1500)); Face(new(x, 0, -1500), new(x, 0, 1500), new(x, 3000, 1500), new(x, 3000, -1500)); } d.Add(new ColObj { Name = Cell, Faces = box });
             for (int i = 0; i < late.Count; i++) { var q = d.Own<RouteObj>(late[i].Id)!; var p = at + new V3(3000 * i + 1500 - w, 250, 0); q.R.Stops[0] = q.R.Stops[0] with { Pos = p, Look = p + new V3(0, 1500, 10000) }; } }
         var kit = d.Mission!.Kits; if (kit.Count == 0) { Equip(d, good, start, stop); return; } foreach (var g in d.All<GuardObj>().ToList()) { if (g.Route >> 12 == Mission.NewRoute >> 12) foreach (var r in d.All<RouteObj>().Where(r => r.R.Name == g.Route).ToList()) d.Remove(r.Id); d.Remove(g.Id); } var posts = Spread(good.Where(p => Vector3.Distance(p, start) > 12000).DefaultIfEmpty(far[0]).ToList(), soldiers, far[0]);
         for (int i = 0; i < soldiers; i++) AddSoldier(d, kit[i % kit.Count], new ColRoute { Stops = Round(posts[i], 100 + i) }); Equip(d, good, start, stop);
+    }
+
+    /// <summary>A free place for the cell inside the grid of the collision file, so that the file does not grow. Null when the map is too small for one.</summary>
+    static V3? Cellar(MapDoc d, List<Vector3> reach, double w)
+    {
+        if (d.Cells is not { } g || reach.Count == 0) return null; var lo = g.Base; var hi = lo + new V3(g.Step[0] * g.N[0], g.Step[1] * g.N[1], g.Step[2] * g.N[2]); var near = reach.Select(p => ((int)(p.X / 4000), (int)(p.Y / 4000), (int)(p.Z / 4000))).Distinct().Select(k => new Vector3(k.Item1 * 4000, k.Item2 * 4000, k.Item3 * 4000)).ToList(); var boxes = d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces).Select(f => { var b = Box.Empty; foreach (var p in f.V) b.Add(p); return b; }).ToList(); var l = new List<(float far, V3 at)>();
+        for (double x = lo.X + w + 1000; x <= hi.X - w - 1000; x += 2000) for (double z = lo.Z + 2500; z <= hi.Z - 2500; z += 2000) for (double y = lo.Y + 500; y <= hi.Y - 4500; y += 2000) { var p = new Vector3((float)x, (float)y, (float)z); float far = near.Min(q => Vector3.Distance(p, q)); if (far > 30000) l.Add((far, new V3(Math.Round(x), Math.Round(y), Math.Round(z)))); }
+        foreach (var (_, at) in l.OrderByDescending(c => c.far).Take(400)) { var b = new Box(at - new V3(w + 500, 300, 2000), at + new V3(w + 500, 3500, 2000)); if (!boxes.Exists(b.Meets)) return at; } return null;
     }
 
     /// <summary>Cameras on walls, claymores and mines on the way, dogs far from the start: as many as fit, when the base stage has them.</summary>

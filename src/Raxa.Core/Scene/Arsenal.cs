@@ -23,8 +23,10 @@ public static class Arsenal
 
     /// <summary>Every stage that bodies or motions are taken from.</summary>
     public static IEnumerable<string> Stages(int game) => (game == 1 ? First : Plus).Concat((game == 1 ? FirstBodies : PlusBodies).Values).Distinct();
+    /// <summary>The stage that the body of a unit is taken from.</summary>
+    public static string? Home(int game, int unit) => (game == 1 ? FirstBodies : PlusBodies).GetValueOrDefault(Troops.Model(game, unit));
     /// <summary>Only the bodies and motions of a stage: what the program keeps in memory.</summary>
-    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.StartsWith("researcher.mt") || f.name.Contains("_def") || f.name.Contains("_lod") || f.name.StartsWith(Mission.BarrelName)));
+    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.StartsWith("researcher.mt") || f.name.Contains("_def") || f.name.Contains("_lod") || f.name.StartsWith(Mission.BarrelName) || Voices.Is(f.name)));
     /// <summary>Units to choose from: one for each body.</summary>
     public static IEnumerable<int> Units(int game) => Enumerable.Range(0, 32).Where(u => Troops.Model(game, u).Length > 0).GroupBy(u => Troops.Model(game, u)).Select(g => g.First()).Where(u => (game == 1 ? FirstBodies : PlusBodies).ContainsKey(Troops.Model(game, u)));
 
@@ -136,5 +138,52 @@ public static class Arsenal
         if (own != null) { var w = own.Opt('W')!; w.Args.Clear(); w.Args.AddRange(items.ConvertAll(Tok.Int)); return; }
         if (items.Count == 0 || call?.Opt('p')?.Args.Find(a => a.Kind == 8) is not { } next) return;
         var line = new Tok { Kind = 0x80, Args = [.. Gcl.Parse($"chara h{Loader:x6} h{LoaderName:x6} -W {string.Join(' ', items)} -p @{next.Raw[1] | next.Raw[2] << 8}").Where(t => t.Kind != 0), Tok.End] }; int no = g.AddProc(line); next.Raw = [next.Raw[0], (byte)no, (byte)(no >> 8)];
+    }
+}
+
+/// <summary>Soldiers talk, cry out and report with the voices of their type. A stage has those of its own soldiers only; the others come from the disc.</summary>
+public static class Voices
+{
+    /// <summary>The same order as the types of <see cref="Troops"/>.</summary>
+    static readonly string[] OfType = ["e_soviet", "e_fox", "e_women", "e_hofficer", "worker", "wor_women", "mainte", "gofficer", "e_fox_b", "e_hofficer_b", "e_soviet_b", "e_fox_b", "e_fox_b", "e_women_b", "e_women_b"];
+    static readonly Dictionary<string, string[]> Files = new()
+    {
+        ["e_soviet"] = ["47_e_soviet_pow", "25_e_soviet", "38_e_soviet_enemy", "65_e_soviet_codec"], ["e_fox"] = ["46_e_fox_pow", "24_e_fox", "37_e_fox_enemy", "64_e_fox_codec"], ["e_women"] = ["49_e_women_pow", "27_e_women", "40_e_women_enemy", "67_e_women_codec"],
+        ["e_hofficer"] = ["48_e_hofficer_pow", "26_e_hofficer", "39_e_hofficer_enemy", "66_e_hofficer_codec"], ["worker"] = ["50_worker_pow", "28_worker", "41_worker_civ"], ["wor_women"] = ["53_wor_women_pow", "31_wor_women", "44_wor_wom_civ"], ["mainte"] = ["51_mainte_pow", "29_mainte", "42_mainte_civ"],
+        ["gofficer"] = ["52_gofficer_pow", "30_gofficer", "43_gofficer_civ"], ["e_soviet_b"] = ["92_e_soviet_b_pow", "84_e_soviet_b", "88_e_soviet_b_enemy", "96_e_soviet_b_codec"], ["e_fox_b"] = ["91_e_fox_b_pow", "83_e_fox_b", "87_e_fox_b_enemy", "95_e_fox_b_codec"],
+        ["e_women_b"] = ["94_e_women_b_pow", "86_e_women_b", "90_e_women_b_enemy", "98_e_women_b_codec"], ["e_hofficer_b"] = ["93_e_hofficer_b_pow", "85_e_hofficer_b", "89_e_hofficer_b_enemy", "97_e_hofficer_b_codec"],
+    };
+    const uint Loader = 0x3C3A58; static readonly HashSet<string> All = [.. Files.Values.SelectMany(f => f).Select(Name)];
+    static string Name(string f) => "segrp_" + f + ".sep"; static uint Word(string f) => Hash.Str24("segrp_" + f);
+    public static bool Is(string file) => All.Contains(file);
+    static string? Of(int type) => type >= 0 && type < OfType.Length ? OfType[type] : null;
+
+    static byte[]? Find(int game, string region, int type, string file)
+    {
+        foreach (int unit in Enumerable.Range(0, 32)) if (Troops.Model(game, unit).Length > 0 && Of(Troops.Type(game, unit)) == Of(type) && Arsenal.Home(game, unit) is { } at && Arsenal.Source?.Invoke(game, region, at)?.Get(file) is { } b) return b;
+        return null;
+    }
+    /// <summary>The voices of this type can be brought from the user's disc.</summary>
+    public static bool Can(int game, int type) => Of(type) is { } v && Files[v].All(f => Find(game, "", type, Name(f)) != null);
+    /// <summary>The voices of this type are in the stage.</summary>
+    public static bool Has(Stage st, int type) => Of(type) is { } v && st.Has(Name(Files[v][0]));
+
+    /// <summary>Loads the voices of these types, and no longer those that nobody in the stage has.</summary>
+    public static void Fit(Stage st, IReadOnlyList<Gcx> scripts, int game, IReadOnlyCollection<int> types, bool only, List<string> notes)
+    {
+        var loads = scripts.SelectMany(g => g.Commands(Loader)).Select(t => t.Opt('S')).Where(o => o != null).ToList(); if (loads.Count == 0 || types.Count == 0) return; var need = types.Select(Of).Where(v => v != null).ToHashSet(); int size = 0;
+        foreach (var (v, files) in Files)
+        {
+            bool had = st.Has(Name(files[0])); if (need.Contains(v) == had) continue;
+            if (had)
+            {
+                if (!only && Enumerable.Range(0, OfType.Length).Any(t => OfType[t] == v && st.Has(Troops.Body(t) + "_def.mdp"))) continue; var gone = files.Select(Word).ToHashSet();
+                foreach (var o in loads) o!.Args.RemoveAll(a => a.Kind == 6 && gone.Contains(a.Hash)); foreach (var f in files) { size -= st.Get(Name(f))?.Length ?? 0; st.Drop(Name(f)); } continue;
+            }
+            int type = Array.IndexOf(OfType, v); if (!Can(game, type)) continue;
+            foreach (var f in files) { var b = Find(game, "", type, Name(f))!; st.Put(Name(f), b); size += b.Length; foreach (var r in st.Local.Keys.ToList()) if (Find(game, r, type, Name(f)) is { } own && !own.AsSpan().SequenceEqual(b)) st.PutLocal(r, Name(f), own); }
+            foreach (var o in loads) { int at = o!.Args.FindLastIndex(a => a.Kind == 6) + 1; o.Args.InsertRange(at, files.Select(f => Tok.Str(Word(f)))); }
+        }
+        if (size != 0) notes.Add(Tr.T("Voices of the soldiers: {0} bytes", size));
     }
 }
