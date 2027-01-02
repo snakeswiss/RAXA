@@ -30,7 +30,7 @@ public sealed record Good(int Code, string Name, int Count, uint Shape, uint Sha
 public static partial class Mission
 {
     public const int MostChoices = 6;
-    const uint LootWord = 0x52D000, FrogWord = 0x52D001, DropWord = 0x52D002; static readonly uint Frog = Hash.Str24("kerotan"), Rand = Hash.Str24("rand");
+    const uint LootWord = 0x52D000, FrogWord = 0x52D001, DropWord = 0x52D002; static readonly uint Frog = Hash.Str24("kerotan");
     public static bool IsLoot(ThingKind k) => k is ThingKind.Loot or ThingKind.Kerotan;
 
     /// <summary>The single player scripts lay out their own items with this command.</summary>
@@ -44,10 +44,10 @@ public static partial class Mission
     static bool IsLoot(Tok t, uint word) => Made(t, PickupClass, word) || t.Kind == 0x60 && t.Cmd == Gcl.Switch && Inside(t).ToList() is var l && l.Exists(x => Made(x, PickupClass, word)) && l.TrueForAll(x => x.Kind != 0x70 && (!Makes(x, _ => true) || Made(x, PickupClass, word)));
     static List<double> Nums(Tok t, char o) => t.Opt(o)?.Args.Where(x => x.Kind != 0).Select(x => (double)(x.Num ?? 0)).ToList() ?? [];
 
-    static void ReadLoot(MapDoc d, Gcx g)
+    public static void ReadLoot(MapDoc d, Gcx g)
     {
         if (!CanLoot(g) || d.Mission is not { } m) return; foreach (var k in new[] { ThingKind.Loot, ThingKind.Kerotan }) m.Gears.Add(new(k, k == ThingKind.Loot ? PickupClass : CrateClass, 0, false, "")); int a = 0, b = 0; var seen = new HashSet<(uint, uint)>();
-        static List<int> Choices(Tok t, uint word) { var all = Inside(t).ToList(); var l = all.Where(x => Made(x, PickupClass, word)).Select(x => (int)(Nums(x, 'i').FirstOrDefault() + 256 * Nums(x, 'f').FirstOrDefault())).ToList(); int n = all.Find(x => x.Kind == 0x60 && x.Args.Count > 1 && x.Args[0].Hash == Rand)?.Args[1].Num ?? 1; while (l.Count < Math.Min(n, MostChoices)) l.Add(0); return l; }
+        static List<int> Choices(Tok t, uint word) { var all = Inside(t).ToList(); var l = all.Where(x => Made(x, PickupClass, word)).Select(x => (int)(Nums(x, 'i').FirstOrDefault() + 256 * Nums(x, 'f').FirstOrDefault())).ToList(); int n = all.Find(x => x.Kind == 0x60 && x.Cmd == Gcl.Switch)?.Opts.Count(o => o.Kind == 0x50 && o.Raw.Length > 0 && o.Raw[0] == 'c') ?? 1; while (l.Count < Math.Min(n, MostChoices)) l.Add(0); return l; }
         foreach (var t in g.Blocks().SelectMany(x => x).ToList())
         {
             // the same line stands in every layout that the script can draw

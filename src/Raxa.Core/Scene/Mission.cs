@@ -67,9 +67,9 @@ public sealed class ThingObj : Item
     /// <summary>Own items and Kerotans: numbers of what it can be, see <see cref="Goods"/>.</summary>
     public List<int> Loot = [];
     public override Part Part => Part.Script;
-    public override V3 Position { get => Pos; set { if (Free) Pos = value; } }
+    public override V3 Position { get => Pos; set { if (Free) Move(value - Pos); } }
     public override double? Yaw { get => Turns ? Way : null; set { if (Turns) Way = Wrap(value ?? 0); } }
-    public override void Move(V3 d) { if (Free) Pos += d; }
+    public override void Move(V3 d) { if (!Free) return; Pos += d; if (Field is { } f) Field = [f[0] + d.X, f[1] + d.Z, f[2] + d.X, f[3] + d.Z]; }
     public override void Turn(V3 pivot, double deg) { if (Free) Pos = pivot + Spin(Pos - pivot, deg); if (Turns) Way = Wrap(Way + deg); }
     public override Box Bounds() => new(Pos - new V3(400, 0, 400), Pos + new V3(400, 1200, 400));
 }
@@ -349,7 +349,7 @@ public static class SoloMake
     {
         if (d.Mission is not { Own: true, Gears.Count: > 0 } m) return; foreach (var t in d.All<ThingObj>().Where(t => Mission.IsGear(t.Kind)).ToList()) Mission.DropGear(d, t);
         var hold = Solid.Of(d.All<ColObj>().Where(c => c.From >= 0).SelectMany(c => c.Faces), Surface.Holds); var away = good.Where(p => Vector3.Distance(p, start) > 8000).DefaultIfEmpty(good[^1]).ToList(); var spots = Spread(away, 60, away[away.Count / 2]); int s = 0;
-        foreach (var g in m.Gears)
+        foreach (var g in m.Gears.Where(g => Mission.IsGear(g.Kind)))
         {
             stop.ThrowIfCancellationRequested(); int n = g.Kind switch { ThingKind.Dog => 2, ThingKind.Camera => 2, ThingKind.GunCamera => 6, ThingKind.Claymore => 8, ThingKind.Barrel => 0, _ => 4 };
             for (int i = 0; i < n && s < spots.Count; s++)

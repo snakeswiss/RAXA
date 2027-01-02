@@ -60,9 +60,9 @@ public sealed class Cast
     Figure? Make(string key, Func<Figure?> make) { if (!_made.TryGetValue(key, out var f)) { try { f = make(); } catch (Exception e) when (e is FormatException or IndexOutOfRangeException or ArgumentException or OverflowException) { f = null; } _made[key] = f; } return f; }
 
     /// <summary>A man: look = which of the heads of his model, motions = file of his motions, arm = item in his right hand.</summary>
-    Figure? Man(string model, int look, string motions, int arm, string more = "", bool shield = false) => Make($"{model}/{look}/{motions}/{arm}/{shield}", () =>
+    Figure? Man(string model, int look, string motions, int arm, string more = "", bool shield = false, uint body = 0) => Make($"{model}/{body}/{look}/{motions}/{arm}/{shield}", () =>
     {
-        if (!_mdp.TryGetValue(Hash.Str24(model), out var b)) return null; var f = new Figure(Motions(motions)); f.Add(new Mdp(b), _txp, look); if (more.Length > 0 && _mdp.TryGetValue(Hash.Str24(more), out var e)) f.Add(new Mdp(e), _txp, 0, stay: true);
+        if (!_mdp.TryGetValue(body != 0 ? body : Hash.Str24(model), out var b)) return null; var f = new Figure(Motions(motions)); f.Add(new Mdp(b), _txp, look); if (more.Length > 0 && _mdp.TryGetValue(Hash.Str24(more), out var e)) f.Add(new Mdp(e), _txp, 0, stay: true);
         if (Arms.Model(arm) is > 0 and var h && _mdp.TryGetValue(h, out var w)) f.Add(new Mdp(w), _txp, 0, Arms.Hand, Arms.Grip(arm));
         if (motions == "grd") f.Acts((0xC4B117, 0), (0xC41063, 0), (0xC41063, 0)); else if (motions == "researcher") f.Acts((0x23A919, 0), (0, 0), (0, 0)); else if (motions == "enemy") { var (idle, walk, slow) = shield ? ((0xCD3387, 0x5AD092), (0x8A3509, 0xB30973), (0x9B3B17, 0x2CAAC9)) : Holds(arm); f.Acts(idle, walk, slow); } return f;
     });
@@ -72,17 +72,17 @@ public sealed class Cast
     {
         const uint Stand = 0xCD3387, Walk = 0x8A3509, Steps = 0x9B3B17; return item switch
         {
-            6 or 7 or 8 => ((Stand, 0x4A0F7B), (0x6945D1, 0x4A0F7B), (Steps, 0x87AE8C)), 12 or 13 => ((Stand, 0x040F60), (Walk, 0xA43F97), (Steps, 0xC7BCC1)), 14 => ((Stand, 0x3244AE), (0x740920, 0x3244AE), (Steps, 0x8A7B38)),
+            6 or 7 or 8 or 9 => ((Stand, 0x4A0F7B), (0x6945D1, 0x4A0F7B), (Steps, 0x87AE8C)), 12 or 13 => ((Stand, 0x040F60), (Walk, 0xA43F97), (Steps, 0xC7BCC1)), 14 => ((Stand, 0x3244AE), (0x740920, 0x3244AE), (Steps, 0x8A7B38)),
             4 or 5 or 18 => ((Stand, 0xA1A233), (Walk, 0xBD4000), (Steps, 0x47F14E)), _ => ((Stand, 0), (Walk, 0), (Steps, 0)),
         };
     }
 
-    public Figure? Of(GuardObj g) => Troops.Model(_game, g.Unit) is { Length: > 0 } m ? Man(m + "_def", g.Look, g.Weapon == 0 ? "researcher" : "enemy", Arms.Item(g.Weapon), shield: g.Weapon == Arsenal.WithShield) : null;
+    public Figure? Of(GuardObj g) => g.Star is { Body.Length: > 0 } s && Stars.All.FirstOrDefault(x => x.Key == s.Body) is { Key: not null } who && Man(who.Key, 0, "enemy", g.Weapon == Stars.Pistol ? who.Arm : Arms.Item(g.Weapon), body: who.Near) is { } him ? him : Troops.Model(_game, g.Unit) is { Length: > 0 } m ? Man(m + "_def", g.Look, g.Weapon == 0 ? "researcher" : "enemy", Arms.Item(g.Weapon), shield: g.Weapon == Arsenal.WithShield) : null;
     public Figure? Player => Man("sna_def", 0, "snake", 0);
 
     public Figure? Of(ThingObj t) => t.Kind switch
     {
-        ThingKind.Start => Player, ThingKind.Dog => Man("grd_def", 0, "grd", 0), ThingKind.GunCamera => Thing(Hash.Str24("gun_camera")), ThingKind.Camera => Thing(Hash.Str24("sv_camera")), ThingKind.Claymore => Thing(Hash.Str24("mon50")), ThingKind.Barrel => Thing(Mission.BarrelModel),
+        ThingKind.Start => Player, ThingKind.Dog => Man("grd_def", 0, "grd", 0), ThingKind.GunCamera => Thing(Hash.Str24("gun_camera")), ThingKind.Camera => Thing(Hash.Str24("sv_camera")), ThingKind.Claymore => Thing(Hash.Str24("mon50")), ThingKind.Barrel => Thing(Mission.BarrelModel), ThingKind.Kerotan => Thing(Hash.Str24("kerotan")), ThingKind.Loot => Thing((t.Loot.Select(Good.Of).FirstOrDefault(g => g != null) ?? Good.All[0]).Shape),
         ThingKind.Boss => t.Info switch { "Python" => Man("pyt_def", 0, "python", 0), "Null" => Man("nul_def", 0, "null", 0), "Gene" => Man("nen_def", 0, "gene", 0), "Cunningham" => Man("cun_def", 0, "cun", 0, "fph"), "Metal Gear" => Man("metalgear_MPO", 0, "metalgear", 0), _ => null },
         ThingKind.Goal or ThingKind.Mine or ThingKind.Marker or ThingKind.Solid => null, _ => t.Word != 0 ? Thing(t.Word) : null,
     };

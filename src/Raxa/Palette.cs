@@ -29,17 +29,17 @@ sealed partial class App
         }
         void Mark(string id, string title, Item? i, string tip) { if (i != null && Cell(id, title, tip, FigureOf(i), Sel.Has(i.Id), true, 25, false, 0x3A3A24)) { Sel.Set(i.Id); FrameSel(); UseTool(Tool.Move); } }
         Mark("start", L("Player start"), d.All<ThingObj>().FirstOrDefault(t => t.Kind == ThingKind.Start) ?? (Item?)d.All<PlaceObj>().FirstOrDefault(p => p.P.Name == m.Start && m.Start != 0), L("Shows it: move it with the arrows.")); Mark("truck", L("Delivery truck"), d.All<ThingObj>().FirstOrDefault(t => t.Kind == ThingKind.Truck && !t.Hidden), L("Shows it: move it with the arrows.")); Mark("goal", L("Goal"), d.All<ThingObj>().Where(t => t.Kind == ThingKind.Goal).MinBy(t => t.No), L("Shows it: move it with the arrows."));
-        foreach (int u in Arsenal.Units(game))
+        int b = 0; foreach (var t in d.All<ThingObj>().Where(t => t.Kind == ThingKind.Boss && !t.Hidden)) Mark("boss" + b++, t.Info, t, L("Shows it: move it with the arrows."));
+        foreach (int u in m.Kits.Count > 0 ? Arsenal.Units(game) : [])
         {
             var arms = Arsenal.Allowed(game, u); bool on = _tool == Tool.Soldier && _unit == u; var f = cast?.Of(new GuardObj { Unit = u }); if (!Cell("u" + u, Troops.Name(game, u), L("Click him, then click where he stands: or drag him into the view."), f, on, m.Kits.Count > 0 && (f != null || d.Base?.Has(Troops.Model(game, u) + "_def.mdp") == true), 20, true)) continue;
             _unit = u; if (!arms.Contains(_arm)) _arm = arms[0]; Go(Step.Spawns); UseTool(Tool.Soldier);
         }
-        foreach (var kind in new[] { ThingKind.Camera, ThingKind.GunCamera, ThingKind.Claymore, ThingKind.Mine, ThingKind.Dog, ThingKind.Barrel })
+        foreach (var kind in new[] { ThingKind.Loot, ThingKind.Kerotan, ThingKind.Camera, ThingKind.GunCamera, ThingKind.Claymore, ThingKind.Mine, ThingKind.Dog, ThingKind.Barrel })
         {
             var g = m.Gears.Find(x => x.Kind == kind); int n = d.All<ThingObj>().Count(t => t.Kind == kind), most = Mission.Most(kind); if (!Cell("g" + kind, ThingTitle(kind), L("{0} of {1}", n, most), cast?.Of(new ThingObj { Kind = kind, Word = g?.Word ?? 0 }), _tool == Tool.Gear && _gear?.Kind == kind, g != null && n < most, kind is ThingKind.Camera or ThingKind.GunCamera ? 0 : 35, true, 0x2C2F36)) continue;
             _gear = g; Go(Step.Spawns); UseTool(Tool.Gear);
         }
-        int b = 0; foreach (var t in d.All<ThingObj>().Where(t => t.Kind == ThingKind.Boss && !t.Hidden)) Mark("boss" + b++, t.Info, t, L("Shows it: move it with the arrows."));
         ImGui.EndChild();
     }
 
