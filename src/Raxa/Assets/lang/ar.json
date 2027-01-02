@@ -1173,5 +1173,6 @@
  "The plugin of SaveMGO plays the folders stage01 to stage25 one after the other": "إضافة SaveMGO تشغل المجلدات من stage01 إلى stage25 واحدا بعد الآخر",
  "Number of the stage": "رقم المرحلة",
  "Title on the map": "العنوان على الخريطة",
- "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "انسخ المجلد \"single player stage\" إلى مجلد files الخاص بالإضافة. الهدف 1 يقود إلى المرحلة التالية والهدف 2 إلى السابقة."
+ "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "انسخ المجلد \"single player stage\" إلى مجلد files الخاص بالإضافة. الهدف 1 يقود إلى المرحلة التالية والهدف 2 إلى السابقة.",
+ "Item with choices": "غرض بخيارات"
 }

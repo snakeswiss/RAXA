@@ -1173,5 +1173,6 @@
  "The plugin of SaveMGO plays the folders stage01 to stage25 one after the other": "Das Plugin von SaveMGO spielt die Ordner stage01 bis stage25 nacheinander",
  "Number of the stage": "Nummer der Stage",
  "Title on the map": "Titel auf der Karte",
- "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "Kopiere den Ordner \"single player stage\" in den Ordner files des Plugins. Ziel 1 führt zur nächsten Stage, Ziel 2 zur vorigen."
+ "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "Kopiere den Ordner \"single player stage\" in den Ordner files des Plugins. Ziel 1 führt zur nächsten Stage, Ziel 2 zur vorigen.",
+ "Item with choices": "Gegenstand mit Auswahl"
 }

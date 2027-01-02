@@ -1173,5 +1173,6 @@
  "The plugin of SaveMGO plays the folders stage01 to stage25 one after the other": "SaveMGO 插件会依次运行 stage01 到 stage25 文件夹",
  "Number of the stage": "关卡编号",
  "Title on the map": "地图上的标题",
- "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "把文件夹 \"single player stage\" 复制到插件的 files 文件夹中。目标点 1 通往下一关，目标点 2 返回上一关。"
+ "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "把文件夹 \"single player stage\" 复制到插件的 files 文件夹中。目标点 1 通往下一关，目标点 2 返回上一关。",
+ "Item with choices": "多选物品"
 }

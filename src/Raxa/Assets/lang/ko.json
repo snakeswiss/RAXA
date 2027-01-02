@@ -1173,5 +1173,6 @@
  "The plugin of SaveMGO plays the folders stage01 to stage25 one after the other": "SaveMGO 플러그인은 stage01부터 stage25까지의 폴더를 차례로 실행합니다",
  "Number of the stage": "스테이지 번호",
  "Title on the map": "지도에 나오는 제목",
- "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "\"single player stage\" 폴더를 플러그인의 files 폴더에 복사하세요. 목표 1은 다음 스테이지로, 목표 2는 이전 스테이지로 이어집니다."
+ "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "\"single player stage\" 폴더를 플러그인의 files 폴더에 복사하세요. 목표 1은 다음 스테이지로, 목표 2는 이전 스테이지로 이어집니다.",
+ "Item with choices": "선택지 아이템"
 }

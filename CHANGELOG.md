@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.5.0
+
+- The bosses of the game on any map: Python, Null, Gene, Cunningham and Metal Gear. RAXA finds the most open ground, makes the way of the boss from the collision and puts the player and the things of the fight around it. How far he goes, his stops, other floors and the field of Metal Gear can be changed, and every stop can be moved by hand
+- Items with choices: up to six things for one place, the game draws one of them every time the stage begins. All items and weapons of the game with the amounts of its own stages
+- Kerotans: shoot one and he leaves an item, with choices too
+- A soldier of yours can be the boss of the stage, with a name, life and stamina, also in the body of Ocelot with his revolver. Bars, voices and his way of fighting need the plugin of SaveMGO
+- Export as a stage of the player's own course in the mode CUSTOM SAVEMGO (`single player stage/stage01` to `stage25`)
+- Cameras, mines, dogs and barrels work on stages without soldiers too; swinging doors of the base stage no longer stand in the air on a new map
+
 ## 7.4.0
 
 - Own music: a MP3 or WAV file becomes the music of a versus map or a mission. RAXA finds the part that can repeat, packs it in the format of the game and plays it the way the game will

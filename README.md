@@ -132,10 +132,33 @@ Everybody and everything is in the row below. Choose somebody, give him a weapon
 - **Soldiers** with body, weapon and round. A round is a line of stops: click one after the other, and set at each stop how long he waits and where he looks.
 - **Cameras and gun cameras** hang on walls. The fan shows how far they turn.
 - **Claymores and mines**: the red shape shows the side they go off to.
-- **Dogs** with their round, and **bosses** with the direction they face.
+- **Dogs** with their round.
 - **Explosive barrels**: they blow up when they are shot and set the place on fire.
+- **Items with choices**: up to six things for one place. The game draws one of them every time the stage begins.
+- **Kerotans**: shoot one and he leaves an item.
 - **Start, delivery truck and goal.**
 - **Rules:** reach the goal, stay unseen, everybody out, hold out, in time and so on, with the time on the clock.
+
+### Bosses
+
+Python, Null, Gene, Cunningham and Metal Gear fight on any map. Open the map, choose **File > Make a single player stage from it**, and at **It must have** the boss you want.
+
+![boss](docs/images/boss.jpg)
+
+RAXA looks for the most open ground, reads the collision and makes a way that the boss can walk. The player starts a few metres from him, the things of the fight lie around. Choose the boss to change it:
+
+- **How far he goes**, how many **stops** his way has, and whether he uses **other floors**.
+- **Make the fight here** lays everything out round the place where he stands. Move him first.
+- **Change his way by hand**: move, add or take away every stop.
+- Metal Gear keeps to a **field** instead of a way. Give it at least 20 x 20 m without walls.
+
+A soldier of yours can be a boss too: choose him and turn on **He is the boss of this stage**. He gets a name, life and stamina, and the body of Ocelot if you like. The bars, his voices and his way of fighting come from the plugin of SaveMGO; take the voices and motions that you made from a stage folder of yours.
+
+### A stage for CUSTOM SAVEMGO
+
+The plugin of SaveMGO plays 25 stages of your own one after the other. In **Export the stage** turn on **A stage of the player's own course** and choose its number and title. RAXA writes the folder `single player stage/stage01` (to `stage25`): copy it into the `files` folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before. A beaten boss leads on as well.
+
+### The base stage
 
 What a mission can have depends on its base stage, because the program part of the stage comes from there. RAXA only offers bases that have what you ask for.
 

@@ -1173,5 +1173,6 @@
  "The plugin of SaveMGO plays the folders stage01 to stage25 one after the other": "Плагин SaveMGO запускает папки с stage01 по stage25 одну за другой",
  "Number of the stage": "Номер уровня",
  "Title on the map": "Название на карте",
- "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "Скопируйте папку \"single player stage\" в папку files плагина. Цель 1 ведёт на следующий уровень, цель 2 на предыдущий."
+ "Copy the folder \"single player stage\" into the files folder of the plugin. Goal 1 leads to the next stage, goal 2 back to the one before.": "Скопируйте папку \"single player stage\" в папку files плагина. Цель 1 ведёт на следующий уровень, цель 2 на предыдущий.",
+ "Item with choices": "Предмет с вариантами"
 }
