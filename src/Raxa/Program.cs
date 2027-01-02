@@ -37,7 +37,7 @@ static class Program
     static void Donors(string[] a)
     {
         var paths = a.Where(x => x.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || x.EndsWith(".cso", StringComparison.OrdinalIgnoreCase)).Concat(Settings.Load().Discs).Where(File.Exists).Distinct().ToList(); var had = new Dictionary<(string, string), Stage?>();
-        Arsenal.Source = (game, region, stage) => { foreach (var p in paths) { if (had.TryGetValue((p, stage), out var o)) { if (o != null) return o; continue; } using var d = new Core.Formats.Disc(p); if (d.Game != game || region != "" && d.Region != region) continue; had[(p, stage)] = o = d.Open(stage) is { } s ? Arsenal.Part(s) : null; if (o != null) return o; } return null; };
+        Arsenal.Source = (game, region, stage) => { foreach (var p in paths) { if (had.TryGetValue((p, stage), out var o)) { if (o != null) return o; continue; } using var d = new Core.Formats.Disc(p); if (d.Game != game || region != "" && d.Region != region) continue; had[(p, stage)] = o = Arsenal.Open(d, stage); if (o != null) return o; } return null; };
     }
 
     static int Tool(string[] a)

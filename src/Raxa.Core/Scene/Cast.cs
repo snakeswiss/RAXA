@@ -16,14 +16,16 @@ public sealed class DiscModels
     {
         var o = new DiscModels();
         if (d.Read(Disc.StageDir + "r_main01/_zar") is { } z) foreach (var m in Zar.Read(z, out _)) { stop.ThrowIfCancellationRequested(); if (m.Name == "resident.dar") foreach (var x in Dar.Read(m.Data, out _)) o.Take(x); else if (m.Name == "resident.qar") foreach (var x in Qar.Read(m.Data)) o.Take(x); }
-        if (d.Read("psp_game/usrdir/slot.dat") is { } b) { stop.ThrowIfCancellationRequested(); o.Slots(b, [.. Arms.Models, Player]); }
-        foreach (var n in Arsenal.Stages(d.Game))
+        if (d.Read("psp_game/usrdir/slot.dat") is { } b) { stop.ThrowIfCancellationRequested(); o.Slots(b, [.. Arms.Models, Player, .. Stars.Models]); if (d.Game == 2) o.Stages[Stars.People] = Stars.Bodies(o); }
+        foreach (var n in Arsenal.Stages(d.Game).Append(Arsenal.FrogStage(d.Game)))
         {
-            stop.ThrowIfCancellationRequested(); if (d.Open(n) is not { } st) continue; st = o.Stages[n] = Arsenal.Part(st); foreach (var (f, b2) in st.All()) if (!f.EndsWith(".mtar")) o.Take(new(f, b2));
+            stop.ThrowIfCancellationRequested(); if (d.Open(n) is not { } st) continue; st = o.Stages[n] = Arsenal.Part(st); if (n == Arsenal.FrogStage(d.Game)) { foreach (var (f, b2) in st.All()) if (f.StartsWith("kerotan.")) o.Take(new(f, b2)); o.Stages[n] = Stage.From(n, st.All().Where(f => f.name.StartsWith("kerotan."))); continue; } foreach (var (f, b2) in st.All()) if (!f.EndsWith(".mtar")) o.Take(new(f, b2));
             if (st.Get("researcher.mtar") is { } rm) o.Motions.TryAdd("researcher", rm); if (st.Get("enemy.mtar") is { } m) { if (!o.Motions.TryGetValue("enemy", out var had)) o.Motions["enemy"] = m; else { var x = new Mtar(had); var y = new Mtar(m); if (x.Count == y.Count) { var more = Enumerable.Range(0, x.Count).Where(i => x.NameOf(i) == 0 && y.NameOf(i) != 0).ToHashSet(); if (more.Count > 0) o.Motions["enemy"] = Mtar.Merge(had, m, more); } } }
         }
         return o;
     }
+    /// <summary>Only the people who can play a boss.</summary>
+    public static DiscModels OfPeople(Disc d) { var o = new DiscModels(); if (d.Game == 2 && d.Read("psp_game/usrdir/slot.dat") is { } b) o.Slots(b, [.. Stars.Models]); return o; }
     void Take(Member m) { if (m.Name.EndsWith(".mdp")) Models[Hash.Str24(m.Name[..^4])] = m.Data; else if (m.Name.EndsWith(".txp")) Pictures[Hash.Str24(m.Name[..^4])] = m.Data; else if (m.Name.EndsWith(".mtar")) Motions[m.Name[..^5]] = m.Data; }
 
     /// <summary>The file is a row of pages; each begins with the kinds, names and places of its parts.</summary>

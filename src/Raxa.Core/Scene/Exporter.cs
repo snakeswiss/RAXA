@@ -18,6 +18,9 @@ public static class Exporter
         public bool Disc;
         /// <summary>One ZIP with everything that somebody needs to judge the map and to put it into service.</summary>
         public bool Package = true;
+        /// <summary>Folder 1 to 25 of the player's course in the plugin of SaveMGO, 0 = none.</summary>
+        public int Course;
+        public string CourseTitle = "";
         public string Name = "", Author = "", About = "";
         /// <summary>Views of the map for the package: name and PNG.</summary>
         public Dictionary<string, byte[]> Pictures = [];
@@ -42,7 +45,7 @@ public static class Exporter
             if (o.Apart || has.Count == 0) foreach (var r in regions) Write(Path.Combine(root, r.ToUpperInvariant(), name), st.ForRegion(r, false), made);
             if (o.Disc) foreach (var r in regions) { var f = st.ForRegion(r, true); var at = Path.Combine(root, "DISC", r.ToUpperInvariant(), name); Write(at, f, made); File.WriteAllBytes(Path.Combine(at, "_zar"), Zar.Write(Order(f).ConvertAll(x => new Member(x.Key, x.Value)), [])); made.Add(Path.Combine(at, "_zar")); }
         }
-        bool more = o.Others.Count > 0; One(StageIo.Apply(d, o.Save, notes), more ? Path.Combine(dir, d.Base?.Module ?? name) : dir);
+        bool more = o.Others.Count > 0; var main = StageIo.Apply(d, o.Save, notes); if (o.Course > 0) { if (main.Has3.Count == 0) throw new MapError("the course needs a stage with the files of its region"); made.AddRange(Course.Write(d, main, dir, o.Course, o.CourseTitle.Length > 0 ? o.CourseTitle : d.Title, d.Mission?.Kit ?? "")); } One(main, more ? Path.Combine(dir, d.Base?.Module ?? name) : dir);
         foreach (var (label, st) in o.Others) { notes.Add(label + ":"); One(StageIo.Apply(d, new StageIo.SaveOptions(), notes, st), Path.Combine(dir, label)); }
         if (o.Package && d.Base != null) made.Add(Package(d, dir, name, o)); return made;
     }

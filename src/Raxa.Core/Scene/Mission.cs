@@ -34,6 +34,8 @@ public sealed class GuardObj : Item
     /// <summary>Which head of his model he shows; the scripts draw one of three.</summary>
     public int Look;
     public uint Route; public int Start;
+    /// <summary>He is the boss of the stage.</summary>
+    public Star? Star;
     public V3 At; public double Way;
     public override Part Part => Part.Script;
     public override V3 Position { get => At; set => At = value; }
@@ -41,7 +43,7 @@ public sealed class GuardObj : Item
     public override Box Bounds() => new(At - new V3(300, 0, 300), At + new V3(300, 1800, 300));
 }
 
-public enum ThingKind { Start, Truck, Door, Crate, Pickup, Actor, Solid, Marker, Other, Goal, Mine, Claymore, Camera, GunCamera, Dog, Boss, Barrel }
+public enum ThingKind { Start, Truck, Door, Crate, Pickup, Actor, Solid, Marker, Other, Goal, Mine, Claymore, Camera, GunCamera, Dog, Boss, Barrel, Loot, Kerotan }
 
 /// <summary>Something the script makes at a place: truck, door, item ...</summary>
 public sealed class ThingObj : Item
@@ -62,6 +64,8 @@ public sealed class ThingObj : Item
     public uint Seat; public bool OnRoute; public int No;
     /// <summary>Bosses: the route they walk, and the field x0 z0 x1 z1 that one of them keeps to, with what the script had.</summary>
     public uint Round; public double[]? Field, OldField;
+    /// <summary>Own items and Kerotans: numbers of what it can be, see <see cref="Goods"/>.</summary>
+    public List<int> Loot = [];
     public override Part Part => Part.Script;
     public override V3 Position { get => Pos; set { if (Free) Pos = value; } }
     public override double? Yaw { get => Turns ? Way : null; set { if (Turns) Way = Wrap(value ?? 0); } }
@@ -97,7 +101,7 @@ public static partial class Mission
         d.Mission = d.Mission with { Stock = d.All<GuardObj>().Count(), Kits = d.All<GuardObj>().Where(g => g.Type >= 0).Select(g => new Kit(g.Word, g.Unit, g.Type, g.Weapon)).Distinct().ToList() };
         if (was != null) { d.Mission.Kits.AddRange(was.Kits.Except(d.Mission.Kits)); } else MoreKits(sg, run, d.Mission, geomPlaces, routes);
         // the player start: a named place or numbers
-        var start = run.All.Where(a => a.Class == StartClass && a.Opt('p') is { Count: > 2 } p && p[0].Known).ToList(); if (start.Find(a => a.Opt('p')![0].Kind == Val.Kinds.Place) is { } sp) d.Mission.Start = sp.Opt('p')![0].Name; Things(d, run, geomPlaces, routes);
+        var start = run.All.Where(a => a.Class == StartClass && a.Opt('p') is { Count: > 2 } p && p[0].Known).ToList(); if (start.Find(a => a.Opt('p')![0].Kind == Val.Kinds.Place) is { } sp) d.Mission.Start = sp.Opt('p')![0].Name; Things(d, run, geomPlaces, routes); ReadLoot(d, sc.G);
         var (kinds, sec) = Rules(sc.G, n => d.Base?.Get(n) != null); if (was is { Kind: >= 0 }) kinds = was.Kinds; d.Mission = d.Mission with { Gears = [.. d.Mission.Gears, .. (was?.Gears ?? []).Where(x => !d.Mission.Gears.Exists(y => y.Kind == x.Kind))], Kinds = kinds, StockSeconds = was?.StockSeconds > 0 ? was.StockSeconds : sec, Kind = way, StockKind = was?.StockKind ?? way, Seconds = was?.Seconds ?? 0 };
         foreach (var p in d.Items.OfType<PlaceObj>()) if (PlaceNames.Find(p.P.Name, out _, out _)) p.Hidden = true;
         foreach (var p in d.Items.OfType<PlaceObj>()) if (p.P.Name == d.Mission.Start && p.P.Name != 0) { p.Hidden = false; p.Name = Tr.T("Player start"); } else if (run.Places.Contains(p.P.Name) && !PlaceNames.Find(p.P.Name, out _, out _)) { p.Hidden = false; p.Name = Tr.T("Script place {0}", Names.Show(p.P.Name)); }
@@ -144,7 +148,7 @@ public static partial class Mission
         }
         for (int i = 0; i < run.All.Count; i++)
         {
-            var a = run.All[i]; if (a.Cmd != GclRun.Chara && a.Class != StartClass) continue; uint model = (a.Opt('m') ?? a.Opt('E') ?? a.Opt('c') ?? a.Opt('k'))?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0;
+            var a = run.All[i]; if (a.Cmd != GclRun.Chara && a.Class != StartClass || a.Args.Count > 1 && a.Args[1].Name is LootWord or FrogWord or DropWord) continue; uint model = (a.Opt('m') ?? a.Opt('E') ?? a.Opt('c') ?? a.Opt('k'))?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0;
             ThingKind? kind = a.Class switch { StartClass => ThingKind.Start, ActorClass => Names.Of(model)?.Contains("truck") == true ? ThingKind.Truck : ThingKind.Actor, SolidClass => ThingKind.Solid, DoorClass or SwingClass => ThingKind.Door, CrateClass => model == BarrelModel ? ThingKind.Barrel : ThingKind.Crate, PickupClass => ThingKind.Pickup, _ => SeatedKind(a.Class) }; if (kind == null) continue;
             if (kind is ThingKind.Goal || IsGear(kind.Value)) { Seated(a, kind.Value, keys[i]); continue; }
             var pv = a.Opt('p') ?? a.Opt('P'); var pos = At(pv, places); bool free = pos != null && pv!.Take(3).All(v => v.Src != null && v.Factor != 0); uint seat = 0; foreach (char c in a.Class == SwingClass ? "E" : "esT") if (seat == 0) seat = a.Opt(c)?.FirstOrDefault(v => v.Kind == Val.Kinds.Name).Name ?? 0; if (kind == ThingKind.Start && (pos == null || pv![0].Kind == Val.Kinds.Place)) continue;
@@ -176,7 +180,7 @@ public static partial class Mission
                 }
             run.Store(); var dead = new HashSet<Tok>(); foreach (var key in m.Gone) if (at.TryGetValue(key, out int i)) dead.Add(Root(run.All[i])); if (dead.Count > 0) foreach (var b in g.Blocks().ToList()) b.RemoveAll(dead.Contains);
         }
-        if (!m.Own) return; var men = d.All<GuardObj>().ToList(); int disc = Memory.GameOf(d.Base) is > 0 and var gd ? gd : 2; if (Soldiers(g, disc, men, notes) is { Count: > 0 } homes) WriteGear(g, d, homes, notes); Arsenal.Load(g, men.Select(o => o.Weapon)); if (Memory.GameOf(d.Base) is var game and > 0) Arsenal.Enrol(g, game, men.Select(o => o.Unit));
+        if (!m.Own) { WriteLoot(g, d, [], notes); return; } var men = d.All<GuardObj>().ToList(); int disc = Memory.GameOf(d.Base) is > 0 and var gd ? gd : 2; var homes = Soldiers(g, disc, men, notes); if (homes.Count > 0 || BossMake.Of(d) != null) WriteGear(g, d, homes, notes); WriteLoot(g, d, homes, notes); Arsenal.Load(g, men.Select(o => o.Weapon)); if (Memory.GameOf(d.Base) is var game and > 0) Arsenal.Enrol(g, game, men.Select(o => o.Unit));
     }
 
     /// <summary>Keeps soldiers on their routes after a change: whoever was moved in this step leads.</summary>
@@ -270,6 +274,8 @@ public sealed record MissionInfo
     public List<Gear> Gears { get; init; } = [];
     /// <summary>Where the original boss of the stage fights, null = as the program chooses.</summary>
     public Arena? Arena { get; init; }
+    /// <summary>Folder of a stage with the voices and motions that the user made for his boss, empty = none.</summary>
+    public string Kit { get; init; } = "";
     /// <summary>Kinds of mission the script knows, the chosen one (-1 = the saved game says it), the time in seconds (0 = as it was).</summary>
     public List<int> Kinds { get; init; } = []; public int Kind { get; init; } = -1; public int StockKind { get; init; } = -1; public int Seconds { get; init; } public int StockSeconds { get; init; }
 }

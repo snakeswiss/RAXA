@@ -34,7 +34,7 @@ sealed partial class App
         lock (_donors)
         {
             var l = Discs(game); var d = region == "" ? l.FirstOrDefault() : l.Find(x => x.Region == region); if (d == null) return null; if (region == "" && _discModels.TryGetValue(game, out var m) && m != null && m.Stages.TryGetValue(stage, out var st)) return st;
-            if (!_donors.TryGetValue((d.Path, stage), out var o)) { using var disc = new Disc(d.Path); _donors[(d.Path, stage)] = o = disc.Open(stage) is { } s ? Arsenal.Part(s) : null; } return o;
+            if (!_donors.TryGetValue((d.Path, stage), out var o)) { using var disc = new Disc(d.Path); _donors[(d.Path, stage)] = o = Arsenal.Open(disc, stage); } return o;
         }
     }
 

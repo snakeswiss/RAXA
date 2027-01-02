@@ -26,7 +26,7 @@ public static class Arsenal
     /// <summary>The stage that the body of a unit is taken from.</summary>
     public static string? Home(int game, int unit) => (game == 1 ? FirstBodies : PlusBodies).GetValueOrDefault(Troops.Model(game, unit));
     /// <summary>Only the bodies and motions of a stage: what the program keeps in memory.</summary>
-    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.StartsWith("researcher.mt") || f.name.Contains("_def") || f.name.Contains("_lod") || f.name.StartsWith(Mission.BarrelName) || Voices.Is(f.name)));
+    public static Stage Part(Stage st) => Stage.From(st.Name, st.All().Where(f => f.name.StartsWith("enemy.mt") || f.name.StartsWith("researcher.mt") || f.name.Contains("_def") || f.name.Contains("_lod") || f.name.StartsWith(Mission.BarrelName) || f.name.StartsWith("kerotan.") || Voices.Is(f.name)));
     /// <summary>Units to choose from: one for each body.</summary>
     public static IEnumerable<int> Units(int game) => Enumerable.Range(0, 32).Where(u => Troops.Model(game, u).Length > 0).GroupBy(u => Troops.Model(game, u)).Select(g => g.First()).Where(u => (game == 1 ? FirstBodies : PlusBodies).ContainsKey(Troops.Model(game, u)));
 
@@ -60,6 +60,16 @@ public static class Arsenal
     public static void Barrels(Stage st, int game)
     {
         if (st.Has(Mission.BarrelName + ".mdp") || Source?.Invoke(game, "", game == 1 ? "st01" : "trneko0100") is not { } from) return; foreach (var e in new[] { ".mdp", ".mdpb", ".txp" }) if (from.Get(Mission.BarrelName + e) is { } b) st.Put(Mission.BarrelName + e, b);
+    }
+
+    /// <summary>What a disc gives to other stages.</summary>
+    public static Stage? Open(Disc d, string stage) => stage == Stars.People ? Stars.Bodies(DiscModels.OfPeople(d)) : d.Open(stage) is { } s ? Part(s) : null;
+    /// <summary>A versus stage of the disc that holds the Kerotan.</summary>
+    public static string FrogStage(int game) => game == 1 ? "n01" : "n01kai";
+    /// <summary>Model of the Kerotan: the single player stages have none.</summary>
+    public static bool Kerotans(Stage st, int game)
+    {
+        if (st.Has("kerotan.mdp")) return true; if (Source?.Invoke(game, "", FrogStage(game)) is not { } from || !from.Has("kerotan.mdp")) return false; foreach (var e in new[] { ".mdp", ".mdpb", ".txp" }) if (from.Get("kerotan" + e) is { } b) st.Put("kerotan" + e, b); return true;
     }
 
     /// <summary>Bodies that nobody on the list wears leave the stage: each one takes about 300 KB.</summary>
@@ -132,10 +142,10 @@ public static class Arsenal
     const uint BodyCmd = 0xC8C4F3;
 
     /// <summary>The stage loads the weapons that the player brings and those of the boxes; the ones of the soldiers have to be named.</summary>
-    public static void Load(Gcx g, IEnumerable<int> numbers)
+    public static void Load(Gcx g, IEnumerable<int>? numbers, IEnumerable<int>? lying = null)
     {
-        var items = numbers.Select(Arms.Item).Where(i => i > 0).Distinct().Order().Take(Most).Select(Arms.Own).ToList(); var call = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') == null); var own = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') != null);
-        if (own != null) { var w = own.Opt('W')!; w.Args.Clear(); w.Args.AddRange(items.ConvertAll(Tok.Int)); return; }
+        var items = (numbers ?? []).Select(Arms.Item).Where(i => i > 0).Distinct().Order().Take(Most).Select(Arms.Own).Concat(lying ?? []).Distinct().ToList(); var call = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') == null); var own = g.Blocks().SelectMany(b => b).FirstOrDefault(t => t.Is(GclRun.Chara, Loader) && t.Opt('W') != null);
+        if (own != null) { var w = own.Opt('W')!; if (numbers == null) items = [.. w.Args.Where(a => a.Num > 0).Select(a => a.Num!.Value).Union(items)]; w.Args.Clear(); w.Args.AddRange(items.ConvertAll(Tok.Int)); return; }
         if (items.Count == 0 || call?.Opt('p')?.Args.Find(a => a.Kind == 8) is not { } next) return;
         var line = new Tok { Kind = 0x80, Args = [.. Gcl.Parse($"chara h{Loader:x6} h{LoaderName:x6} -W {string.Join(' ', items)} -p @{next.Raw[1] | next.Raw[2] << 8}").Where(t => t.Kind != 0), Tok.End] }; int no = g.AddProc(line); next.Raw = [next.Raw[0], (byte)no, (byte)(no >> 8)];
     }

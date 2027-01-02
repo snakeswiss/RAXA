@@ -20,10 +20,10 @@ public static partial class Mission
     /// <summary>Explosive barrel: its model, the word of ours and how it stands on its place, which is the middle of the barrel.</summary>
     public const string BarrelName = "mo_st_obj_drumcan_01"; public static readonly uint BarrelModel = Hash.Str24(BarrelName); const uint BarrelWord = 0x52C000; public const double BarrelUp = 750;
     internal static Gear Barrel() => new(ThingKind.Barrel, CrateClass, BarrelWord, false, $"chara h{CrateClass:x6} h{BarrelWord:x6}:{{0}} -E h{BarrelModel:x6} -e h{{1}} -B -500 -750 -500 500 750 500 -l h{{2}} -f 134217984 -c hae4b2f");
-    static string Title(ThingKind k) => k switch { ThingKind.Goal => Tr.T("Goal"), ThingKind.Mine => Tr.T("Mine"), ThingKind.Claymore => Tr.T("Claymore"), ThingKind.Camera => Tr.T("Camera"), ThingKind.GunCamera => Tr.T("Gun camera"), ThingKind.Dog => Tr.T("Dog"), ThingKind.Boss => Tr.T("Boss"), ThingKind.Barrel => Tr.T("Explosive barrel"), _ => Tr.T("Thing") };
+    static string Title(ThingKind k) => k switch { ThingKind.Goal => Tr.T("Goal"), ThingKind.Mine => Tr.T("Mine"), ThingKind.Claymore => Tr.T("Claymore"), ThingKind.Camera => Tr.T("Camera"), ThingKind.GunCamera => Tr.T("Gun camera"), ThingKind.Dog => Tr.T("Dog"), ThingKind.Boss => Tr.T("Boss"), ThingKind.Barrel => Tr.T("Explosive barrel"), ThingKind.Loot => Tr.T("Item"), ThingKind.Kerotan => Tr.T("Kerotan"), _ => Tr.T("Thing") };
     /// <summary>Most of each kind that a stock stage has.</summary>
-    public static int Most(ThingKind k) => k switch { ThingKind.GunCamera => 16, ThingKind.Camera => 4, ThingKind.Claymore => 16, ThingKind.Mine => 6, ThingKind.Dog => 3, ThingKind.Barrel => 12, _ => 0 };
-    public static bool IsGear(ThingKind k) => Most(k) > 0;
+    public static int Most(ThingKind k) => k switch { ThingKind.GunCamera => 16, ThingKind.Camera => 4, ThingKind.Claymore => 16, ThingKind.Mine => 6, ThingKind.Dog => 3, ThingKind.Barrel => 12, ThingKind.Loot => 24, ThingKind.Kerotan => 8, _ => 0 };
+    public static bool IsGear(ThingKind k) => Most(k) > 0 && !IsLoot(k);
 
     static ThingKind? SeatedKind(uint c) => c switch { GoalClass => ThingKind.Goal, MineClass => ThingKind.Mine, ClaymoreClass => ThingKind.Claymore, CameraClass => ThingKind.Camera, GunCameraClass => ThingKind.GunCamera, DogClass => ThingKind.Dog, _ => Bosses.ContainsKey(c) ? ThingKind.Boss : null };
     static bool Rides(ThingKind k) => k is ThingKind.Camera or ThingKind.GunCamera or ThingKind.Dog;
@@ -116,12 +116,12 @@ public static partial class Mission
     /// <summary>Exactly the cameras, mines and dogs of the list: the script's own ones go, ours are made where the soldiers are.</summary>
     static void WriteGear(Gcx g, MapDoc d, List<Tok> homes, List<string> notes)
     {
-        if (d.Mission is not { Gears.Count: > 0 } m) return; var dogs = g.Blocks().SelectMany(b => b).Where(t => Makes(t, c => c == DogsClass)).Select(t => t.Opt('u')?.Args.FirstOrDefault(x => x.Kind == 8)).OfType<Tok>().Select(t => t.Raw[1] | t.Raw[2] << 8).Distinct().ToList(); var kennels = g.Body.Where(b => g.ProcOf(b) is > 0 and var p && dogs.Contains(p)).ToList();
+        if (d.Mission is not { } m || !m.Gears.Exists(x => IsGear(x.Kind))) return; var dogs = g.Blocks().SelectMany(b => b).Where(t => Makes(t, c => c == DogsClass)).Select(t => t.Opt('u')?.Args.FirstOrDefault(x => x.Kind == 8)).OfType<Tok>().Select(t => t.Raw[1] | t.Raw[2] << 8).Distinct().ToList(); var kennels = g.Body.Where(b => g.ProcOf(b) is > 0 and var p && dogs.Contains(p)).ToList();
         foreach (var b in g.Blocks().ToList()) b.RemoveAll(t => Makes(t, c => SeatedKind(c) is { } k && IsGear(k)) || Makes(t, c => c == CrateClass) && t.Args.Count > 1 && t.Args[1].Kind == 0xD && t.Args[1].Hash == BarrelWord); int n = 0;
         foreach (var t in d.All<ThingObj>().Where(t => IsGear(t.Kind)).OrderBy(t => t.Kind).ThenBy(t => t.No))
         {
             if (m.Gears.Find(x => x.Kind == t.Kind) is not { } p) continue; var s = Made(d, t, p);
-foreach (var to in t.Kind == ThingKind.Dog && kennels.Count > 0 ? kennels : homes) { int at = to.Args.Count; while (at > 0 && to.Args[at - 1].Kind == 0) at--; to.Args.InsertRange(at, s.Where(x => x.Kind != 0).Select(x => x.Clone())); } n++;
+Insert(g, t.Kind == ThingKind.Dog && kennels.Count > 0 ? kennels : homes, [.. s.Where(x => x.Kind != 0)]); n++;
         }
         if (n > 0) notes.Add(Tr.T("{0} cameras, mines and dogs", n));
     }
