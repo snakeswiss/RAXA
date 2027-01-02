@@ -7,7 +7,7 @@ namespace Raxa.Core.Scene;
 /// <summary>The map parts of a stage script: scenery, look, ladders, railings and ledges.</summary>
 public sealed class StageScript(byte[] data)
 {
-    public const uint Scenery = 0x1E8D55, Moving = 0x79CD8F, Chara = 0x6592A7, FogCmd = 0xDDE914, BackCmd = 0x91818C, SoldierCmd = 0x71E7D6, FarCmd = 0xB6E4D4, LadderCmd = 0xD00676, MarkCmd = 0x6833D7, MapCmd = 0xBFC6FF;
+    public const uint Scenery = 0x1E8D55, Moving = 0x79CD8F, Chara = 0x6592A7, FogCmd = 0xDDE914, BackCmd = 0x91818C, SoldierCmd = 0x71E7D6, FarCmd = 0xB6E4D4, LadderCmd = 0xD00676, MarkCmd = 0x6833D7, MapCmd = 0xBFC6FF, LevelCmd = 0x6E568B;
     public const int MaxLadders = 16, MaxMarks = 3;
     public readonly Gcx G = new(data);
 
@@ -45,8 +45,11 @@ public sealed class StageScript(byte[] data)
     {
         if (MovingPictures().Where(m => !keep(m.Model)).SequenceEqual(want)) return; List<Tok>? home = null; int at = 0;
         foreach (var b in G.Blocks().ToList()) for (int i = 0; i < b.Count; i++) if (IsMoving(b[i]) && !keep(b[i].Opt('m')?.Args.FirstOrDefault(a => a.Kind == 6)?.Hash ?? 0)) { if (home == null) { home = b; at = i; } b.RemoveAt(i--); }
-        if (home == null) foreach (var b in G.Blocks()) { int i = b.FindIndex(t => t.Class == Scenery); if (i >= 0) { home = b; at = i; break; } } if (home == null) throw new MapError("this script has no scenery command to put a new one beside"); home.InsertRange(at, want.Select(w => Effects.ScrollCmd(w.Model, w.Pos, w.U, w.V)));
+        if (home == null) foreach (var b in G.Blocks()) { int i = b.FindIndex(t => t.Class == Scenery); if (i >= 0) { home = b; at = i; break; } } if (home == null) (home, at) = BesideLevel(); home.InsertRange(at, want.Select(w => Effects.ScrollCmd(w.Model, w.Pos, w.U, w.V)));
     }
+
+    /// <summary>Some stages of the boss rush have no scenery at all: the line that sets up the level model is the place then.</summary>
+    (List<Tok>, int) BesideLevel() { foreach (var b in G.Blocks()) { int i = b.FindIndex(t => t.Class == LevelCmd); if (i >= 0) return (b, i + 1); } throw new MapError("this script has no scenery command to put a new one beside"); }
 
     /// <summary>want: record number (-1 = new) with its place; records that are missing are taken out, except those named in unknown (their model is not in the stage).</summary>
     public void SetProps(List<(int record, Placed p)> want, uint levelLight, IReadOnlySet<int>? unknown = null)
@@ -61,7 +64,7 @@ public sealed class StageScript(byte[] data)
         }
         List<Tok>? home = null; int at = 0;
         foreach (var b in G.Blocks()) for (int i = 0; i < b.Count; i++) if (b[i].Class == Scenery) { if (home == null || b == home) { home = b; at = i + 1; } if (!keep.Contains(b[i])) { b.RemoveAt(i--); if (b == home) at = i + 1; } }
-        var fresh = want.Where(w => w.record < 0).Select(w => w.p).ToList(); if (fresh.Count == 0) return; if (home == null) throw new MapError("this script has no scenery command to put a new one beside");
+        var fresh = want.Where(w => w.record < 0).Select(w => w.p).ToList(); if (fresh.Count == 0) return; if (home == null) (home, at) = BesideLevel();
         home.InsertRange(at, fresh.Select(p => new Tok
         {
             Kind = 0x60, Raw = BitConverter.GetBytes(Gcx.Command)[..3], Args = [Tok.Str(Scenery)],
